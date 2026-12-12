@@ -354,7 +354,7 @@ ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;fo
 .gets{display:grid;gap:6px;margin:10px 0}
 .gets>div{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#f6fff0;border:2px solid #b7e3c3;border-radius:12px;padding:6px 12px;font-weight:800;font-size:15px;animation:pin .4s ease-out both}
 .gets>div b{color:var(--g2)}
-.gets .msn{background:#fff6cc;border-color:#ffd23f}.gets .lv{background:#eef6ff;border-color:#9fd0ff}.gets .bdg{background:#fdeeff;border-color:#e3b8ff}
+.gets .msn{background:#fff6cc;border-color:#ffd23f}.gets .rank{background:#ffe9f3;border-color:#ff8fc0;font-weight:900}.gets .lv{background:#eef6ff;border-color:#9fd0ff}.gets .bdg{background:#fdeeff;border-color:#e3b8ff}
 .row{display:flex;gap:10px;margin-top:12px}
 .row .go{margin:0;flex:1;font-size:22px;padding:10px}
 .new{display:inline-block;background:var(--pk);color:#fff;border:3px solid #fff;box-shadow:0 2px 0 var(--shadow);border-radius:99px;padding:2px 14px;font-size:16px;margin-bottom:6px}
@@ -378,3 +378,8 @@ ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;fo
 .tipbox{background:#f3ecff;border-color:var(--purple)}
 .tipbox b{color:#7a4ad0}
 .thinkb{background:#f3ecff}
+
+.praise.o{cursor:pointer}.praise .tapnext{display:block;font-size:12px;font-weight:800;color:var(--mute);margin-top:2px}
+.box .pend{color:#9aa3c8;opacity:.85}
+canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.zc{content-visibility:auto;contain-intrinsic-size:170px 230px}

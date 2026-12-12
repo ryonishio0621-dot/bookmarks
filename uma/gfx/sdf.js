@@ -70,6 +70,16 @@ export function colorize(g,main,belly,o={}){
  g.setAttribute('color',new THREE.BufferAttribute(C,3));return g}
 
 /* 毛皮シェル：法線ほうこうに すこしずつ ふくらませた コピー */
+/* 毛の 層を 1つの ジオメトリに まとめる（ドローコールを 1回に） */
+export function shellGeometryMerged(g,len,layers,gravity=0,tint){const P=g.attributes.position,N=g.attributes.normal,C=g.attributes.color,UV=g.attributes.uv,n=P.count;const idx=g.index?g.index.array:null;
+ const pos=new Float32Array(n*3*layers),nor=new Float32Array(n*3*layers),col=new Float32Array(n*3*layers),uv=new Float32Array(n*2*layers),aT=new Float32Array(n*layers);const ind=idx?new (n*layers>65535?Uint32Array:Uint16Array)(idx.length*layers):null;
+ const nz=new Float32Array(n);for(let i=0;i<n;i++)nz[i]=.72+.56*(noise3(P.getX(i)*7+3,P.getY(i)*7,P.getZ(i)*7)*.5+.5);
+ for(let L=0;L<layers;L++){const t=(L+1)/layers,off=len*Math.pow(t,.85),gr=gravity*t*t,o=L*n;const br=.28+.82*t,wm=t>.75?(t-.75)*1.2:0;
+  for(let i=0;i<n;i++){const v=off*nz[i];const nx=N.getX(i),ny=N.getY(i),nzz=N.getZ(i);pos[(o+i)*3]=P.getX(i)+nx*v;pos[(o+i)*3+1]=P.getY(i)+ny*v-gr;pos[(o+i)*3+2]=P.getZ(i)+nzz*v;nor[(o+i)*3]=nx;nor[(o+i)*3+1]=ny;nor[(o+i)*3+2]=nzz;
+   const cr=C?C.getX(i):1,cg=C?C.getY(i):1,cb=C?C.getZ(i):1;col[(o+i)*3]=(cr*br)*(1-wm)+tint[0]*wm;col[(o+i)*3+1]=(cg*br)*(1-wm)+tint[1]*wm;col[(o+i)*3+2]=(cb*br)*(1-wm)+tint[2]*wm;
+   if(UV){uv[(o+i)*2]=UV.getX(i);uv[(o+i)*2+1]=UV.getY(i)}aT[o+i]=t}
+  if(ind){for(let k=0;k<idx.length;k++)ind[L*idx.length+k]=idx[k]+o}}
+ const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(pos,3));out.setAttribute('normal',new THREE.BufferAttribute(nor,3));out.setAttribute('color',new THREE.BufferAttribute(col,3));if(UV)out.setAttribute('uv',new THREE.BufferAttribute(uv,2));out.setAttribute('aT',new THREE.BufferAttribute(aT,1));if(ind)out.setIndex(new THREE.BufferAttribute(ind,1));return out}
 export function shellGeometry(g,offset,gravity=0){const P=g.attributes.position,N=g.attributes.normal,n=P.count,out=g.clone();const Q=new Float32Array(n*3);for(let i=0;i<n;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);const v=offset*(.72+.56*(noise3(x*7+3,y*7,z*7)*.5+.5));Q[i*3]=x+N.getX(i)*v;Q[i*3+1]=y+N.getY(i)*v-gravity;Q[i*3+2]=z+N.getZ(i)*v}out.setAttribute('position',new THREE.BufferAttribute(Q,3));return out}
 
 /* 曲線にそった 先ぼそりの チューブ（角・つの・きば） */

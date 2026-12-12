@@ -55,9 +55,9 @@ export function buildEnv(area,opt={}){
  if(area==='mori'){
   sc.fog=new THREE.Fog('#bfe3cf',14,80);sc.add(sky('#8ec9f0','#e9f4e4',{sun:[.6,.7,-.4],sunC:'#fff2c8',sunS:.9}));
   const ter=terrain({key:'mori',c1:'#4f9a4a',c2:'#2f6b34',amp:1.3,size:160,seg:120});sc.add(ter);
-  addU(scatter(pineGeo(false),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),170,{rmin:5,rmax:70,smin:1.0,smax:2.1,y:(x,z)=>hAt(ter,x,z),seed:2,shadow:true,avoid:avoidCam}));
+  addU(scatter(pineGeo(false),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),120,{rmin:5,rmax:70,smin:1.0,smax:2.1,y:(x,z)=>hAt(ter,x,z),seed:2,shadow:true,avoid:avoidCam}));
   addU(scatter(rockGeo(),mkMat('rock','#8d8a85',{vc:1}),30,{rmin:3,rmax:40,smin:.3,smax:1.1,y:(x,z)=>hAt(ter,x,z)-.2,seed:7,shadow:true,avoid:avoidCam}));
-  sc.add(plants(ter,{n:420,col:'#4f9a47',tex:TEX.grassA(),rmin:1.0,rmax:18,smin:.3,smax:.6,seed:8}));
+  sc.add(plants(ter,{n:300,col:'#4f9a47',tex:TEX.grassA(),rmin:1.0,rmax:18,smin:.3,smax:.6,seed:8}));
   sc.add(plants(ter,{n:90,col:'#2f7a3a',tex:TEX.leaf(),rmin:2.2,rmax:14,smin:.5,smax:.9,seed:9,avoid:avoidCam}));
   const mush=new THREE.Group();for(let i=0;i<5;i++){const cap=new THREE.Mesh(new THREE.SphereGeometry(.14,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#e5484d',roughness:.6}));const stem=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.16,8),new THREE.MeshStandardMaterial({color:'#fff5e0'}));const x=1.3+Math.random()*1.2,z=-.6+Math.random()*1.0;cap.scale.setScalar(.6);stem.scale.setScalar(.6);stem.position.set(x,hAt(ter,x,z)+.05,z);cap.position.set(x,hAt(ter,x,z)+.1,z);mush.add(cap,stem)}sc.add(mush);
   addU(shafts(5,'#fff3c4'));addU(particles(70,[30,6,30],.16,'#d9ff7a',{add:true,hover:true,twinkle:true,op:.7}));
@@ -73,9 +73,9 @@ export function buildEnv(area,opt={}){
  else if(area==='yuki'){
   sc.fog=new THREE.Fog('#dbe7f3',12,70);sc.add(sky('#9ec2e4','#eef4fa',{sun:[.3,.4,-.8],sunC:'#fff',sunS:.5}));
   const ter=terrain({key:'yuki',c1:'#f6f9ff','c2':'#dfe8f2',amp:1.6,size:160,seg:120});ter.material.roughness=.55;sc.add(ter);sc.add(mountains('#8aa3bd','#f8fbff'));
-  addU(scatter(pineGeo(true),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),130,{rmin:5,rmax:70,smin:1.0,smax:2.2,y:(x,z)=>hAt(ter,x,z),seed:21,shadow:true,avoid:avoidCam}));
+  addU(scatter(pineGeo(true),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),100,{rmin:5,rmax:70,smin:1.0,smax:2.2,y:(x,z)=>hAt(ter,x,z),seed:21,shadow:true,avoid:avoidCam}));
   addU(scatter(rockGeo(),mkMat('rock','#9aa6b4',{vc:1}),22,{rmin:3,rmax:40,smin:.4,smax:1.4,y:(x,z)=>hAt(ter,x,z)-.3,seed:22,shadow:true,avoid:avoidCam}));
-  addU(particles(1500,[40,16,40],.12,'#fff',{fall:1.1,op:.85,seed:23}));
+  addU(particles(900,[40,16,40],.12,'#fff',{fall:1.1,op:.85,seed:23}));
   const hemi=new THREE.HemisphereLight('#e8f1ff','#8a97a8',1.1);sc.add(hemi);const sun=new THREE.DirectionalLight('#eef4ff',1.9);sun.position.set(6,10,-10);sc.add(sun);G.sun=sun;G.ground=ter;G.fogColor='#dbe7f3'}
  else if(area==='are'){
   sc.fog=new THREE.Fog('#1b1430',10,70);sc.add(sky('#0c0a24','#3a2a5a',{sun:[-.4,.5,-.7],sunC:'#dfe8ff',sunS:.35}));sc.add(stars(1400));
@@ -91,8 +91,8 @@ export function buildEnv(area,opt={}){
   sc.fog=new THREE.Fog('#a9d3b2',8,60);sc.add(sky('#8fc6a8','#e1f0dd',{sun:[.2,.9,-.3],sunC:'#fff6d0',sunS:.6}));
   const ter=terrain({key:'mitsu',c1:'#3f7a36',c2:'#24501f',amp:1.0,size:160,seg:120});sc.add(ter);
   addU(scatter(broadGeo(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),120,{rmin:5,rmax:60,smin:.9,smax:1.8,y:(x,z)=>hAt(ter,x,z),seed:41,shadow:true,avoid:avoidCam}));
-  sc.add(plants(ter,{n:260,col:'#2f8a3c',tex:TEX.leaf(),rmin:1.4,rmax:14,smin:.6,smax:1.4,seed:42,avoid:avoidCam}));
-  sc.add(plants(ter,{n:300,col:'#5fa84a',tex:TEX.grassA(),rmin:1.0,rmax:16,smin:.35,smax:.7,seed:43}));
+  sc.add(plants(ter,{n:200,col:'#2f8a3c',tex:TEX.leaf(),rmin:1.4,rmax:14,smin:.6,smax:1.4,seed:42,avoid:avoidCam}));
+  sc.add(plants(ter,{n:220,col:'#5fa84a',tex:TEX.grassA(),rmin:1.0,rmax:16,smin:.35,smax:.7,seed:43}));
   const vineG=new THREE.CylinderGeometry(.02,.02,6,5);vineG.translate(0,3,0);colorGeo(vineG,'#4a7a2a');addU(scatter(vineG,new THREE.MeshStandardMaterial({vertexColors:true}),40,{rmin:4,rmax:30,smin:.8,smax:1.4,y:(x,z)=>hAt(ter,x,z)+1,seed:44,tilt:.3,avoid:avoidCam}));
   addU(shafts(7,'#fff8d0'));addU(particles(120,[30,8,30],.08,'#eaffd0',{add:true,hover:true,op:.45,seed:45}));
   const hemi=new THREE.HemisphereLight('#cfeedd','#1e3a1a',1.0);sc.add(hemi);const sun=new THREE.DirectionalLight('#fff3cc',2.2);sun.position.set(3,16,-5);sc.add(sun);G.sun=sun;G.ground=ter;G.fogColor='#a9d3b2'}
@@ -118,7 +118,7 @@ export function buildEnv(area,opt={}){
   const winTex=canvasWindows();const bg=new THREE.BoxGeometry(1,1,1);const bm=new THREE.MeshStandardMaterial({color:'#6a6a7c',roughness:.85,map:winTex,emissive:'#ffd38a',emissiveMap:winTex,emissiveIntensity:.9});
   const r=mulberry(71);for(let i=0;i<34;i++){const side=i%2?1:-1;const w=4+r()*5,h=5+r()*14,d=4+r()*4;const x=side>0?6+r()*10:-16-r()*10;const z=-60+i*3.6+r()*2;if(Math.abs(z)<7&&side>0)continue;const m=new THREE.Mesh(bg,bm.clone());m.material.color.setHSL(.62+r()*.08,.12,.28+r()*.2);m.material.map=winTex;m.scale.set(w,h,d);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;sc.add(m)}
   /* がいとう */
-  for(const z of[-14,-4,6,16]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,4.2,8),new THREE.MeshStandardMaterial({color:'#3a3f4a'}));pole.position.set(-1.9,2.1,z);sc.add(pole);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:'#ffe7b0'}));head.position.set(-1.9,4.25,z);sc.add(head);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.glow(),color:'#ffdc9a',transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));sp.scale.setScalar(2.4);sp.position.copy(head.position);sc.add(sp);const l=new THREE.PointLight('#ffd9a0',Math.abs(z-6)<8?3.2:1.6,16,2);l.position.set(-1.9,4.0,z);sc.add(l)}
+  for(const z of[-14,-4,6,16]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,4.2,8),new THREE.MeshStandardMaterial({color:'#3a3f4a'}));pole.position.set(-1.9,2.1,z);sc.add(pole);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:'#ffe7b0'}));head.position.set(-1.9,4.25,z);sc.add(head);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.glow(),color:'#ffdc9a',transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));sp.scale.setScalar(2.4);sp.position.copy(head.position);sc.add(sp);if(Math.abs(z-1)<=5){const l=new THREE.PointLight('#ffd9a0',3.2,16,2);l.position.set(-1.9,4.0,z);sc.add(l)}}
   /* いけがき・ゴミばこ */
   const hedge=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.0,8),new THREE.MeshStandardMaterial({color:'#24402a',roughness:1}));hedge.position.set(3.6,.5,-5);hedge.castShadow=true;sc.add(hedge);
   const can=new THREE.Mesh(new THREE.CylinderGeometry(.35,.3,.9,12),new THREE.MeshStandardMaterial({color:'#4a7a9a',roughness:.6,metalness:.4}));can.position.set(2.6,.45,2.2);can.castShadow=true;sc.add(can);
