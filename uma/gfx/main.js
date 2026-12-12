@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js';
+import { buildCreature } from './creature.js';
+import { buildEnv, buildBush } from './env.js';
+
+const GFX={ok:false,busy:false};
+let R=null,PM=null,envTex=null;const Q={pr:Math.min(window.devicePixelRatio||1,2),shadow:1536,bloom:true,res:52,thumbRes:30};
+const lowEnd=/iPhone|iPod/.test(navigator.userAgent)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+if(lowEnd){Q.pr=Math.min(Q.pr,1.5);Q.shadow=1024;Q.bloom=false;Q.res=44}
+function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Q.pr);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+ R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();GFX.ok=false;window.dispatchEvent(new Event('gfx-lost'))});
+ PM=new THREE.PMREMGenerator(R);envTex=PM.fromScene(new RoomEnvironment(),.04).texture;GFX.ok=true}catch(e){GFX.ok=false;R=null}return R}
+
+/* ===== サムネイル（図かん・カード用） ===== */
+const TH={},thQ=[];let thBusy=false,R2=null,thScene=null,thCam=null;
+function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.setPixelRatio(1);R2.setSize(256,256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
+ thScene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R2);thScene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;thScene.environmentIntensity=.75;
+ const key=new THREE.DirectionalLight('#fff4e0',2.4);key.position.set(3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;key.shadow.bias=-.001;thScene.add(key);
+ const fill=new THREE.DirectionalLight('#cfe3ff',.9);fill.position.set(-4,2,2);thScene.add(fill);const rim=new THREE.DirectionalLight('#ffd9b0',1.2);rim.position.set(-2,4,-5);thScene.add(rim);
+ thScene.add(new THREE.HemisphereLight('#eef4ff','#6a5a4a',.5));
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(3,32),new THREE.ShadowMaterial({opacity:.28}));disc.rotation.x=-Math.PI/2;disc.receiveShadow=true;thScene.add(disc);
+ thCam=new THREE.PerspectiveCamera(32,1,.05,100);return R2}
+function frameCamera(cam,obj,aspect,pad=1.1,dir=[1,.42,1.25]){const bb=new THREE.Box3().setFromObject(obj);const size=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());cam.aspect=aspect;cam.updateProjectionMatrix();const v=new THREE.Vector3(...dir).normalize();
+ const corners=[];for(let i=0;i<8;i++)corners.push(new THREE.Vector3(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z));
+ let d=size.length();const p=new THREE.Vector3();
+ for(let it=0;it<6;it++){cam.position.copy(c).addScaledVector(v,d);cam.lookAt(c);cam.updateMatrixWorld();let m=0;for(const k of corners){p.copy(k).project(cam);m=Math.max(m,Math.abs(p.x),Math.abs(p.y))}if(!isFinite(m)||m<=0)break;d*=m*pad;}
+ cam.position.copy(c).addScaledVector(v,d);cam.lookAt(c);return{c,size,d}}
+const SIDE=new Set(['quad','lake','serp','croc','dino','dragon','fish','tsuchi','worm','turtle']);
+function makeCreature(u,o){const cr=buildCreature(u,o);const g=cr.group;const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=SIDE.has(u.tp)?-Math.PI*.08:-Math.PI*.26;g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
+function setSil(cr,v){cr.group.traverse(n=>{if(n.material&&n.material.userData&&n.material.userData.shader){n.material.userData.shader.uniforms.uSil.value=v}})}
+async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(TH[key])return TH[key];const cached=await idbGet(key);if(cached){TH[key]=cached;return cached}
+ return new Promise(res=>{thQ.push({u,o,key,res});pump()})}
+function pump(){if(thBusy||!thQ.length)return;thBusy=true;const job=thQ.shift();setTimeout(()=>{try{const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true});const g=cr.group;const fd=cr.faceDir;g.rotation.y=(SIDE.has(job.u.tp)?-Math.PI*.1:-Math.PI*.3)-Math.atan2(fd[0],fd[2])+Math.PI/2;
+  if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22'});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
+  thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?.3:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameCamera(thCam,g,1,1.06,[1,.38,1.25]);if(wd){const dd=new THREE.Box3().setFromObject(g);}CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',e);job.res('')}thBusy=false;pump()},0)}
+/* IndexedDB キャッシュ */
+let dbP=null;function db(){if(dbP)return dbP;dbP=new Promise(res=>{try{const rq=indexedDB.open('uma-tanken',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('thumbs');rq.onsuccess=()=>res(rq.result);rq.onerror=()=>res(null)}catch(e){res(null)}});return dbP}
+async function idbGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const t=d.transaction('thumbs').objectStore('thumbs').get('v3:'+k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)}catch(e){res(null)}})}
+async function idbPut(k,v){const d=await db();if(!d)return;try{d.transaction('thumbs','readwrite').objectStore('thumbs').put(v,'v3:'+k)}catch(e){}}
+
+/* ===== 画めんに 出す ===== */
+let V=null; /* 今の ビュー */
+const envCache={};
+function getEnv(area){if(envCache[area])return envCache[area];const e=buildEnv(area,{shadow:Q.shadow});e.scene.environment=envTex;e.scene.environmentIntensity=(area==='are'||area==='machi')?.25:.55;const keys=Object.keys(envCache);if(keys.length>=2){const k=keys[0];envCache[k].dispose();delete envCache[k]}envCache[area]=e;return e}
+function studio(){const sc=new THREE.Scene();sc.environment=envTex;sc.environmentIntensity=.8;sc.background=null;const key=new THREE.DirectionalLight('#fff4e0',2.2);key.position.set(3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=4;key.shadow.camera.bottom=-4;key.shadow.bias=-.001;sc.add(key);const fill=new THREE.DirectionalLight('#cfe3ff',.8);fill.position.set(-4,2,2);sc.add(fill);const rim=new THREE.DirectionalLight('#ffd9b0',1.1);rim.position.set(-2,4,-5);sc.add(rim);sc.add(new THREE.HemisphereLight('#eef4ff','#6a5a4a',.5));const disc=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.ShadowMaterial({opacity:.25}));disc.rotation.x=-Math.PI/2;disc.receiveShadow=true;sc.add(disc);return{scene:sc,update:()=>{},dispose:()=>disposeAll(sc),groundY:()=>0}}
+function room(kind){ /* おへや */
+ if(kind==='tent')return Object.assign(getEnv('mori'),{room:'tent'});if(kind==='beach')return getEnv('mizu');if(kind==='night')return getEnv('are');if(kind==='castle')return getEnv('sora');
+ const sc=new THREE.Scene();sc.environment=envTex;sc.environmentIntensity=.6;sc.background=new THREE.Color('#f6e7c9');
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),mkMat('bark','#c89a63'));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.material.normalMap.repeat.set(8,8);sc.add(floor);
+ const wall=new THREE.Mesh(new THREE.PlaneGeometry(30,12),new THREE.MeshStandardMaterial({color:'#fbe9c8',roughness:1}));wall.position.set(0,6,-6);sc.add(wall);
+ const rug=new THREE.Mesh(new THREE.CircleGeometry(2.6,40),new THREE.MeshStandardMaterial({color:'#e8696f',roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.y=.01;rug.receiveShadow=true;sc.add(rug);
+ const win=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.8),new THREE.MeshBasicMaterial({color:'#dff4ff'}));win.position.set(-3.2,3.2,-5.95);sc.add(win);const frame=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.1),new THREE.MeshStandardMaterial({color:'#8a5a2b'}));frame.position.set(-3.2,3.2,-5.97);sc.add(frame);
+ const key=new THREE.DirectionalLight('#fff1d6',2.2);key.position.set(-3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-5;key.shadow.camera.right=5;key.shadow.camera.top=5;key.shadow.camera.bottom=-5;sc.add(key);sc.add(new THREE.HemisphereLight('#fff7e6','#8a6a4a',.8));const lamp=new THREE.PointLight('#ffd9a0',1.4,12,2);lamp.position.set(3,3.5,1);sc.add(lamp);
+ return{scene:sc,update:()=>{},dispose:()=>disposeAll(sc),groundY:()=>0}}
+
+function mount(kind,el,p={}){unmount();const r=renderer();if(!r)return null;
+ el.appendChild(r.domElement);const cam=new THREE.PerspectiveCamera(36,1,.05,600);
+ const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'?24:(kind==='home'?30:60),last:0,alive:true,p,upd:[]};
+ const size=()=>{const w=el.clientWidth||300,h=el.clientHeight||200;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(v.composer)v.composer.setSize(w,h);v.w=w;v.h=h};
+ v.size=size;v.ro=new ResizeObserver(()=>{size();if(v.frame)v.frame()});v.ro.observe(el);size();
+ if(kind==='strip')setupStrip(v);else if(kind==='encounter')setupEncounter(v);else if(kind==='viewer')setupViewer(v);else if(kind==='home')setupHome(v);
+ if(Q.bloom&&(kind==='encounter'||kind==='viewer')){const c=new EffectComposer(r);c.addPass(new RenderPass(v.scene,cam));const b=new UnrealBloomPass(new THREE.Vector2(v.w,v.h),.45,.55,.88);b.resolution.set(Math.floor(v.w/2),Math.floor(v.h/2));c.addPass(b);c.addPass(new OutputPass());v.composer=c;c.setSize(v.w,v.h)}
+ loop();return v}
+/* 画面を 作りなおした あと、同じ 3Dを 新しい 入れものに つけなおす */
+function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(v.size)v.size();return true}
+function unmount(){if(!V)return;const v=V;V=null;v.alive=false;if(v.ro)v.ro.disconnect();if(v.ctl)v.ctl.dispose();if(v.composer)v.composer.dispose();for(const o of v.objs){if(o.parent)o.parent.remove(o);disposeAll(o)}if(v.ownScene)v.ownScene.dispose();if(v.env&&v.env.scene){v.env.scene.fog=v.env.fog0||v.env.scene.fog}if(R&&R.domElement.parentNode)R.domElement.parentNode.removeChild(R.domElement)}
+let paused=false;
+function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||document.hidden)return;const now=performance.now();if(now-v.last<1000/v.fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
+ if(v.env)v.env.update(t,dt);for(const f of v.upd)f(t,dt);if(v.ctl)v.ctl.update();
+ if(v.composer)v.composer.render();else R.render(v.scene,v.cam);
+ /* おもい ときは 自どうで かるく する */
+ if(v.fps>=60){const iv=Math.min(100,now-(v.prev||now));v.prev=now;v.acc=(v.acc||0)*.92+iv*.08;v.nf=(v.nf||0)+1;if(v.nf>120&&v.acc>30&&Q.pr>1){Q.pr=Math.max(1,Q.pr-.5);R.setPixelRatio(Q.pr);if(v.composer)v.composer.setPixelRatio(Q.pr);v.nf=0;v.acc=0;if(Q.pr<=1&&v.composer){Q.bloom=false;v.composer=null}}}}
+function placeCreature(v,u,o={}){const cr=makeCreature(u,{look:o.look||0,res:o.res||Q.res,shells:true,yaw:o.yaw});const g=cr.group;const bb=new THREE.Box3().setFromObject(g);const gy=v.env?v.env.groundY(o.x||0,o.z||0):0;g.position.set(o.x||0,gy-bb.min.y+(cr.water&&v.env&&v.env.water?-.25:0),o.z||0);if(o.scale)g.scale.multiplyScalar(o.scale);v.scene.add(g);v.objs.push(g);v.upd.push(t=>{cr.update(t);if(cr.anim.bob)g.position.y=(gy-bb.min.y)+Math.sin(t*1.6)*cr.anim.bob+(cr.anim.bob?.15:0)});return cr}
+
+/* --- もんだい中の シーン：しげみに UMAが かくれている --- */
+function setupStrip(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;const bush=buildBush();bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);v.upd.push(t=>bush.userData.update(t));v.bush=bush;
+ if(env.night){const sp=new THREE.SpotLight('#ffe4b8',22,18,Math.PI*.3,.6,1.4);sp.position.set(-2.5,4.5,4);sp.target.position.set(0,.8,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}
+ if(v.p.uma){const cr=placeCreature(v,v.p.uma,{res:40,z:-1.1,x:-.2,yaw:-.6});setTimeout(()=>setSil(cr,1-(v.p.progress||0)),0);v.cre=cr;v.upd.push(()=>{const want=1-Math.min(1,v.progress??v.p.progress??0);cr._s=(cr._s??want)+(want-(cr._s??want))*.05;setSil(cr,cr._s)})}
+ if(v.p.partner){const pr=placeCreature(v,v.p.partner,{look:v.p.look||0,res:36,x:1.0,z:1.9,yaw:1.1,scale:.7});v.upd.push(t=>pr.update(t))}
+ v.cam.position.set(-3.2,1.7,5.2);v.cam.lookAt(-.2,.9,0);v.upd.push(t=>{v.cam.position.x=-3.2+Math.sin(t*.3)*.15;v.cam.position.y=1.7+Math.sin(t*.5)*.05;v.cam.lookAt(-.2,.9,0)});
+ v.setLevel=lv=>{bush.userData.level=lv};v.setProgress=p=>{v.progress=p};v.setLevel(v.p.level||0)}
+
+/* --- 出会い：しげみから UMAが とび出す --- */
+function setupEncounter(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;const bush=buildBush();bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);bush.userData.level=3;v.upd.push(t=>bush.userData.update(t));
+ const cr=makeCreature(v.p.uma,{look:v.p.look||0,res:Q.res,shells:true,yaw:-.5});const g=cr.group;const bb=new THREE.Box3().setFromObject(g);const gy=env.groundY(0,0);const bsz=THREE.MathUtils.clamp((bb.max.y-bb.min.y)*.5,.9,1.6);bush.scale.setScalar(bsz);const inWater=!!(cr.water&&env.water);if(inWater){bush.visible=false}
+ if(env.night){const sp=new THREE.SpotLight('#ffe4b8',26,18,Math.PI*.28,.6,1.4);sp.position.set(2.6,4.5,3.8);sp.target.position.set(0,gy+.7,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}const baseY=gy-bb.min.y+(cr.water&&env.water?-.25:0);g.position.set(0,baseY,0);g.scale.multiplyScalar(.001);v.scene.add(g);v.objs.push(g);const sc0=cr.group.scale.x*1000;
+ const size=bb.getSize(new THREE.Vector3());const big=Math.max(size.x,size.y,size.z);
+ const look=new THREE.Vector3(0,Math.min(1.4,size.y*.45)+gy,0);
+ const d0=2.4+big*.9,d1=1.9+big*1.15;const camA=new THREE.Vector3(2.2,1.1+gy,d0),camB=new THREE.Vector3(d1*.75,gy+.9+size.y*.35,d1*.95);
+ v.cam.position.copy(camA);v.cam.lookAt(0,.6+gy,0);
+ /* キラキラ */
+ const N=90,pos=new Float32Array(N*3),vel=[];for(let i=0;i<N;i++){const a=Math.random()*6.28,e=Math.random()*1.4;const s=1.5+Math.random()*2.5;vel.push([Math.cos(a)*Math.cos(e)*s,Math.sin(e)*s+1,Math.sin(a)*Math.cos(e)*s]);pos[i*3+1]=-9}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));const pm=new THREE.PointsMaterial({size:inWater?.3:.22,map:TEX.spark(),color:inWater?'#bfe8ff':'#fff2a8',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});const pts=new THREE.Points(pg,pm);v.scene.add(pts);v.objs.push(pts);
+ const esc=!!v.p.escape;let revealed=false,T0=null;
+ v.upd.push((t,dt)=>{if(T0==null)T0=t;const e=t-T0;
+  if(e>.9&&!revealed){revealed=true;bush.userData.level=0;if(v.p.onReveal)v.p.onReveal();for(let i=0;i<N;i++){pos[i*3]=0;pos[i*3+1]=gy+.6;pos[i*3+2]=0}}
+  if(revealed){const k=Math.min(1,(e-.9)/.7);const el=k<1?1-Math.pow(2,-10*k)*Math.cos(k*Math.PI*2.2):1;g.scale.setScalar(sc0*Math.max(.001,el));
+   const kb=Math.min(1,(e-.9)/.8);bush.position.z=-1.8*bsz*kb;bush.position.x=-1.5*bsz*kb;bush.position.y=gy-.5*kb;if(inWater){g.position.y=baseY-1.6*(1-el)}
+   const kc=Math.min(1,Math.max(0,(e-.9)/2.4));const ease=kc<.5?2*kc*kc:1-Math.pow(-2*kc+2,2)/2;v.cam.position.lerpVectors(camA,camB,ease);v.cam.lookAt(look);
+   for(let i=0;i<N;i++){const vv=vel[i];pos[i*3]+=vv[0]*dt;pos[i*3+1]+=vv[1]*dt;pos[i*3+2]+=vv[2]*dt;vv[1]-=3.5*dt}pg.attributes.position.needsUpdate=true;pm.opacity=Math.max(0,1-(e-.9)/1.6);
+   if(esc){g.traverse(n=>{if(n.material&&n.material.userData.shader)n.material.userData.shader.uniforms.uSil.value=.85});if(e>2.6){g.position.x-=dt*1.6;g.position.z-=dt*1.2;g.rotation.y+=dt*.3;const f=Math.max(0,1-(e-2.6)/1.6);g.traverse(n=>{if(n.material){n.material.transparent=true;n.material.opacity=f}})}}
+   if(kc>=1&&!v.ctl&&!esc){v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(look);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=1.2;v.ctl.maxDistance=d1*2.2;v.ctl.maxPolarAngle=Math.PI*.52;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=.6;R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true})}}
+  cr.update(t);if(cr.anim.bob&&revealed)g.position.y=baseY+Math.sin(t*1.6)*cr.anim.bob+.15})}
+
+/* --- 図かんの 3D ビューア --- */
+function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;const cr=placeCreature(v,v.p.uma,{look:v.p.look||0});if(v.p.sil)setTimeout(()=>setSil(cr,1),0);
+ if(cr.water){cr.group.position.y-=.3;const wd=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.08,transparent:true,opacity:.6,clearcoat:1,normalMap:TEX.waterN(),normalScale:new THREE.Vector2(.2,.2)}));wd.material.normalMap.repeat.set(4,4);wd.rotation.x=-Math.PI/2;wd.position.y=.001;v.scene.add(wd);v.objs.push(wd);v.upd.push(t=>{wd.material.normalMap.offset.set(t*.02,t*.01)})}
+ const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.12,[1,.35,1.3]);v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.4;v.ctl.maxDistance=size.length()*4;v.ctl.maxPolarAngle=Math.PI*.55;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.0;
+ R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true});v.cre=cr}
+
+/* --- ホーム：パートナーと おへや --- */
+function setupHome(v){const env=v.env=room(v.p.room||'room');v.scene=env.scene;const cr=placeCreature(v,v.p.uma,{look:v.p.look||0});const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.3,[1,.28,1.5]);v.cam.position.y=Math.max(v.cam.position.y,c.y+.25,.7);v.cam.lookAt(c.x,c.y*.9,c.z);v.cre=cr;v.upd.push(t=>{v.cam.position.x+=Math.sin(t*.4)*.002});
+ if(env.room==='tent'){const tent=new THREE.Mesh(new THREE.ConeGeometry(1.6,1.9,6,1,true),new THREE.MeshStandardMaterial({color:'#e9a24a',side:THREE.DoubleSide,roughness:.9}));tent.position.set(-2.6,env.groundY(-2.6,-2)+.95,-2);v.scene.add(tent);v.objs.push(tent)}
+ v.pat=()=>{const t0=performance.now();const y0=g.position.y;const f=(t)=>{const k=(performance.now()-t0)/600;if(k>=1){g.position.y=y0;return}g.position.y=y0+Math.sin(k*Math.PI)*.35*(1-k*.3);requestAnimationFrame(f)};f();
+  const N=12,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=c.x+(Math.random()-.5)*.8;pos[i*3+1]=c.y+Math.random()*.4;pos[i*3+2]=c.z+(Math.random()-.5)*.8}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));const pm=new THREE.PointsMaterial({size:.25,map:TEX.glow(),color:'#ff6fae',transparent:true,depthWrite:false});const pts=new THREE.Points(pg,pm);v.scene.add(pts);v.objs.push(pts);const t1=performance.now();const up=()=>{const k=(performance.now()-t1)/1200;if(k>=1||!v.alive){v.scene.remove(pts);return}for(let i=0;i<N;i++)pos[i*3+1]+=.012;pg.attributes.position.needsUpdate=true;pm.opacity=1-k;requestAnimationFrame(up)};up()}}
+
+/* ===== エリアの サムネイル ===== */
+const AT={};
+async function areaThumb(area){if(AT[area])return AT[area];const c=await idbGet('area:'+area);if(c){AT[area]=c;return c}
+ return new Promise(res=>setTimeout(()=>{try{const r=thumbRenderer();r.setSize(400,240);const env=buildEnv(area,{shadow:1024});env.scene.environment=thScene.environment;const cam=new THREE.PerspectiveCamera(42,400/240,.1,600);cam.position.set(-3.2,1.9,6.2);cam.lookAt(0,1.0,-2);const bush=buildBush();env.scene.add(bush);CLOCK.value=2;env.update(2,.016);r.render(env.scene,cam);const url=r.domElement.toDataURL('image/jpeg',.82);env.dispose();r.setSize(256,256);AT[area]=url;idbPut('area:'+area,url);res(url)}catch(e){console.warn('areaThumb',e);res('')}},0))}
+
+Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},Q});
+window.GFX=GFX;window.dispatchEvent(new Event('gfx-ready'));
+export default GFX;
