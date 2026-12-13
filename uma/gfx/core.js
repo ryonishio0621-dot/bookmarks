@@ -51,7 +51,7 @@ export const CLOCK={value:0};
 export function animate(mat,anim={}){
  mat.userData.anim=anim;
  mat.onBeforeCompile=(sh)=>{
-  sh.uniforms.uT=CLOCK;sh.uniforms.uSway={value:anim.sway??.04};sh.uniforms.uBr={value:anim.breathe??.012};sh.uniforms.uWave={value:anim.wave??0};sh.uniforms.uCore={value:anim.core??.4};sh.uniforms.uRim={value:new THREE.Color(anim.rim||'#9fd8ff')};sh.uniforms.uRimS={value:anim.rimS??.16};sh.uniforms.uShell={value:anim.shell??0};sh.uniforms.uSil=anim.silRef||{value:0};
+  sh.uniforms.uT=CLOCK;sh.uniforms.uSway={value:anim.sway??.04};sh.uniforms.uBr={value:anim.breathe??.012};sh.uniforms.uWave={value:anim.wave??0};sh.uniforms.uCore={value:anim.core??.4};sh.uniforms.uRim={value:new THREE.Color(anim.rim||'#9fd8ff')};sh.uniforms.uRimS={value:anim.rimS??.16};sh.uniforms.uShell={value:anim.shell??0};sh.uniforms.uSil=anim.silRef||{value:mat.userData.sil0||0};
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uT,uSway,uBr,uWave,uCore,uShell;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>
    {float t=uT;vec3 Pp=transformed;float wx=smoothstep(uCore,uCore+1.2,abs(Pp.x))+smoothstep(uCore,uCore+1.2,Pp.y-.9)*.6;
@@ -64,7 +64,9 @@ export function animate(mat,anim={}){
   ;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uRim;uniform float uRimS,uSil;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=(1.0-uSil*.96);')
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-   {vec3 nv=normalize(vNormal);vec3 vv=normalize(vViewPosition);float rim=pow(1.0-max(dot(nv,vv),0.0),3.2);totalEmissiveRadiance=totalEmissiveRadiance*(1.0-uSil)+uRim*rim*uRimS*(1.0-uSil);}`);
+   {vec3 nv=normalize(vNormal);vec3 vv=normalize(vViewPosition);float rim=pow(1.0-max(dot(nv,vv),0.0),3.2);totalEmissiveRadiance=totalEmissiveRadiance*(1.0-uSil)+uRim*rim*uRimS*(1.0-uSil);}`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.0,uSil);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=(1.0-uSil);')
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directSpecular*=(1.0-uSil);reflectedLight.indirectSpecular*=(1.0-uSil);reflectedLight.indirectDiffuse*=(1.0-uSil*.8);');
   mat.userData.shader=sh};
  mat.customProgramCacheKey=()=>'cre'+(anim.shell?'s':'')+(anim.wave?'w':'');
  return mat}

@@ -276,12 +276,12 @@ export function buildCreature(uma,opt={}){
   let col=G.mat.col||'#888',belly=G.mat.belly||col;if(palette){col=hue(col,palette);belly=hue(belly,palette)}
   colorize(geo,col,belly,{spots:G.mat.spots,stripes:G.mat.stripes,spotColor:G.mat.spotColor,scale:G.mat.scale,b0:G.mat.b0,b1:G.mat.b1,front:G.mat.front});
   let kind=G.mat.kind||'skin';if(look===9)kind='metal';
-  const base=animate(mkMat(kind,look===9?'#ffd34d':(G.fur&&withShells?dark(col,.55):col)),matsAnim);
+  const base=animate(mkMat(kind,look===9?'#ffd34d':(G.fur&&withShells?dark(col,.55):col)),matsAnim);base.userData.isSdf=1;
   if(look===9)base.vertexColors=false;
   const mesh=new THREE.Mesh(geo,base);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
   if(G.fur&&withShells&&look!==9){const L=Math.max(G.fur.minL||3,Math.round(G.fur.layers*shellMul)),len=G.fur.len,grav=G.fur.gravity||0;const tex=kind==='feather'?TEX.featherA():TEX.furA();
    /* 毛の 層を ぜんぶ 1つの メッシュに：層ごとの すけぐあいは シェーダーで */
-   const sg=shellGeometryMerged(geo,len,L,grav,[1,.973,.933]);const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.95,alphaMap:tex,alphaTest:.5,vertexColors:true,side:THREE.FrontSide});animate(m,matsAnim);const prev=m.onBeforeCompile;m.onBeforeCompile=(sh)=>{prev(sh);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aT;varying float vT;').replace('#include <begin_vertex>','vT=aT;\n#include <begin_vertex>');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vT;').replace('#include <alphatest_fragment>','if(diffuseColor.a<0.1+0.8*pow(vT,1.25))discard;')};m.customProgramCacheKey=()=>'creShell'+(matsAnim.wave?'w':'');const sm=new THREE.Mesh(sg,m);sm.castShadow=false;root.add(sm)}
+   const sg=shellGeometryMerged(geo,len,L,grav,[1,.973,.933]);const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.95,alphaMap:tex,alphaTest:.5,vertexColors:true,side:THREE.FrontSide});animate(m,matsAnim);m.userData.isSdf=1;const prev=m.onBeforeCompile;m.onBeforeCompile=(sh)=>{prev(sh);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aT;varying float vT;').replace('#include <begin_vertex>','vT=aT;\n#include <begin_vertex>');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vT;').replace('#include <alphatest_fragment>','if(diffuseColor.a<0.1+0.8*pow(vT,1.25))discard;')};m.customProgramCacheKey=()=>'creShell'+(matsAnim.wave?'w':'');const sm=new THREE.Mesh(sg,m);sm.castShadow=false;root.add(sm)}
  }
  /* 目 */
  const eyeL=spec.eyes.length&&spec.eyes.some(e=>e.glow)?new THREE.PointLight(spec.eyes.find(e=>e.glow).col,.9,3,2):null;
