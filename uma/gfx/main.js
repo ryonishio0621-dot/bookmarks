@@ -5,16 +5,17 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=4dc85647';
-import { buildCreature } from './creature.js?v=4dc85647';
-import { buildEnv, buildBush } from './env.js?v=4dc85647';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=2a204413';
+import { buildCreature } from './creature.js?v=2a204413';
+import { buildEnv, buildBush } from './env.js?v=2a204413';
+import { buildElem } from './elem.js?v=2a204413';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
 /* 画面ごとの 重さの せってい：strip（もんだい中）と home は かるく、encounter（出会い）と viewer（図かん）は きれいに */
-const Q={pr:DPR,shadow:1024,bloom:true,res:48,thumbRes:30,prOf:{strip:Math.min(DPR,1.25),home:Math.min(DPR,1.5),encounter:DPR,viewer:DPR},shellOf:{strip:.5,home:.6,encounter:.8,viewer:.8},resOf:{strip:36,home:40,encounter:48,viewer:48}};
+const Q={pr:DPR,shadow:1024,bloom:true,res:48,thumbRes:30,prOf:{strip:Math.min(DPR,1.25),home:Math.min(DPR,1.5),encounter:DPR,viewer:DPR,elem:DPR},shellOf:{strip:.5,home:.6,encounter:.8,viewer:.8},resOf:{strip:36,home:40,encounter:48,viewer:48}};
 const lowEnd=/iPhone|iPod/.test(navigator.userAgent)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-if(lowEnd){Q.shadow=768;Q.bloom=false;Q.prOf={strip:1,home:1,encounter:Math.min(DPR,1.5),viewer:Math.min(DPR,1.5)};Q.shellOf={strip:.4,home:.5,encounter:.6,viewer:.6};Q.resOf={strip:32,home:36,encounter:40,viewer:40}}
+if(lowEnd){Q.shadow=768;Q.bloom=false;Q.prOf={strip:1,home:1,encounter:Math.min(DPR,1.5),viewer:Math.min(DPR,1.5),elem:Math.min(DPR,1.5)};Q.shellOf={strip:.4,home:.5,encounter:.6,viewer:.6};Q.resOf={strip:32,home:36,encounter:40,viewer:40}}
 function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Q.pr);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
  R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();GFX.ok=false;window.dispatchEvent(new Event('gfx-lost'))});
  PM=new THREE.PMREMGenerator(R);envTex=PM.fromScene(new RoomEnvironment(),.04).texture;GFX.ok=true}catch(e){GFX.ok=false;R=null}return R}
@@ -75,8 +76,8 @@ function mount(kind,el,p={}){unmount();const r=renderer();if(!r)return null;
  const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'?24:(kind==='home'?30:60),last:0,alive:true,p,upd:[]};
  const size=()=>{const w=el.clientWidth||300,h=el.clientHeight||200;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(v.composer)v.composer.setSize(w,h);v.w=w;v.h=h};
  v.size=size;v.ro=new ResizeObserver(()=>{size();if(v.frame)v.frame()});v.ro.observe(el);size();
- if(kind==='strip')setupStrip(v);else if(kind==='encounter')setupEncounter(v);else if(kind==='viewer')setupViewer(v);else if(kind==='home')setupHome(v);
- if(Q.bloom&&(kind==='encounter'||kind==='viewer')){const c=new EffectComposer(r);c.addPass(new RenderPass(v.scene,cam));const b=new UnrealBloomPass(new THREE.Vector2(v.w,v.h),.45,.55,.88);b.resolution.set(Math.floor(v.w/2),Math.floor(v.h/2));c.addPass(b);c.addPass(new OutputPass());v.composer=c;c.setSize(v.w,v.h)}
+ if(kind==='strip')setupStrip(v);else if(kind==='encounter')setupEncounter(v);else if(kind==='viewer')setupViewer(v);else if(kind==='home')setupHome(v);else if(kind==='elem')setupElem(v);
+ if(Q.bloom&&(kind==='encounter'||kind==='viewer'||(kind==='elem'&&p.dark))){const c=new EffectComposer(r);c.addPass(new RenderPass(v.scene,cam));const b=new UnrealBloomPass(new THREE.Vector2(v.w,v.h),.45,.55,.88);b.resolution.set(Math.floor(v.w/2),Math.floor(v.h/2));c.addPass(b);c.addPass(new OutputPass());v.composer=c;c.setSize(v.w,v.h)}
  loop();return v}
 /* 画面を 作りなおした あと、同じ 3Dを 新しい 入れものに つけなおす */
 function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(v.size)v.size();return true}
@@ -131,6 +132,13 @@ function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=n
  if(cr.water){cr.group.position.y-=.3;const wd=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.08,transparent:true,opacity:.6,clearcoat:1,normalMap:TEX.waterN(),normalScale:new THREE.Vector2(.2,.2)}));wd.material.normalMap.repeat.set(4,4);wd.rotation.x=-Math.PI/2;wd.position.y=.001;v.scene.add(wd);v.objs.push(wd);v.upd.push(t=>{wd.material.normalMap.offset.set(t*.02,t*.01)})}
  const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.12,[1,.35,1.3]);v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.4;v.ctl.maxDistance=size.length()*4;v.ctl.maxPolarAngle=Math.PI*.55;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.0;
  R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true});v.cre=cr}
+
+/* --- げんそ の CG --- */
+function setupElem(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;const dark=!!v.p.dark;v.scene.background=new THREE.Color(dark?'#171b33':'#eef3fb');if(dark)v.scene.environmentIntensity=.5;
+ const spec=Object.assign({},v.p,{dark});const o=buildElem(spec);const g=o.group;v.scene.add(g);v.objs.push(g);v.upd.push(t=>o.update(t));
+ const atom=v.p.mode==='atom';const {c,size}=frameCamera(v.cam,g.userData.focus||g,v.w/v.h,atom?1.0:1.12,atom?[.5,.3,1.2]:[1,.55,1.25]);if(!atom)v.cam.position.y=Math.max(v.cam.position.y,c.y+.9);v.cam.position.sub(c).multiplyScalar(atom?.62:.78).add(c);v.cam.lookAt(c);
+ v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.45;v.ctl.maxDistance=size.length()*3;v.ctl.maxPolarAngle=Math.PI*.6;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=atom?.6:1.2;
+ R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true})}
 
 /* --- ホーム：パートナーと おへや --- */
 function setupHome(v){const env=v.env=room(v.p.room||'room');v.scene=env.scene;const cr=placeCreature(v,v.p.uma,{look:v.p.look||0});const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.3,[1,.28,1.5]);v.cam.position.y=Math.max(v.cam.position.y,c.y+.25,.7);v.cam.lookAt(c.x,c.y*.9,c.z);v.cre=cr;v.upd.push(t=>{v.cam.position.x+=Math.sin(t*.4)*.002});
