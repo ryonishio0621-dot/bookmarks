@@ -465,3 +465,18 @@ canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webki
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#4a3442;color:#fff;font-weight:800;font-size:15px;padding:10px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:92vw;text-align:center;line-height:1.4}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 html,body{overscroll-behavior-y:none}
+
+/* そだてる：ステータス・おねがい・とっくん・ノート */
+.stats,.req,.drill,.diary{background:#fff;border:3px solid #ffcfe3;border-radius:20px;padding:12px 14px;margin:10px 0;text-align:left}
+.stats h3,.req h3,.drill h3,.diary h3{margin:0 0 8px;font-size:17px}.stats h3 small,.drill h3 small,.diary h3 small{font-size:12px;color:var(--mute);margin-left:6px}
+.strow{display:flex;gap:10px;align-items:center;margin:6px 0}.sti{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:20px;flex:none;box-shadow:0 2px 0 rgba(74,52,66,.15)}
+.stb{flex:1;min-width:0}.sth{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}.sth small{color:var(--mute);font-weight:700}.std{display:block;color:var(--mute);font-size:11px;margin-top:2px;font-weight:700}
+.req{background:#fff8e6;border-color:#ffe3a8}.req.done{background:#eefbf0;border-color:#bfe6c8}.req p{margin:0 0 8px;font-size:15px;font-weight:800;line-height:1.5}.req small{color:#8a6a2a;font-weight:800}
+.drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.drills .dr{position:relative;display:grid;justify-items:center;gap:4px;padding:8px 4px;background:#fff;border:3px solid #f3e3ea;border-radius:16px;box-shadow:0 3px 0 var(--shadow);font-weight:800;font-size:13px}
+.drills .dr .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:18px}.drills .dr.fav{border-color:#ff9ad0;background:#fff4fa}.drills .dr i{font-style:normal;font-size:10px;color:#e5488a;font-weight:900}.drills .dr:disabled{opacity:.5}
+.diary .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.diary .day{display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:#f6f1f6;font-size:11px;color:var(--mute);font-weight:800;min-height:64px}
+.diary .day.on{background:#fff3f8;color:var(--ink);border:2px solid #ffd3e6}.diary .day.today{outline:2px solid var(--pk,#ff6fae);outline-offset:1px}.diary .day b{font-size:13px}.diary .day .n{font-size:13px}.diary .ics{display:flex;gap:2px;flex-wrap:wrap;justify-content:center}.diary .ics i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.opt.sub .reqm,.opt.sub .favm{position:absolute;right:8px;top:8px;font-size:10px;font-weight:900;border-radius:999px;padding:2px 7px;color:#fff}.opt.sub .reqm{background:#e0902a}.opt.sub .favm{background:#ff6fae}
+.rare.r4{background:linear-gradient(90deg,#ffe08a,#ffd0f0,#bfe9ff);color:#4a3442}.zc.b4 .art{background:linear-gradient(135deg,#fff3c4,#ffe3f3)}
+.sub.small{min-height:40px;font-size:14px;padding:6px 12px}
