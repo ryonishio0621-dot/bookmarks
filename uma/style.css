@@ -480,3 +480,8 @@ html,body{overscroll-behavior-y:none}
 .opt.sub .reqm,.opt.sub .favm{position:absolute;right:8px;top:8px;font-size:10px;font-weight:900;border-radius:999px;padding:2px 7px;color:#fff}.opt.sub .reqm{background:#e0902a}.opt.sub .favm{background:#ff6fae}
 .rare.r4{background:linear-gradient(90deg,#ffe08a,#ffd0f0,#bfe9ff);color:#4a3442}.zc.b4 .art{background:linear-gradient(135deg,#fff3c4,#ffe3f3)}
 .sub.small{min-height:40px;font-size:14px;padding:6px 12px}
+
+/* けっか・とっくんの ボタンは オーバーレイの 下に はりつく（スクロールしなくても おせる） */
+.over .res .row{position:sticky;bottom:-14px;background:rgba(255,255,255,.96);padding:10px 0 12px;margin:8px -4px -8px;z-index:3;border-top:2px solid #ffe3ef}
+.enc3d{height:clamp(200px,28vh,340px)}
+@media (max-height:900px){.v3d{height:clamp(200px,30vh,300px)}}

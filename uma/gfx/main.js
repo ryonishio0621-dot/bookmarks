@@ -5,10 +5,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=1507b513';
-import { buildCreature } from './creature.js?v=1507b513';
-import { buildEnv, buildBush } from './env.js?v=1507b513';
-import { buildElem } from './elem.js?v=1507b513';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=8861b74d';
+import { buildCreature } from './creature.js?v=8861b74d';
+import { buildEnv, buildBush } from './env.js?v=8861b74d';
+import { buildElem } from './elem.js?v=8861b74d';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
