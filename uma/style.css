@@ -171,7 +171,7 @@ main{flex:1}
 .blank{display:inline-block;vertical-align:-.15em;width:1.25em;height:1.25em;border:3px dashed var(--pk);border-radius:8px;background:#fff0f6;margin:0 3px}
 .blank.wide{width:2.2em;height:1.1em;border-color:var(--blue);background:#eef6ff}
 ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;font-family:"M PLUS Rounded 1c",sans-serif}
-.clock{width:min(240px,60vw);margin:0 auto}
+.clock{width:min(300px,70vw);margin:0 auto;display:block}
 .ruler{width:min(420px,96%);margin:0 auto}
 .shape{width:120px;margin:0 auto}
 .graph{width:min(320px,96%);margin:0 auto}

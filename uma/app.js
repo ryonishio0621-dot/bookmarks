@@ -209,18 +209,28 @@ const BOX=v=>`<span class="box${v?' full':''}" id="slot">${v||'？'}</span>`;
 const num=(o)=>Object.assign({type:'num'},o);
 /* --- たしひき --- */
 function qKeisan(d){let a,b,c,add=Math.random()<.5,ans,key,html,ask='？に 入る 数は 何？';
- if(d===0){if(add){a=R(1,8);b=R(1,9-a)}else{a=R(3,10);b=R(1,a-1)}}
- else if(d===1){if(add){a=R(2,9);b=R(11-a,9)}else{a=R(11,18);b=R(a-9,9)}}
- if(d<2){ans=add?a+b:a-b;key=`${a}${add?'+':'-'}${b}`;const show=`${a} ${add?'＋':'−'} ${b} ＝ ${ans}`;
-  if(d===1&&Math.random()<.35){const it=pick(CNT),who=FRIEND();ask='お話を 読んで 答えよう';key+='w';
-   html=`<div class="story kl">${add?`${who}は ${it}を <span class="n">${a}</span>こ もっています。<span class="n">${b}</span>こ ひろうと、ぜんぶで 何こ？`:`${it}が <span class="n">${a}</span>こ あります。${who}が <span class="n">${b}</span>こ 食べると、のこりは 何こ？`}</div><div class="big pop">${BOX()} こ</div>`;return num({ask,html,ans,show,key,unit:'こ',m:{op:'story',a,b,add}})}
-  html=`<div class="big pop">${a} ${add?'＋':'−'} ${b} ＝ ${BOX()}</div>`;return num({ask,html,ans,show,key,m:{op:add?'+':'-',a,b}})}
- const t=R(0,3);
- if(t===0){a=R(2,9);b=R(1,9);c=R(1,Math.min(9,a+b-1));ans=a+b-c;key=`${a}+${b}-${c}`;return num({ask:'前から じゅんに 計算しよう',html:`<div class="big pop">${a} ＋ ${b} − ${c} ＝ ${BOX()}</div>`,ans,show:`${a} ＋ ${b} − ${c} ＝ ${ans}`,key,m:{op:'+-',a,b,c}})}
- if(t===1){if(Math.random()<.5){a=R(1,8)*10;b=R(1,10-a/10)*10;ans=a+b;key=`${a}+${b}`;return num({ask,html:`<div class="big pop">${a} ＋ ${b} ＝ ${BOX()}</div>`,ans,show:`${a} ＋ ${b} ＝ ${ans}`,key,m:{op:'+',a,b}})}a=R(3,10)*10;b=R(1,a/10-1)*10;ans=a-b;key=`${a}-${b}`;return num({ask,html:`<div class="big pop">${a} − ${b} ＝ ${BOX()}</div>`,ans,show:`${a} − ${b} ＝ ${ans}`,key,m:{op:'-',a,b}})}
- if(t===2){const it=pick(CNT),who=FRIEND();if(Math.random()<.5){a=R(12,60);b=R(3,30);ans=a+b;key=`w${a}+${b}`;return num({ask:'お話を 読んで 答えよう',html:`<div class="story kl">${who}は ${it}を <span class="n">${a}</span>こ もっています。<span class="n">${b}</span>こ もらうと、ぜんぶで 何こ？</div><div class="big pop">${BOX()} こ</div>`,ans,show:`${a}＋${b}＝${ans}`,key,unit:'こ',m:{op:'story',a,b,add:1}})}a=R(20,90);b=R(3,a-5);ans=a-b;key=`w${a}-${b}`;return num({ask:'お話を 読んで 答えよう',html:`<div class="story kl">${it}が <span class="n">${a}</span>こ あります。${who}に <span class="n">${b}</span>こ あげると、のこりは 何こ？</div><div class="big pop">${BOX()} こ</div>`,ans,show:`${a}−${b}＝${ans}`,key,unit:'こ',m:{op:'story',a,b,add:0}})}
- if(add){a=R(1,8)*10+R(2,9);b=R(10-a%10,9)}else{a=R(2,9)*10+R(0,7);b=R(a%10+1,9)}
- ans=add?a+b:a-b;key=`${a}${add?'+':'-'}${b}`;return num({ask,html:`<div class="big pop">${a} ${add?'＋':'−'} ${b} ＝ ${BOX()}</div>`,ans,show:`${a} ${add?'＋':'−'} ${b} ＝ ${ans}`,key,m:{op:add?'+':'-',a,b}})}
+ const plain=(a,b,op,extra)=>{const ans=op==='+'?a+b:a-b;return num(Object.assign({ask,html:`<div class="big pop">${a} ${op==='+'?'＋':'−'} ${b} ＝ ${BOX()}</div>`,ans,show:`${a} ${op==='+'?'＋':'−'} ${b} ＝ ${ans}`,key:`${a}${op}${b}`,m:{op,a,b}},extra||{}))};
+ const story=(a,b,add)=>{const it=pick(CNT),who=FRIEND();const ans=add?a+b:a-b;return num({ask:'お話を 読んで 答えよう',html:`<div class="story kl">${add?`${who}は ${it}を <span class="n">${a}</span>こ もっています。<span class="n">${b}</span>こ もらうと、ぜんぶで 何こ？`:`${it}が <span class="n">${a}</span>こ あります。${who}が <span class="n">${b}</span>こ つかうと、のこりは 何こ？`}</div><div class="big pop">${BOX()} こ</div>`,ans,show:`${a}${add?'＋':'−'}${b}＝${ans}`,key:`w${a}${add?'+':'-'}${b}`,unit:'こ',m:{op:'story',a,b,add}})};
+ /* ★ 1年の おわり〜2年の はじめ：くり上がり・くり下がりの ある 1けた、何十＋何十、2けた＋1けた（くり上がり なし） */
+ if(d===0){const t=R(0,3);
+  if(t===0){if(add){a=R(2,9);b=R(11-a,9)}else{a=R(11,18);b=R(a-9,9)}return plain(a,b,add?'+':'-')}
+  if(t===1){if(add){a=R(1,8)*10;b=R(1,10-a/10)*10}else{a=R(3,10)*10;b=R(1,a/10-1)*10}return plain(a,b,add?'+':'-')}
+  if(t===2){if(add){a=R(1,8)*10+R(1,8);b=R(1,9-a%10)}else{a=R(1,9)*10+R(2,9);b=R(1,a%10)}return plain(a,b,add?'+':'-')}
+  if(add){a=R(2,9);b=R(11-a,9)}else{a=R(11,18);b=R(a-9,9)}return story(a,b,add)}
+ /* ★★ 2年の 前半：2けた±1けた（くり上がり・くり下がり あり）、2けた＋2けた（くり上がり なし）、3つの 数、何十の 3つ、お話 */
+ if(d===1){const t=R(0,4);
+  if(t===0){if(add){a=R(1,8)*10+R(2,9);b=R(10-a%10,9)}else{a=R(2,9)*10+R(0,7);b=R(a%10+1,9)}return plain(a,b,add?'+':'-')}
+  if(t===1){if(add){a=R(1,5)*10+R(1,8);b=R(1,9-Math.floor(a/10))*10+R(1,9-a%10)}else{a=R(3,9)*10+R(3,9);b=R(1,Math.floor(a/10)-1)*10+R(1,a%10)}return plain(a,b,add?'+':'-')}
+  if(t===2){a=R(2,9);b=R(1,9);c=R(1,Math.min(9,a+b-1));ans=a+b-c;return num({ask:'前から じゅんに 計算しよう',html:`<div class="big pop">${a} ＋ ${b} − ${c} ＝ ${BOX()}</div>`,ans,show:`${a} ＋ ${b} − ${c} ＝ ${ans}`,key:`${a}+${b}-${c}`,m:{op:'+-',a,b,c}})}
+  if(t===3){a=R(1,5)*10;b=R(1,4)*10;c=R(1,Math.min(5,10-(a+b)/10))*10;if(Math.random()<.5){ans=a+b+c;return num({ask:'前から じゅんに 計算しよう',html:`<div class="big pop">${a} ＋ ${b} ＋ ${c} ＝ ${BOX()}</div>`,ans,show:`${a}＋${b}＋${c}＝${ans}`,key:`${a}+${b}+${c}`,m:{op:'++',a,b,c}})}const s0=a+b+c;ans=s0-b-c;return num({ask:'前から じゅんに 計算しよう',html:`<div class="big pop">${s0} − ${b} − ${c} ＝ ${BOX()}</div>`,ans,show:`${s0}−${b}−${c}＝${ans}`,key:`${s0}-${b}-${c}`,m:{op:'--',a:s0,b,c}})}
+  if(add){a=R(12,40);b=R(3,30)}else{a=R(20,60);b=R(3,a-5)}return story(a,b,add)}
+ /* ★★★ 2年の 後半：2けた±2けた（くり上がり・くり下がり あり）、100を こえる 何十、3つの 2けた、（ ）の ある 式、ちがいの お話 */
+ const t=R(0,4);
+ if(t===0){if(add){a=R(1,8)*10+R(2,9);b=R(1,9)*10+R(10-a%10,9)}else{a=R(3,9)*10+R(0,7);b=R(1,Math.floor(a/10)-1)*10+R(a%10+1,9)}return plain(a,b,add?'+':'-')}
+ if(t===1){const u=R(0,2);if(u===0){a=R(5,9)*10;b=R(11-a/10,9)*10;return plain(a,b,'+')}if(u===1){a=R(11,18)*10;b=R(a/10-9,9)*10;return plain(a,b,'-')}return plain(100,R(11,89),'-')}
+ if(t===2){a=R(10,40);b=R(10,40);c=R(5,a+b-5);ans=a+b-c;return num({ask:'前から じゅんに 計算しよう',html:`<div class="big pop">${a} ＋ ${b} − ${c} ＝ ${BOX()}</div>`,ans,show:`${a} ＋ ${b} − ${c} ＝ ${ans}`,key:`${a}+${b}-${c}`,m:{op:'+-',a,b,c}})}
+ if(t===3){a=R(10,60);b=R(1,9);c=R(1,9);ans=a+(b+c);return num({ask:'（ ）の 中を 先に 計算しよう',html:`<div class="big pop">${a} ＋ （${b} ＋ ${c}） ＝ ${BOX()}</div>`,ans,show:`${a}＋（${b}＋${c}）＝${a}＋${b+c}＝${ans}`,key:`${a}+(${b}+${c})`,m:{op:'paren',a,b,c}})}
+ {const it=pick(CNT),who=FRIEND(),who2=FRIEND();const more=Math.random()<.5;if(more){a=R(20,70);b=R(3,30);ans=a+b;return num({ask:'お話を 読んで 答えよう',html:`<div class="story kl">${who}は ${it}を <span class="n">${a}</span>こ もっています。${who2}は ${who}より <span class="n">${b}</span>こ 多く もっています。${who2}は 何こ？</div><div class="big pop">${BOX()} こ</div>`,ans,show:`${a}＋${b}＝${ans}`,key:`more${a}+${b}`,unit:'こ',m:{op:'diff',a,b,more:1}})}a=R(30,90);b=R(5,a-10);ans=a-b;return num({ask:'お話を 読んで 答えよう',html:`<div class="story kl">赤い ${it}が <span class="n">${a}</span>こ、青い ${it}が <span class="n">${b}</span>こ あります。ちがいは 何こ？</div><div class="big pop">${BOX()} こ</div>`,ans,show:`${a}−${b}＝${ans}`,key:`dif${a}-${b}`,unit:'こ',m:{op:'diff',a,b,more:0}})}}
 /* --- 九九 --- */
 function qKukuSeq(n){const a=Math.floor(n/9)+1,b=n%9+1,p=a*b;return num({ask:`${a}の だん（${b}ばんめ）`,html:`<div class="big pop">${a} × ${b} ＝ ${BOX()}</div>`,ans:p,show:`${a} × ${b} ＝ ${p}`,key:`${a}x${b}`,m:{op:'x',a,b}})}
 const kukuNext=()=>`${(S.kd||0)%9+1}の だん`;
@@ -234,23 +244,28 @@ function qKuku(d){const a=R(2,9),b=R(1,9),p=a*b;
 function qHissan(d){const add=Math.random()<.5;let a,b;
  if(d===0){if(add){const a1=R(1,7),b1=R(1,8-a1),a0=R(0,9),b0=R(0,9-a0);a=a1*10+a0;b=b1*10+b0}else{const a1=R(2,9),b1=R(1,a1-1),a0=R(0,9),b0=R(0,a0);a=a1*10+a0;b=b1*10+b0}}
  else if(d===1){if(add){const a0=R(1,9),b0=R(10-a0,9);a=R(1,8)*10+a0;b=R(1,9-Math.floor(a/10))*10+b0;if(a+b>=200){b=b%100}}else{const a0=R(0,8),b0=R(a0+1,9),a1=R(2,9),b1=R(1,a1-1);a=a1*10+a0;b=b1*10+b0}}
- else{if(add){do{a=R(100,850);b=R(15,999-a)}while(a%10+b%10<10)}else{do{a=R(200,999);b=R(15,a-100)}while(a%10>=b%10)}}
+ else{const u=R(0,2);if(add){if(u===0){do{a=R(35,99);b=R(35,99)}while(a+b<100||a%10+b%10<10)}else if(u===1){do{a=R(100,699);b=R(15,99)}while(a%10+b%10<10)}else{do{a=R(100,599);b=R(100,399)}while(a%10+b%10>=10||Math.floor(a/10)%10+Math.floor(b/10)%10>=10)}}else{if(u===0){do{a=R(100,199);b=R(15,99)}while(a%10>=b%10||a-b<0)}else if(u===1){do{a=R(200,999);b=R(15,99)}while(a%10>=b%10)}else{do{a=R(300,999);b=R(100,a-100)}while(a%10<b%10||Math.floor(a/10)%10<Math.floor(b/10)%10)}}}
  const ans=add?a+b:a-b,n=Math.max(String(a).length,String(b).length,String(ans).length);
  return{type:'hs',a,b,add,n,ans,show:`${a} ${add?'＋':'−'} ${b} ＝ ${ans}`,key:`${a}${add?'+':'-'}${b}`,ask:d===0?'ひっ算で 計算しよう':add?'くり上がりに 気を つけよう':'くり下がりに 気を つけよう',m:{op:'hs',a,b,add}}}
 /* --- とけい --- */
 function clockSVG(h,m){const ma=m*6,ha=(h%12)*30+m*.5;const nums=Array.from({length:12},(_,i)=>{const a=(i+1)*30*Math.PI/180;return`<text x="${(60+Math.sin(a)*40).toFixed(1)}" y="${(60-Math.cos(a)*40+5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="#24323b">${i+1}</text>`}).join('');
- const ticks=Array.from({length:60},(_,i)=>{const a=i*6*Math.PI/180,r1=i%5?50:47;return`<path d="M${(60+Math.sin(a)*r1).toFixed(1)} ${(60-Math.cos(a)*r1).toFixed(1)}L${(60+Math.sin(a)*53).toFixed(1)} ${(60-Math.cos(a)*53).toFixed(1)}" stroke="#24323b" stroke-width="${i%5?.8:2}"/>`}).join('');
+ const ticks=Array.from({length:60},(_,i)=>{const a=i*6*Math.PI/180,r1=i%5?49.5:46;return`<path d="M${(60+Math.sin(a)*r1).toFixed(1)} ${(60-Math.cos(a)*r1).toFixed(1)}L${(60+Math.sin(a)*53.5).toFixed(1)} ${(60-Math.cos(a)*53.5).toFixed(1)}" stroke="#24323b" stroke-width="${i%5?1.1:2.2}"/>`}).join('');
  return`<svg class="clock" viewBox="0 0 120 120" aria-label="とけい ${h}時${m}分"><circle cx="60" cy="60" r="56" fill="#fffdf3" stroke="#24323b" stroke-width="4"/>${ticks}${nums}<path d="M60 60L${(60+Math.sin(ha*Math.PI/180)*26).toFixed(1)} ${(60-Math.cos(ha*Math.PI/180)*26).toFixed(1)}" stroke="#d62828" stroke-width="5" stroke-linecap="round"/><path d="M60 60L${(60+Math.sin(ma*Math.PI/180)*42).toFixed(1)} ${(60-Math.cos(ma*Math.PI/180)*42).toFixed(1)}" stroke="#24323b" stroke-width="3.5" stroke-linecap="round"/><circle cx="60" cy="60" r="3.5" fill="#24323b"/></svg>`}
 const tstr=(h,m)=>`${h}時${m?`${m}分`:''}`;
 function qTokei(d){
- if(d<2){const h=R(1,12),m=d===0?pick([0,30]):R(0,11)*5,ans=tstr(h,m);const set=new Set([ans]);
-  const cand=[tstr(h%12+1,m),tstr(h===1?12:h-1,m),tstr(Math.max(1,Math.min(12,m/5||12)),h*5%60),tstr(h,(m+(d?5:30))%60),tstr(h,(m+55)%60)];for(const c of shuf(cand)){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m));
-  return{type:'ch',ask:'この とけいは 何時何分？<br><small>みじかい はり＝時、長い はり＝分</small>',html:clockSVG(h,m),ans,ch:shuf([...set]),show:ans,key:`t${h}:${m}`,m:{op:'tokei',h,m}}}
- const k=R(0,2);
- if(k===2){const h=R(1,11),m=R(1,11)*5;const left=60-m;return num({ask:`いま ${tstr(h,m)}。${h+1}時まで あと 何分？`,html:clockSVG(h,m)+`<div class="big pop">あと ${BOX()} 分</div>`,ans:left,show:`${tstr(h,m)} → ${h+1}時 まで ${left}分`,key:`tl${h}:${m}`,unit:'分',m:{op:'tokei2',h,m,left}})}
- const h=R(1,11),m=R(0,11)*5,add=pick([10,15,20,30,40,45]),tm=h*60+m+add,h2=Math.floor(tm/60),m2=tm%60,ans=tstr(h2>12?h2-12:h2,m2);const set=new Set([ans]);
- for(const c of shuf([tstr(h,(m+add)%60),tstr(h2>12?h2-12:h2,(m2+5)%60),tstr(h2+1>12?h2-11:h2+1,m2),tstr(h,m)])){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m2));
- return{type:'ch',ask:`この とけいの <b>${add}分後</b>は 何時何分？`,html:clockSVG(h,m),ans,ch:shuf([...set]),show:`${tstr(h,m)} の ${add}分後 → ${ans}`,key:`ta${h}:${m}+${add}`,m:{op:'tokei',h,m,add}}}
+ const choices=(h,m,step)=>{const ans=tstr(h,m);const set=new Set([ans]);const cand=[tstr(h%12+1,m),tstr(h===1?12:h-1,m),tstr(Math.max(1,Math.min(12,Math.round(m/5)||12)),h*5%60),tstr(h,(m+step)%60),tstr(h,(m+60-step)%60),tstr(h,(m+30)%60)];for(const c of shuf(cand)){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m));return shuf([...set])};
+ /* ★ 5分きざみ（何時・何時半 も まぜる） */
+ if(d===0){const h=R(1,12),m=Math.random()<.35?pick([0,30]):R(0,11)*5,ans=tstr(h,m);return{type:'ch',ask:'この とけいは 何時何分？<br><small>みじかい はり＝時、長い はり＝分</small>',html:clockSVG(h,m),ans,ch:choices(h,m,5),show:ans,key:`t${h}:${m}`,m:{op:'tokei',h,m}}}
+ /* ★★ 1分きざみ の 読みとり、何分後（1時間の 中で） */
+ if(d===1){if(Math.random()<.55){const h=R(1,12),m=R(1,59);if(m%5===0)return qTokei(1);const ans=tstr(h,m);const set=new Set([ans]);for(const c of shuf([tstr(h,m-m%5),tstr(h,Math.min(59,m-m%5+5)),tstr(h%12+1,m),tstr(h,(m+10)%60)])){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m));return{type:'ch',ask:'この とけいは 何時何分？<br><small>小さい 目もり 1つで 1分</small>',html:clockSVG(h,m),ans,ch:shuf([...set]),show:ans,key:`t1${h}:${m}`,m:{op:'tokei',h,m}}}
+  const h=R(1,12),m=R(0,8)*5,add=pick([5,10,15,20,30]);if(m+add>=60)return qTokei(1);const ans=tstr(h,m+add);const set=new Set([ans]);for(const c of shuf([tstr(h,m),tstr(h,(m+add+5)%60),tstr(h%12+1,m+add),tstr(h,Math.max(0,m-add))])){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m+add));return{type:'ch',ask:`この とけいの <b>${add}分後</b>は 何時何分？`,html:clockSVG(h,m),ans,ch:shuf([...set]),show:`${tstr(h,m)} の ${add}分後 → ${ans}`,key:`ta${h}:${m}+${add}`,m:{op:'tokei',h,m,add}}}
+ /* ★★★ 時を またぐ 何分後・何分前、あと何分、午前・午後、何時間 */
+ const k=R(0,4);
+ if(k===0){const h=R(1,11),m=R(1,11)*5;const left=60-m;return num({ask:`いま ${tstr(h,m)}。${h+1}時まで あと 何分？`,html:clockSVG(h,m)+`<div class="big pop">あと ${BOX()} 分</div>`,ans:left,show:`${tstr(h,m)} → ${h+1}時 まで ${left}分`,key:`tl${h}:${m}`,unit:'分',m:{op:'tokei2',h,m,left}})}
+ if(k===1){const h=R(1,11),m=R(7,11)*5,add=pick([10,15,20,30,40,45]);const tm=h*60+m+add,h2=Math.floor(tm/60),m2=tm%60;if(h2===h)return qTokei(2);const ans=tstr(h2>12?h2-12:h2,m2);const set=new Set([ans]);for(const c of shuf([tstr(h,(m+add)%60),tstr(h2>12?h2-12:h2,(m2+5)%60),tstr(h,m),tstr(h2%12+1,m2)])){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m2));return{type:'ch',ask:`この とけいの <b>${add}分後</b>は 何時何分？<br><small>12を こえたら 「時」が 1つ すすむよ</small>`,html:clockSVG(h,m),ans,ch:shuf([...set]),show:`${tstr(h,m)} の ${add}分後 → ${ans}`,key:`ta${h}:${m}+${add}`,m:{op:'tokei',h,m,add}}}
+ if(k===2){const h=R(2,12),m=R(0,4)*5,sub=pick([10,15,20,30]);const tm=h*60+m-sub,h2=Math.floor(tm/60),m2=tm%60;const ans=tstr(h2,m2);const set=new Set([ans]);for(const c of shuf([tstr(h,(m+sub)%60),tstr(h2,(m2+5)%60),tstr(h,m),tstr(h2===1?12:h2-1,m2)])){if(set.size>=4)break;set.add(c)}while(set.size<4)set.add(tstr(R(1,12),m2));return{type:'ch',ask:`この とけいの <b>${sub}分前</b>は 何時何分？`,html:clockSVG(h,m),ans,ch:shuf([...set]),show:`${tstr(h,m)} の ${sub}分前 → ${ans}`,key:`tb${h}:${m}-${sub}`,m:{op:'tokeiB',h,m,sub}}}
+ if(k===3){const items=[['朝ごはんを 食べる',7,'午前'],['学校へ 行く',8,'午前'],['きゅう食を 食べる',12,'午後'],['学校から 帰る',3,'午後'],['夕ごはんを 食べる',6,'午後'],['ねる',9,'午後'],['おきる',6,'午前'],['おやつを 食べる',3,'午後']];const [what,h,ap]=pick(items);return{type:'ch',c1:1,ask:`「${what}」のは たいてい いつ？`,html:`<div class="big kl" style="font-size:1.1em">${h}時に ${what}</div>`,ans:`${ap}${h}時`,ch:shuf([`午前${h}時`,`午後${h}時`]),show:`${ap}${h}時`,key:`ap${what}`,m:{op:'ampm',h,ap}}}
+ {const h1=R(1,8),len=R(1,4),h2=h1+len;return num({ask:`${h1}時から ${h2}時まで、何時間？`,html:`<div class="big pop" style="font-size:.9em">${h1}時 → ${h2}時<br>${BOX()} 時間</div>`,ans:len,show:`${h1}時から ${h2}時までは ${len}時間`,key:`hr${h1}-${h2}`,unit:'時間',m:{op:'hours',h1,h2}})}}
 /* --- かず・たんい・かたち（2年） --- */
 function rulerWin(L){const s=Math.max(0,Math.min(130,L-10));return[s,s+20]}
 function rulerSVG(L){const W=232;let t='';for(let i=0;i<=150;i++){const x=6+i*W/150,hh=i%10?(i%5?6:9):14;t+=`<path d="M${x.toFixed(1)} 34v-${hh}" stroke="#24323b" stroke-width="${i%10?.5:1}"/>`;if(i%10===0)t+=`<text x="${x.toFixed(1)}" y="46" font-size="9" text-anchor="middle" font-weight="800" fill="#24323b">${i/10}</text>`}
@@ -265,26 +280,28 @@ const SHAPES={tri:(c)=>`<polygon points="50,10 92,88 8,88" fill="${c}" stroke="#
 const shapeSVG=(k,c='#ffd23f')=>`<svg class="shape" viewBox="0 0 100 100">${SHAPES[k](c)}</svg>`;
 const SHN={tri:'三角形',rtri:'直角三角形',sq:'正方形',rect:'長方形',quad:'四角形',penta:'五角形',circ:'まる',open:'とじていない 形'};
 function kanNum(n){const u=['','一','二','三','四','五','六','七','八','九'];let s='';const th=Math.floor(n/1000),h=Math.floor(n%1000/100),t=Math.floor(n%100/10),o=n%10;if(th)s+=(th>1?u[th]:'')+'千';if(h)s+=(h>1?u[h]:'')+'百';if(t)s+=(t>1?u[t]:'')+'十';if(o)s+=u[o];return s||'〇'}
-function qSansu2(d){const k=R(0,d===0?4:d===1?6:6);
+function qSansu2(d){const k=R(0,d===0?5:d===1?7:6);
  if(d===0){
   if(k===0){const L=R(2,14)*10;return num({ask:'テープの 長さは 何cm？',html:`${rulerSVG(L)}${rulerZoom(L)}<div class="big pop">${BOX()} cm</div>`,ans:L/10,show:`${L/10}cm`,key:`r${L}`,unit:'cm',m:{op:'ruler'}})}
   if(k===1){const c=R(1,9);return num({ask:'？に 入る 数は？',html:`<div class="big pop">${c}cm ＝ ${BOX()} mm</div>`,ans:c*10,show:`${c}cm＝${c*10}mm`,key:`cm${c}`,unit:'mm',m:{op:'tani'}})}
   if(k===2){const n=R(101,999);return{type:'ch',ask:'この 数を 数字で 書くと？',html:`<div class="big kl" style="font-size:1.6em">${kanNum(n)}</div>`,ans:String(n),ch:(()=>{const c=[String(n),String(n+10>999?n-10:n+10),String(n%10===0?n+1:n-n%10),String(Math.floor(n/100)*100+n%10),String(n+100>999?n-100:n+100),String(n%10===9?n-1:n+1)].filter((v,i,a)=>a.indexOf(v)===i);return shuf([c[0],...shuf(c.slice(1)).slice(0,3)])})(),show:`${kanNum(n)} ＝ ${n}`,key:`kn${n}`,m:{op:'kazu',n}}}
   if(k===3){const n=R(101,998);const bigger=Math.random()<.5;const o=n+pick([1,10,100,-1,-10,-100]);const ans=bigger?String(Math.max(n,o)):String(Math.min(n,o));return{type:'ch',c1:1,ask:`${bigger?'大きい':'小さい'}のは どっち？`,html:'',ans,ch:shuf([String(n),String(o)]),show:`${ans} の ほうが ${bigger?'大きい':'小さい'}`,key:`cmp${n}:${o}`,m:{op:'cmp'}}}
-  const want=pick(['tri','sq','circ']);const others=shuf(Object.keys(SHAPES).filter(x=>x!==want&&x!=='open')).slice(0,2);return{type:'ch',ask:`${SHN[want]}は どれ？`,html:'',ans:want,ch:shuf([want,...others]),svg:1,show:SHN[want],key:`sh${want}${others.join('')}`,m:{op:'shape',want}}}
+  if(k===5){const h=R(1,9),t=R(1,9);const n=h*100+t*10;return num({ask:'？に 入る 数は？',html:`<div class="big pop" style="font-size:.85em">100を ${h}こ、10を ${t}こ あわせた 数は ${BOX()}</div>`,ans:n,show:`100が ${h}こで ${h*100}、10が ${t}こで ${t*10} → ${n}`,key:`ko${n}`,m:{op:'kousei',h,t}})}
+  const want=pick(['tri','sq','circ','rect']);const others=shuf(Object.keys(SHAPES).filter(x=>x!==want&&x!=='open'&&x!=='penta'&&!(want==='sq'&&x==='rect')&&!(want==='rect'&&x==='sq'))).slice(0,2);return{type:'ch',ask:`${SHN[want]}は どれ？`,html:'',ans:want,ch:shuf([want,...others]),svg:1,show:SHN[want],key:`sh${want}${others.join('')}`,m:{op:'shape',want}}}
  if(d===1){
   if(k===0){const L=R(11,145);return num({ask:'テープの 長さは 何mm？',html:`${rulerSVG(L)}${rulerZoom(L)}<div class="big pop">${BOX()} mm</div>`,ans:L,show:`${Math.floor(L/10)}cm${L%10}mm＝${L}mm`,key:`rm${L}`,unit:'mm',m:{op:'ruler'}})}
   if(k===1){const c=R(1,9),mm=R(1,9);return num({ask:'？に 入る 数は？',html:`<div class="big pop">${c}cm${mm}mm ＝ ${BOX()} mm</div>`,ans:c*10+mm,show:`${c}cm${mm}mm＝${c*10+mm}mm`,key:`cmm${c}.${mm}`,unit:'mm',m:{op:'tani'}})}
   if(k===2){const l=R(1,5);return num({ask:'？に 入る 数は？',html:`<div class="big pop">${l}L ＝ ${BOX()} dL</div>`,ans:l*10,show:`${l}L＝${l*10}dL`,key:`L${l}`,unit:'dL',m:{op:'tani'}})}
   if(k===3){const n=R(1001,9999);return{type:'ch',ask:'この 数を 数字で 書くと？',html:`<div class="big kl" style="font-size:1.4em">${kanNum(n)}</div>`,ans:String(n),ch:(()=>{const c=[String(n),String(n+1000>9999?n-1000:n+1000),String(n%100===0?n+1:n-n%100),String(n+(n%10===9?-1:1)),String(n%10===0?n+10:n-n%10),String(n+100>9999?n-100:n+100)].filter((v,i,a)=>a.indexOf(v)===i);return shuf([c[0],...shuf(c.slice(1)).slice(0,3)])})(),show:`${kanNum(n)} ＝ ${n}`,key:`kn${n}`,m:{op:'kazu',n}}}
   if(k===4){const n=R(1000,9999);const pos=R(0,3),nm=['一','十','百','千'][pos],dg=Math.floor(n/[1,10,100,1000][pos])%10;return num({ask:`${n} の ${nm}のくらいの 数字は？`,html:`<div class="big pop">${String(n).split('').map((c,i)=>`<span class="dg${3-i===pos?' hl':''}">${c}</span>`).join('')}</div>`,ans:dg,show:`${n} の ${nm}のくらいは ${dg}`,key:`pl${n}.${pos}`,m:{op:'kurai',n,pos}})}
-  if(k===5){const want=pick(['rtri','rect','sq','penta']);const others=shuf(Object.keys(SHAPES).filter(x=>x!==want)).slice(0,2);return{type:'ch',ask:`${SHN[want]}は どれ？`,html:'',ans:want,ch:shuf([want,...others]),svg:1,show:SHN[want],key:`sh${want}${others.join('')}`,m:{op:'shape',want}}}
+  if(k===5){const want=pick(['rtri','rect','sq','quad']);const others=shuf(Object.keys(SHAPES).filter(x=>x!==want&&x!=='penta'&&x!=='open')).slice(0,2);return{type:'ch',ask:`${SHN[want]}は どれ？`,html:'',ans:want,ch:shuf([want,...others]),svg:1,show:SHN[want],key:`sh${want}${others.join('')}`,m:{op:'shape',want}}}
+  if(k===7){const n=R(11,99)*10;return num({ask:'？に 入る 数は？',html:`<div class="big pop" style="font-size:.9em">${n}は 10を ${BOX()}こ あつめた 数</div>`,ans:n/10,show:`${n}は 10が ${n/10}こ`,key:`ten${n}`,m:{op:'kousei',n}})}
   const vals=[R(2,9),R(2,9),R(2,9)].map((v,i)=>[['りんご','みかん','バナナ'][i],v]);const mx=vals.reduce((a,b)=>b[1]>a[1]?b:a);const cnt=vals.filter(v=>v[1]===mx[1]).length;if(cnt>1)vals[0][1]=Math.min(9,mx[1]+1);const best=vals.reduce((a,b)=>b[1]>a[1]?b:a);return{type:'ch',ask:'グラフを 見て 答えよう。いちばん 多いのは？',html:graphSVG(vals),ans:best[0],ch:shuf(vals.map(v=>v[0])),show:`${best[0]}（${best[1]}こ）`,key:`gr${vals.map(v=>v[1]).join('')}`,m:{op:'graph'}}}
  if(k===0){const a=R(1,6),b=R(1,9),c=R(1,5),e=R(1,9),s=(a+c)*10+b+e;return num({ask:'あわせた 長さは 何mm？',html:`<div class="big pop" style="font-size:.8em">${a}cm${b}mm ＋ ${c}cm${e}mm<br>＝ ${BOX()} mm</div>`,ans:s,show:`${a*10+b}mm＋${c*10+e}mm＝${s}mm`,key:`add${a}${b}${c}${e}`,unit:'mm',m:{op:'tani'}})}
  if(k===1){const dl=R(1,9);return num({ask:'のこりは 何dL？',html:`<div class="big pop">1L − ${dl}dL ＝ ${BOX()} dL</div>`,ans:10-dl,show:`10dL−${dl}dL＝${10-dl}dL`,key:`sub${dl}`,unit:'dL',m:{op:'tani'}})}
  if(k===2){const a=R(1,4),b=R(10,90);return num({ask:'？に 入る 数は？',html:`<div class="big pop">${a}m${b}cm ＝ ${BOX()} cm</div>`,ans:a*100+b,show:`${a}m${b}cm＝${a*100+b}cm`,key:`mm${a}.${b}`,unit:'cm',m:{op:'tani'}})}
  if(k===3){const dl=R(1,9);return num({ask:'？に 入る 数は？',html:`<div class="big pop">${dl}dL ＝ ${BOX()} mL</div>`,ans:dl*100,show:`${dl}dL＝${dl*100}mL`,key:`ml${dl}`,unit:'mL',m:{op:'tani'}})}
- if(k===4){const shape=pick([['sq',4,4],['tri',3,3],['penta',5,5]]);const which=Math.random()<.5;return num({ask:`この ${SHN[shape[0]]}の ${which?'へん':'ちょう点'}は いくつ？`,html:shapeSVG(shape[0],'#8fd14f')+`<div class="big pop">${BOX()} こ</div>`,ans:which?shape[1]:shape[2],show:`${SHN[shape[0]]}の ${which?'へん':'ちょう点'}は ${shape[1]}`,key:`hen${shape[0]}${which?1:0}`,m:{op:'hen'}})}
+ if(k===4){const shape=pick([['sq',4,4],['tri',3,3],['rect',4,4],['rtri',3,3]]);const which=Math.random()<.5;return num({ask:`この ${SHN[shape[0]]}の ${which?'へん':'ちょう点'}は いくつ？`,html:shapeSVG(shape[0],'#8fd14f')+`<div class="big pop">${BOX()} こ</div>`,ans:which?shape[1]:shape[2],show:`${SHN[shape[0]]}の ${which?'へん':'ちょう点'}は ${shape[1]}`,key:`hen${shape[0]}${which?1:0}`,m:{op:'hen'}})}
  if(k===5){const [q,a,w]=pick([['はこの 形の めんは いくつ？',6,[4,8]],['はこの 形の へんは いくつ？',12,[8,6]],['はこの 形の ちょう点は いくつ？',8,[6,12]],['さいころの 形の めんは ぜんぶ 何の 形？','正方形',['長方形','三角形']]]);return{type:'ch',ask:q,html:boxSVG(),ans:String(a),ch:shuf([String(a),...w.map(String)]),show:`${q} → ${a}`,key:`box${a}`,m:{op:'hako'}}}
  const [n,m]=pick([[1,2],[1,4],[1,3],[1,8]]);const tot=m*R(1,3);return{type:'ch',ask:`色が ぬってある ところは ぜんたいの 何分の一？`,html:fracSVG(m),ans:`${m}分の1`,ch:shuf([`${m}分の1`,`${m+1}分の1`,`${Math.max(2,m-1)}分の1`].filter((v,i,a)=>a.indexOf(v)===i)),show:`${m}こに 分けた 1つ → ${m}分の1`,key:`fr${m}`,m:{op:'frac',m}}}
 function graphSVG(vals){const W=240,H=120,bw=40;return`<svg class="graph" viewBox="0 0 ${W} ${H+30}">${[0,1,2].map(i=>{const h=vals[i][1]*10;return`<rect x="${40+i*70}" y="${H-h}" width="${bw}" height="${h}" fill="${['#e5484d','#ff9a4d','#ffd23f'][i]}" stroke="#24323b" stroke-width="2"/><text x="${60+i*70}" y="${H+18}" text-anchor="middle" font-size="12" font-weight="800">${vals[i][0]}</text>`}).join('')}${[0,2,4,6,8].map(v=>`<line x1="30" x2="${W}" y1="${H-v*10}" y2="${H-v*10}" stroke="#ccc"/><text x="24" y="${H-v*10+4}" font-size="10" text-anchor="end">${v}</text>`).join('')}<line x1="30" x2="${W}" y1="${H}" y2="${H}" stroke="#24323b" stroke-width="2"/></svg>`}
@@ -305,8 +322,8 @@ function qKanji(d){
 /* --- かきとり：1年の かん字 ＋ 2年の かん字 --- */
 const strokesOf=k=>KVG[k]?KVG[k].length:0;
 const WR=[[],[],[]];
-for(const [s,w,y] of KJ1){const n=strokesOf(w);if(!n)continue;(n<=5?WR[0]:WR[1]).push([s,w,y,n])}
-for(const [s,w,y] of KJ2){const n=strokesOf(w);if(!n)continue;(n<=6?WR[1]:WR[2]).push([s,w,y,n])}
+for(const [s,w,y] of KJ1){const n=strokesOf(w);if(!n)continue;WR[0].push([s,w,y,n]);if(n>=7)WR[1].push([s,w,y,n])}
+for(const [s,w,y] of KJ2){const n=strokesOf(w);if(!n)continue;if(n<=8)WR[1].push([s,w,y,n]);if(n>=7)WR[2].push([s,w,y,n])}
 function qKaku(d){const[s,k,y,n]=pick(WR[d]);const ask=['お手本を 見ながら 書こう（書きじゅんは 気に しなくて OK）','お手本 なし！ 形を 思い出して 書こう（書きじゅんは 気に しなくて OK）','お手本 なし！ 書きじゅんも 見るよ'][d];
  return{type:'wr',ch:k,n,ask:`<b>しかく</b>に 入る かん字を 書こう<br><small>${ask}</small>`,html:`<div class="sent kl">${sentK(s,y)}</div>`,ans:k,show:`${y} → ${k}`,key:'w'+k+s,m:{op:'wr',w:k,y,s}}}
 /* --- ことば --- */
@@ -353,6 +370,14 @@ function thinkOf(q){const m=q.m||{};
  if(m.op==='+'){if(m.a<10&&m.b<10&&m.a+m.b>=10)return`さくらんぼ 計算：${m.a}は あと ${10-m.a}で 10。${m.b}を ${10-m.a}と ${m.b-(10-m.a)}に 分けて 考えよう。`;if(m.a>=10&&m.a%10)return`${m.a}の 1の くらい（${m.a%10}）と ${m.b}を 先に たして みよう。10を こえたら 10の くらいが 1 ふえるよ。`;if(m.a>=10)return'10の まとまりが いくつ あるか 数えよう。';return`${m.a}から ${m.b}こ 数えて すすもう。ゆびや ○を かいても いいよ。`}
  if(m.op==='-'){if(m.a>=10&&m.a<20&&m.a-10<m.b)return`${m.a}を 10と ${m.a-10}に 分けて、10から ${m.b}を ひいて、のこりに ${m.a-10}を たそう。`;if(m.a>=20&&m.a%10<m.b%10)return'1の くらいが ひけない ときは、10の くらいから 1 かりて 10を 作ろう。';if(m.a>=10&&m.a%10===0&&m.b%10===0)return'10の まとまりで 考えよう。';return`${m.a}から ${m.b}こ もどって 数えよう。`}
  if(m.op==='+-')return`まず ${m.a}＋${m.b} を 計算して、その 答えから ${m.c}を ひこう。`;
+ if(m.op==='++')return`まず ${m.a}＋${m.b}。その 答えに ${m.c}を たそう。何十 どうしは 10の まとまりで 数えると 早いよ。`;
+ if(m.op==='--')return`まず ${m.a}−${m.b}。その 答えから ${m.c}を ひこう。`;
+ if(m.op==='paren')return`（ ）の 中（${m.b}＋${m.c}）を 先に 計算して、それを ${m.a}に たそう。`;
+ if(m.op==='diff')return m.more?'「〜より 多い」は たし算。もとの 数に 多い ぶんを たそう。':'「ちがいは」は ひき算。大きい 数から 小さい 数を ひこう。';
+ if(m.op==='tokeiB')return'「〜分前」は 長い はりを ぎゃくに もどすよ。0を こえて もどったら 「時」が 1つ もどる。';
+ if(m.op==='ampm')return'お昼の 12時より 前が 午前、あとが 午後 だよ。';
+ if(m.op==='hours')return'時計の みじかい はりが いくつ すすんだか 数えよう。1目もり（数字 1つ分）で 1時間。';
+ if(m.op==='kousei')return'100が いくつ、10が いくつ で 考えよう。10が 10こで 100 だよ。';
  if(m.op==='x'){if(m.b===1)return'どんな 数に 1を かけても、その 数の ままだよ。';return`${m.a}の だんは ${m.a}ずつ ふえるよ。${m.a}×${m.b-1}＝${m.a*(m.b-1)} に ${m.a}を たそう。`}
  if(m.op==='xs')return`「1つに ${m.b}」が ${m.a}つ だから、${m.b}の まとまりが ${m.a}こ。かけ算の しきに して みよう。`;
  if(m.op==='xinv')return`${m.k}の だんを じゅんに となえて、答えが ${m.p}に なる ところを さがそう。`;
@@ -379,6 +404,14 @@ function explainOf(q){const m=q.m||{};
  if(m.op==='+'&&m.a<10&&m.b<10&&m.a+m.b>=10)return`${m.a}＋${m.b}：${m.a}に ${10-m.a}を たして 10。のこりの ${m.b-(10-m.a)}を たして ${m.a+m.b}。`;
  if(m.op==='-'&&m.a>=10&&m.a<20&&m.a-10<m.b)return`${m.a}−${m.b}：${m.a}を 10と ${m.a-10}に 分ける。10−${m.b}＝${10-m.b}。${10-m.b}＋${m.a-10}＝${m.a-m.b}。`;
  if(m.op==='+-')return`${m.a}＋${m.b}＝${m.a+m.b}。${m.a+m.b}−${m.c}＝${m.a+m.b-m.c}。`;
+ if(m.op==='++')return`${m.a}＋${m.b}＝${m.a+m.b}。${m.a+m.b}＋${m.c}＝${m.a+m.b+m.c}。`;
+ if(m.op==='--')return`${m.a}−${m.b}＝${m.a-m.b}。${m.a-m.b}−${m.c}＝${m.a-m.b-m.c}。`;
+ if(m.op==='paren')return`（${m.b}＋${m.c}）＝${m.b+m.c}。${m.a}＋${m.b+m.c}＝${m.a+m.b+m.c}。`;
+ if(m.op==='diff')return m.more?`「${m.b}こ 多い」だから ${m.a}＋${m.b}＝${m.a+m.b}。`:`ちがいは ひき算：${m.a}−${m.b}＝${m.a-m.b}。`;
+ if(m.op==='tokeiB'){const tm=m.h*60+m.m-m.sub;return`${tstr(m.h,m.m)}から 長い はりを ${m.sub/5}つ もどすと ${tstr(Math.floor(tm/60),tm%60)}。`}
+ if(m.op==='ampm')return`${m.h}時に それを するのは、ふつう ${m.ap}。`;
+ if(m.op==='hours')return`${m.h1}時から ${m.h2}時まで、みじかい はりは ${m.h2-m.h1}目もり すすむから ${m.h2-m.h1}時間。`;
+ if(m.op==='kousei')return m.n?`${m.n}は 10が ${m.n/10}こ。`:`100が ${m.h}こで ${m.h*100}、10が ${m.t}こで ${m.t*10}。あわせて ${m.h*100+m.t*10}。`;
  if(m.op==='x')return`${m.a}の だん：${Array.from({length:m.b},(_,i)=>m.a*(i+1)).join('・')} → ${m.a}×${m.b}＝${m.a*m.b}`;
  if(m.op==='xinv')return`${m.k}の だんで 答えが ${m.p}に なるのは ${m.k}×${m.p/m.k}。`;
  if(m.op==='xs')return`${m.b}が ${m.a}こ分 だから ${m.b}×${m.a}＝${m.a*m.b}。`;
