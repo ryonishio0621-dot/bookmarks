@@ -389,3 +389,4 @@ ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;fo
 .box .pend{color:#9aa3c8;opacity:.85}
 canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .zc{content-visibility:auto;contain-intrinsic-size:170px 230px}
+.wside .wsample{font-size:54px;line-height:1.1;color:var(--ink);background:#fff;border:2.5px solid #ffcfe3;border-radius:14px;padding:4px 10px}

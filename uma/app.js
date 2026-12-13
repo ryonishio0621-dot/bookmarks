@@ -292,7 +292,7 @@ const strokesOf=k=>KVG[k]?KVG[k].length:0;
 const WR=[[],[],[]];
 for(const [s,w,y] of KJ1){const n=strokesOf(w);if(!n)continue;(n<=5?WR[0]:WR[1]).push([s,w,y,n])}
 for(const [s,w,y] of KJ2){const n=strokesOf(w);if(!n)continue;(n<=6?WR[1]:WR[2]).push([s,w,y,n])}
-function qKaku(d){const[s,k,y,n]=pick(WR[d]);const ask=['うすい 字を なぞって 書こう','お手本は 3びょうで きえるよ。形を よく 見てね','お手本 なし！ 書きじゅんにも 気を つけよう'][d];
+function qKaku(d){const[s,k,y,n]=pick(WR[d]);const ask=['お手本を 見ながら 書こう（書きじゅんは 気に しなくて OK）','お手本 なし！ 形を 思い出して 書こう（書きじゅんは 気に しなくて OK）','お手本 なし！ 書きじゅんも 見るよ'][d];
  return{type:'wr',ch:k,n,ask:`<b>しかく</b>に 入る かん字を 書こう<br><small>${ask}</small>`,html:`<div class="sent kl">${sentK(s,y)}</div>`,ans:k,show:`${y} → ${k}`,key:'w'+k+s,m:{op:'wr',w:k,y,s}}}
 /* --- ことば --- */
 function qKotoba(d){const L=KOTOBA.filter(q=>q[3]===d),i=R(0,L.length-1),[q,a,w,,ex]=L[i];const kl=/[一-鿿]/.test(q+a)||d===2;return{type:'ch',kl:kl?1:0,c1:a.length>6||w.some(x=>x.length>6)?1:0,ask:q.includes('＿')?'<b>＿</b>に 入るのは？':'',html:q.includes('＿')?`<div class="sent kl">${q.replace('＿','<span class="blank wide"></span>')}</div>`:`<div class="sent kl">${q}</div>`,ans:a,ch:shuf([a,...w]),show:a,key:'kt'+q+'|'+a,tip:ex,m:{op:'kotoba',ex}}}
@@ -309,11 +309,12 @@ function poolSize(s,d){if(s==='kanji')return d===0?KJ1.length*2:d===1?KJ2.length
 function makeRound(){const sub=S.subj,d=S.diff,id=sub+d;
  if(sub==='kuku'&&d===0){const dan=(S.kd||0)%9;S.kd=(dan+1)%9;return Array.from({length:9},(_,i)=>qKukuSeq(dan*9+i))}
  const seen=S.seen[id]||[],keys=new Set(),qs=[];
- const rv=S.ng.filter(x=>x.s===sub&&x.due<=S.runs).sort((a,b)=>(b.f||0)-(a.f||0)).slice(0,2).map(x=>{const q={...x.q,rv:1};if(q.ch)q.ch=shuf(q.ch);return q});
+ /* リベンジは 1回に 1もんだけ。出る じゅんばんは ランダム（前の 回と 同じ ものは さける） */
+ const due=S.ng.filter(x=>x.s===sub&&x.due<=S.runs&&x.q.key!==S.lastRv);const rvSrc=due.length?[pick(due)]:[];const rv=rvSrc.map(x=>{const q={...x.q,rv:1};if(q.ch)q.ch=shuf(q.ch);return q});S.lastRv=rv.length?rv[0].key:null;
  rv.forEach(q=>keys.add(q.key));
  for(let n=0;n<5-rv.length;n++){let best=null;for(let t=0;t<80;t++){const q=GEN[sub](d);if(keys.has(q.key))continue;if(!best)best=q;if(!seen.includes(q.key)){best=q;break}}if(!best)best=GEN[sub](d);qs.push(best);keys.add(best.key)}
- rv.forEach((q,i)=>qs.splice(Math.min(qs.length,1+i*2),0,q));
- const cap=Math.max(5,Math.floor(poolSize(sub,d)*.75));S.seen[id]=seen.filter(k=>!keys.has(k)).concat([...keys]).slice(-cap);return qs}
+ rv.forEach((q,i)=>qs.splice(Math.min(qs.length,1+Math.floor(Math.random()*3)+i*2),0,q));
+ const cap=Math.max(8,Math.floor(poolSize(sub,d)*.9));S.seen[id]=seen.filter(k=>!keys.has(k)).concat([...keys]).slice(-cap);return qs}
 
 /* ===================== かんがえかた ヒント（答えは 言わない） ===================== */
 function thinkOf(q){const m=q.m||{};
@@ -383,16 +384,19 @@ function balance(ch,kid){const ref=REF[ch].map(r=>r.p.map(p=>[p[0]/100,p[1]/100]
  const pairs=[];for(let i=0;i<m;i++)for(let j=0;j<n;j++)pairs.push([cost(nk[i],nr[j]),i,j]);pairs.sort((a,b)=>a[0]-b[0]);const as=Array(m).fill(-1),used=new Set();for(const[c,i,j]of pairs)if(as[i]<0&&!used.has(j)){as[i]=j;used.add(j)}
  const tk=nk.reduce((a,s)=>a+plen(s),0)||1,tr=nr.reduce((a,s)=>a+plen(s),0)||1;let pc=0,lc=0,k=0,worstP=-1,wp=0,worstL=-1,wl=0;
  for(let i=0;i<m;i++){if(as[i]<0)continue;const j=as[i],c=cost(nk[i],nr[j]),dl=Math.abs(plen(nk[i])/tk-plen(nr[j])/tr);pc+=c;lc+=dl;k++;if(c>wp){wp=c;worstP=j}if(dl>wl){wl=dl;worstL=j}}
- const place=cl(1-(k?pc/k:1)/.26),lens=cl(1-(k?lc/k:1)/.14);const miss=Math.abs(n-m),order=as.filter((j,i)=>j>=0&&j!==i).length;
- let sc=100*(.35*shape+.35*place+.05*prop+.25*lens)-Math.min(miss,3)*(n>=9?10:14);return{sc,shape,place,prop,lens,ar,miss,n,m,order,as,worstP,worstL,wp,wl}}
+ const place=cl(1-(k?pc/k:1)/.26),lens=cl(1-(k?lc/k:1)/.14);const miss=Math.abs(n-m);
+ /* 書きじゅん：i番めに 書いた 線が、お手本の i番めの 線と 合うか（べつの 線の ほうが はっきり 近ければ ちがう）。むきが ぎゃくも ちがい */
+ let order=0,firstBad=-1,rev=0;const fwd=(u,r)=>(dist(u[0],r[0])+dist(u[u.length-1],r[r.length-1]))/2,bwd=(u,r)=>(dist(u[0],r[r.length-1])+dist(u[u.length-1],r[0]))/2;
+ for(let i=0;i<Math.min(m,n);i++){const cd=cost(nk[i],nr[i]),cb=as[i]>=0?cost(nk[i],nr[as[i]]):cd;const wrong=as[i]>=0&&as[i]!==i&&cd>cb*1.5+.06;const r=nr[as[i]>=0?as[i]:i];const reversed=plen(r)>.12&&fwd(nk[i],r)>bwd(nk[i],r)+.12;if(wrong||reversed){order++;if(reversed)rev++;if(firstBad<0)firstBad=i}}
+ let sc=100*(.35*shape+.35*place+.05*prop+.25*lens)-Math.min(miss,3)*(n>=9?10:14);return{sc,shape,place,prop,lens,ar,miss,n,m,order,firstBad,rev,as,worstP,worstL,wp,wl}}
 /* ペンが とちゅうで はなれて 1かくが 2本に なった ときは、つないで みる */
 function mergeStrokes(kid,n){let S=kid.map(s=>s.slice());const nb=bboxNorm(S);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;kid.forEach(s=>s.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}));const sz=Math.max(x1-x0,y1-y0)||1;
  while(S.length>n){let best=-1,bd=1e9;for(let i=0;i<S.length-1;i++){const a=S[i][S[i].length-1],b=S[i+1][0];const d=Math.hypot(a[0]-b[0],a[1]-b[1])/sz;if(d<bd){bd=d;best=i}}if(best<0||bd>.14)break;S[best]=S[best].concat(S[best+1]);S.splice(best+1,1)}return S}
-function checkW(ch,kid,d){let b=balance(ch,kid);const n=REF[ch].length;if(kid.length>n){const alt=mergeStrokes(kid,n);if(alt.length<kid.length){const b2=balance(ch,alt);if(b2.sc>b.sc){b=b2;kid=alt}}}let sc=b.sc;if(d===2)sc-=Math.min(2,b.order)*4;sc=Math.max(0,Math.min(100,Math.round(sc)));const tips=[];const hardMiss=b.miss>1||(d===2&&b.miss>0&&b.n<9);if(hardMiss)sc=Math.min(sc,PASS[d]-1);
+function checkW(ch,kid,d){let b=balance(ch,kid);const n=REF[ch].length;if(kid.length>n){const alt=mergeStrokes(kid,n);if(alt.length<kid.length){const b2=balance(ch,alt);if(b2.sc>b.sc){b=b2;kid=alt}}}let sc=b.sc;sc=Math.max(0,Math.min(100,Math.round(sc)));const tips=[];const hardMiss=b.miss>1||(d===2&&b.miss>0);const badOrder=d===2&&!b.miss&&b.order>0;if(hardMiss||badOrder)sc=Math.min(sc,PASS[d]-1);
  if(b.miss)tips.push(`この 字は ${b.n}かく だよ（今は ${b.m}かく）`);if(b.prop<.55)tips.push(b.ar>0?'字が よこに 長いみたい。たてにも のばそう':'字が たてに 長いみたい。よこにも 広げよう');
- if(b.place<.7&&b.worstP>=0)tips.push(`${b.worstP+1}かくめの ばしょを お手本と くらべよう`);if(b.lens<.65&&b.worstL>=0)tips.push(`${b.worstL+1}かくめの 長さを 見なおそう`);if(b.shape<.5)tips.push(d===0?'うすい 字の 上を なぞってね':'形を お手本に 近づけよう');if(d===2&&b.order)tips.push('書きじゅんも 気を つけよう');
+ if(b.place<.7&&b.worstP>=0)tips.push(`${b.worstP+1}かくめの ばしょを お手本と くらべよう`);if(b.lens<.65&&b.worstL>=0)tips.push(`${b.worstL+1}かくめの 長さを 見なおそう`);if(b.shape<.5)tips.push(d===0?'お手本の 上を なぞる ように 書いてね':'形を 思い出して、お手本に 近づけよう');if(badOrder)tips.unshift(b.rev&&b.order===b.rev?`${b.firstBad+1}かくめの 書く むきが ぎゃくだよ`:`書きじゅんが ちがうよ。${b.firstBad+1}かくめから 見なおそう（お手本の 番ごうを 見てね）`);
  if(!b.miss&&d>0)for(let i=0;i<kid.length;i++){const j=b.as[i];if(j<0)continue;}
- const ok=sc>=PASS[d],head=`バランス ${sc}点${ok?(sc>=85?' すばらしい！':sc>=70?' きれい！':' 合かく！'):`（あと ${PASS[d]-sc}点）`}`;return{ok,sc,msg:head+(tips.length?'<br>'+tips.slice(0,2).join('<br>'):''),bad:ok?-1:(b.place<.7?b.worstP:b.lens<.65?b.worstL:-1)}}
+ const ok=sc>=PASS[d],head=badOrder?'形は いいけど…':hardMiss?'かくすうが ちがうよ':`バランス ${sc}点${ok?(sc>=85?' すばらしい！':sc>=70?' きれい！':' 合かく！'):`（あと ${PASS[d]-sc}点）`}`;return{ok,sc,msg:head+(tips.length?'<br>'+tips.slice(0,2).join('<br>'):''),bad:ok?-1:badOrder?b.firstBad:(b.place<.7?b.worstP:b.lens<.65?b.worstL:-1)}}
 /* ===================== 手書き（数字：ペンで 答える） ===================== */
 const DIGREF={};
 /* 手書きの お手本（子どもが よく 書く 形） */
@@ -510,7 +514,7 @@ function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left
  ${S.subj==='kuku'&&S.diff===0?`<p class="note">九九 ★は 1の だんから じゅんばんに 9もん 出るよ。つぎは <b>${kukuNext()}</b> から！</p>`:''}
  ${S.subj==='umaq'?'<p class="note qz">UMAクイズは <b>あそびモード</b>。もらえる ポイント・えさ・けいけんちは ほんの 少しだけ。UMAを つかまえたり そだてたり したい ときは、べんきょうの もんだいに ちょうせん しよう！</p>':''}
  <p class="note"><span class="pk">ピンクの 数字</span>は にがてノート。もう一ど 出てきたら リベンジの チャンス！</p></section>
- <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>`<button class="opt dif" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}"><span class="st">${x.s}</span><b>${x.n}</b><small>${x.p}pt・レア ${x.odds[2]}%</small></button>`).join('')}</div>${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
+ <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>`<button class="opt dif" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}"><span class="st">${x.s}</span><b>${x.n}</b><small>${x.p}pt・レア ${x.odds[2]}%</small></button>`).join('')}</div>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
  <button class="go pop" data-a="start">たんけんに 出ぱつ！<small>${AR(S.area).n} ・ ${SUB(S.subj).n} ・ ${DIFF[S.diff].s}</small></button>
  </div></div>`}
 
@@ -527,7 +531,7 @@ function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz?1:need(u),max=Math.max(nd*1
  const pad=S.inp==='pen'?vNpad(q):keys;
  if(q.type==='hs'){body=vHs(q);ans=pad}
  else if(q.type==='num'){body=q.html;ans=pad}
- else if(q.type==='wr'){const n=q.n;body=`${q.html}<div class="wrow"><div class="wbox"><canvas id="wc"></canvas></div><div class="wside">${S.diff<2?`<span>ぜんぶで</span><b>${n}かく</b>`:''}<span>今</span><b><span id="wcount">${B.w.strokes.length}</span>かく</b></div></div><p class="hhelp" id="whint" aria-live="polite"></p>`;
+ else if(q.type==='wr'){const n=q.n;body=`${q.html}<div class="wrow"><div class="wbox"><canvas id="wc"></canvas></div><div class="wside">${S.diff===0?`<span>お手本</span><b class="wsample kl">${q.ch}</b>`:''}${S.diff<2?`<span>ぜんぶで</span><b>${n}かく</b>`:''}<span>今</span><b><span id="wcount">${B.w.strokes.length}</span>かく</b></div></div><p class="hhelp" id="whint" aria-live="polite"></p>`;
   ans=`<div class="wtools"><button data-a="wundo">もどす</button><button data-a="wclr">ぜんぶ けす</button><button data-a="word" ${S.diff===2&&!B.thk?'disabled':''}>書きじゅん</button><button class="ok pop" data-a="wok">できた！</button></div>`}
  else{body=q.html+(B.hintLeft>0&&!B.fb?`<button class="hintb" data-a="hint">わざ：まちがいを けす（のこり ${B.hintLeft}）</button>`:'');ans=`<div class="chs ${q.c1?'c1':''} ${q.kl?'kl':''} ${q.svg?'svg':''}">${q.ch.map(c=>`<button data-a="ch" data-v="${esc(c)}" class="${q.kl?'kl':'pop'} ${B.fb&&c===q.ans?'right':B.fb&&c===B.chosen?'wrong':B.fb?'dim':B.rm.includes(c)?'gone':''}" ${!B.fb&&B.rm.includes(c)?'disabled':''}>${q.svg?shapeSVG(c):esc(c)}</button>`).join('')}</div>`}
  if(B.fb==='x')ans=`<button class="nextb pop" data-a="next">${B.i<B.qs.length-1?'つぎの もんだいへ ▶':'けっかを 見る ▶'}</button>`;
@@ -665,7 +669,7 @@ function pickUma(area,d){
 function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
- if(q.type==='wr'){B.w={strokes:[],guide:S.diff<2,reveal:false,bad:-1,anim:null,tries:0};if(S.diff===1){const qi=B.i;setTimeout(()=>{if(B&&B.i===qi&&B.w&&!B.fb){B.w.guide=false;drawW()}},3000)}}}
+ if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}}
 function start(){clearTimeout(timer);ensureDay();gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
  B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(),i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
@@ -683,7 +687,7 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
    else{B.praise=pick(PRAISE);B.cheer=sk||(B.streak>=3?`${B.streak}れんぞく！ すごい！`:pick(['ナイス！','いいね！','その ちょうし！']))}
    B.pts+=B.last;mUp('streak',B.streak,1);mUp('subjok',1)}
   else{if(E.shield>B.shieldUsed&&B.streak>0){B.shieldUsed++;B.cheer='わざ！ れんぞくを まもった';sk='shield'}else{B.streak=0;B.cheer='ドンマイ！'}B.praise=pick(OSHII);
-   const e=S.ng.find(same);if(e){e.due=S.runs+2;e.f=(e.f||1)+1}else{const c={...q};delete c.rv;S.ng.push({s:S.subj,d:S.diff,due:S.runs+1,f:1,q:c});const mine=S.ng.filter(x=>x.s===S.subj);if(mine.length>12)S.ng.splice(S.ng.indexOf(mine[0]),1)}}}
+   const e=S.ng.find(same);if(e){e.f=(e.f||1)+1;e.due=S.runs+[2,4,7,11][Math.min(3,e.f-1)]}else{const c={...q};delete c.rv;S.ng.push({s:S.subj,d:S.diff,due:S.runs+2,f:1,q:c});const mine=S.ng.filter(x=>x.s===S.subj);if(mine.length>12)S.ng.splice(S.ng.indexOf(mine[0]),1)}}}
  B.res.push(ok);logA(q,ok,chosen);B.fb=ok?'o':'x';beep(ok?(B.streak>=5?'streak':B.streak>=3?'ok3':B.streak===2?'ok2':'ok'):'ng');if(sk==='shield')setTimeout(()=>beep('shield'),250);else if(sk)setTimeout(()=>beep('power'),200);
  if(B.w){B.w.reveal=true;B.w.anim=null}
  const v=window.GFX&&window.GFX.current();if(v&&v.kind==='strip'){if(v.setLevel)v.setLevel(Math.min(3,B.streak));if(v.setProgress&&!B.qz)v.setProgress(B.pts/need(B.uma))}
