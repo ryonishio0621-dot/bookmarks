@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { sdfGeometry, colorize, shellGeometry, shellGeometryMerged, taperTube } from './sdf.js?v=8861b74d';
-import { mkMat, animate, TEX, mulberry, noise3 } from './core.js?v=8861b74d';
+import { sdfGeometry, colorize, shellGeometry, shellGeometryMerged, taperTube } from './sdf.js?v=cdf2d77d';
+import { mkMat, animate, TEX, mulberry, noise3 } from './core.js?v=cdf2d77d';
 
 /* 向き：顔は +x、上は +y、右は +z。地面は y=0 */
 const E=(c,r,o={})=>({t:'e',c,r:Array.isArray(r)?r:[r,r,r],...o});

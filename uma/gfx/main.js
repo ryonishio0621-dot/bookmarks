@@ -5,10 +5,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=8861b74d';
-import { buildCreature } from './creature.js?v=8861b74d';
-import { buildEnv, buildBush } from './env.js?v=8861b74d';
-import { buildElem } from './elem.js?v=8861b74d';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=cdf2d77d';
+import { buildCreature } from './creature.js?v=cdf2d77d';
+import { buildEnv, buildBush } from './env.js?v=cdf2d77d';
+import { buildElem } from './elem.js?v=cdf2d77d';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -138,7 +138,9 @@ function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=n
 /* --- げんそ の CG --- */
 function setupElem(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;const dark=!!v.p.dark;v.scene.background=new THREE.Color(dark?'#171b33':'#eef3fb');if(dark)v.scene.environmentIntensity=.5;
  const spec=Object.assign({},v.p,{dark});const o=buildElem(spec);const g=o.group;v.scene.add(g);v.objs.push(g);v.upd.push(t=>o.update(t));
- const atom=v.p.mode==='atom';const {c,size}=frameCamera(v.cam,g.userData.focus||g,v.w/v.h,atom?1.0:1.12,atom?[.5,.3,1.2]:[1,.55,1.25]);if(!atom)v.cam.position.y=Math.max(v.cam.position.y,c.y+.9);v.cam.position.sub(c).multiplyScalar(atom?.62:.78).add(c);v.cam.lookAt(c);
+ const atom=v.p.mode==='atom';const {c,size}=frameCamera(v.cam,g.userData.focus||g,v.w/v.h,atom?1.0:1.12,atom?[.5,.3,1.2]:[1,.55,1.25]);
+ if(atom){/* 原子：いちばん 外の かいそうが たて・よこ どちらにも おさまる きょりに する（よこ長・たて長 どちらの 画めんでも 見切れない）。画めんの 大きさが かわったら やりなおす */const fit=()=>{const r=(g.userData.radius||1.7)*1.06;const asp=v.w/v.h;const vf=THREE.MathUtils.degToRad(v.cam.fov)/2;const hf=Math.atan(Math.tan(vf)*asp);const d=r/Math.sin(Math.min(vf,hf));const cur=v.cam.position.clone().sub(c);const dir=cur.lengthSq()>0?cur.normalize():new THREE.Vector3(.5,.3,1.2).normalize();v.cam.position.copy(c).addScaledVector(dir,d);v.cam.lookAt(c);if(v.ctl){v.ctl.minDistance=d*.5;v.ctl.maxDistance=d*2}};fit();v.frame=fit}
+ else{v.cam.position.y=Math.max(v.cam.position.y,c.y+.9);v.cam.position.sub(c).multiplyScalar(.78).add(c);v.cam.lookAt(c)}
  v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.45;v.ctl.maxDistance=size.length()*3;v.ctl.maxPolarAngle=Math.PI*.6;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=atom?.6:1.2;
  R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true})}
 
