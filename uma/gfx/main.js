@@ -5,9 +5,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js';
-import { buildCreature } from './creature.js';
-import { buildEnv, buildBush } from './env.js';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=4dc85647';
+import { buildCreature } from './creature.js?v=4dc85647';
+import { buildEnv, buildBush } from './env.js?v=4dc85647';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -125,7 +125,9 @@ function setupEncounter(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;en
   cr.update(t);if(cr.anim.bob&&revealed)g.position.y=baseY+Math.sin(t*1.6)*cr.anim.bob+.15})}
 
 /* --- 図かんの 3D ビューア --- */
-function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;const cr=placeCreature(v,v.p.uma,{look:v.p.look||0,nocache:!!v.p.sil});if(v.p.sil){setSil(cr,1);v.upd.push(()=>setSil(cr,1))}
+/* まっくろな かげ絵：光の 計算を しない 材質に とりかえる（図かんの まだ 会っていない UMA） */
+function silHard(g){g.traverse(n=>{if(n.isSprite||n.isLight||n.isPoints){n.visible=false;return}const m=n.material;if(!m)return;const sm=new THREE.MeshBasicMaterial({color:SILC,side:m.side,alphaMap:m.alphaMap||null,alphaTest:m.alphaMap?.5:0,transparent:false,depthWrite:true,fog:false});if(m.dispose)m.dispose();n.material=sm})}
+function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;v.scene.background=new THREE.Color('#dfe9f3');const cr=placeCreature(v,v.p.uma,{look:v.p.look||0,nocache:!!v.p.sil});if(v.p.sil){silHard(cr.group);cr.update=()=>{}}
  if(cr.water){cr.group.position.y-=.3;const wd=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.08,transparent:true,opacity:.6,clearcoat:1,normalMap:TEX.waterN(),normalScale:new THREE.Vector2(.2,.2)}));wd.material.normalMap.repeat.set(4,4);wd.rotation.x=-Math.PI/2;wd.position.y=.001;v.scene.add(wd);v.objs.push(wd);v.upd.push(t=>{wd.material.normalMap.offset.set(t*.02,t*.01)})}
  const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.12,[1,.35,1.3]);v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.4;v.ctl.maxDistance=size.length()*4;v.ctl.maxPolarAngle=Math.PI*.55;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.0;
  R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true});v.cre=cr}
