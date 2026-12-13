@@ -560,7 +560,7 @@ function vHs(q){const h=B.h,n=q.n,A=String(q.a).padStart(n,' '),Bs=String(q.b).p
  g+=`<span class="op"></span>`+[...A].map((c,i)=>c===' '?'<span></span>':`<button class="dg${h.st[i]?' st':''}" data-a="hst" data-c="${i}">${c}</button>`).join('');
  g+=`<span class="op">${q.add?'＋':'−'}</span>`+[...Bs].map(c=>`<span>${c===' '?'':c}</span>`).join('');
  g+=`<div class="ln"></div><span class="op"></span>`+Array.from({length:n},(_,i)=>`<button class="ans${cur('a',i)}" data-a="hc" data-r="a" data-c="${i}" aria-label="答え">${h.ans[i]}</button>`).join('');
- return`<div class="hs pop" style="grid-template-columns:auto repeat(${n},auto)">${g}</div><p class="hhelp">答えは <b>右</b>から 入れよう。てんせんの はこは メモに つかえるよ。上の 数字を タップすると、くり下がりの しるしが つくよ。</p>`}
+ return`<div class="hs pop" style="grid-template-columns:auto repeat(${n},auto)">${g}</div><p class="hhelp">答えは <b>右の はこ（一のくらい）</b>から 入れよう。<b>左の はこ</b>を タップすれば 左から 入れても OK。てんせんの はこは メモに つかえるよ。上の 数字を タップすると、くり下がりの しるしが つくよ。</p>`}
 function vNpad(q){return`<div class="npad"><div class="nrow"><span class="nread" id="nread">${B.n.read==null?'ここに 数字を 書いてね（2けた・3けたは ならべて 書いて OK）。書けたら「答える」':`「${B.n.read}」かな？`}</span><button class="sbtn" data-a="nundo">1本 もどす</button><button class="sbtn" data-a="nclr">けす</button></div><div class="ncv"><canvas id="nc"></canvas></div><div class="nbtns"><button class="sbtn" data-a="ndel">1文字 けす</button><button class="sbtn ok pop" data-a="nok">この 数字で</button><button class="sbtn go2 pop" data-a="ok">答える</button><button class="sbtn tog" data-a="nkey">⌨ キーで 答える</button></div></div>`}
 function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz?1:need(u),max=Math.max(nd*1.35,B.pts+10);let body,ans='';
  const keys=`<div class="keys pop">${[7,8,9,4,5,6,1,2,3].map(n=>`<button data-a="k" data-v="${n}">${n}</button>`).join('')}<button class="del" data-a="del">けす</button><button data-a="k" data-v="0">0</button><button class="ok" data-a="ok">答える</button><button class="tog" data-a="npen">✎ ペンで 書いて 答える</button></div>`;
@@ -711,7 +711,7 @@ function vOver(){const o=over;
  ${o.gains.length?`<div class="gets">${o.gains.map(([c,t,r],i)=>`<div class="${c}" style="animation-delay:${.15+i*.12}s"><span>${t}</span>${r?`<b>${r}</b>`:''}</div>`).join('')}</div>`:''}
  ${o.got&&!o.dup?`<p class="note">まだ 見つけて いない UMA は あと ${left}しゅるい</p>`:''}
  ${sug}
- <div class="row"><button class="go pop" data-a="again" style="font-size:20px">${o.ng?'リベンジ！':'もう一回'}</button><button class="sub" data-a="${o.got?'tozk':'close'}">${o.got?'図かんへ':'もどる'}</button></div></div></div></div>`}
+ <div class="row">${(()=>{const dl=dcLeft(S.subj,S.diff);return dl?`<button class="go pop" data-a="again" style="font-size:20px">${o.ng?'リベンジ！':'もう一回'}<small>きょう あと ${dl}回</small></button>`:`<button class="go pop" data-a="close" style="font-size:20px">ほかの たんけんへ<small>${SUB(S.subj).n} ${DIFF[S.diff].s}は きょう おわり</small></button>`})()}<button class="sub" data-a="${o.got?'tozk':'close'}">${o.got?'図かんへ':'もどる'}</button></div></div></div></div>`}
 function confetti(){return`<div class="confetti">${Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%100}%;background:${['#e5484d','#ffd23f','#59c8f5','#8fd14f','#ff8fc0','#b88cff'][i%6]};animation-delay:${(i%7)*.15}s;animation-duration:${2.4+(i%5)*.3}s"></i>`).join('')}</div>`}
 
 /* ===================== ぜんぶを 書く ===================== */
@@ -738,14 +738,14 @@ function saveRound(){if(!B)return;try{const o={v:1,t:Date.now(),umaId:B.uma.id,q
 function clearRound(){try{localStorage.removeItem(RKEY)}catch(e){}}
 function loadRound(){try{const o=JSON.parse(localStorage.getItem(RKEY)||'null');if(!o||o.v!==1||!byId(o.umaId)||!Array.isArray(o.qs)||o.i>=o.qs.length)return null;if(Date.now()-o.t>12*3600e3)return null;return o}catch(e){return null}}
 function resumeRound(o){S.subj=o.subj;S.diff=o.diff;S.area=o.area;gains=o.gains||[];B={uma:byId(o.umaId),re:o.re,dan:o.dan,qs:o.qs,rvMode:o.rvMode,i:o.i,pts:o.pts,streak:o.streak,res:o.res,lv0:o.lv0,fixed:o.fixed,lv0p:o.lv0p,lvup:o.lvup,hintLeft:o.hintLeft,E:o.E||effOf(),retryUsed:o.retryUsed,shieldUsed:o.shieldUsed,dbl:o.dbl,t0:o.t0};if(o.qz)B.qz=1;over=null;save();newQ();render();topQ();beep('start')}
-function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
+function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.qAt=performance.now();B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
  if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}saveRound()}
 function start(rvMode){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;tab='go';beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
  B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(!!rvMode),rvMode:!!rvMode,i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
-function topQ(){scrollTo(0,0)}
+function topQ(){const q=B&&B.qs[B.i];const penny=q&&(q.type==='wr'||((q.type==='num'||q.type==='hs')&&S.inp==='pen'));if(penny&&matchMedia('(orientation:portrait)').matches){const el=document.querySelector('.qcard');if(el){const y=el.getBoundingClientRect().top+scrollY-8;scrollTo(0,Math.max(0,y));return}}scrollTo(0,0)}
 function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
  if(!ok&&E.retry>B.retryUsed&&!B.rtq){B.retryUsed++;B.rtq=1;B.cheer='わざ！ もう一回 チャンス！';if(q.type==='ch'&&chosen)B.rm.push(chosen);B.input='';if(B.h){B.h.ans=B.h.ans.map(()=>'');B.h.cur={r:'a',c:q.n-1}}if(B.w)B.w.strokes=[];if(B.n){B.n.strokes=[];B.n.read=null}beep('retry');render();return}
  B.chosen=chosen;B.msg=msg||'';const same=x=>x.s===S.subj&&x.q.key===q.key;let sk='';
@@ -802,9 +802,9 @@ function drawW(){const cv=document.getElementById('wc');if(!cv||!B||!B.w)return;
  B.w.strokes.forEach(s=>line(s,'#24323b',W*.065));
  const c=document.getElementById('wcount');if(c)c.textContent=B.w.strokes.length}
 function bindW(){const cv=document.getElementById('wc');if(!cv||cv.dataset.b)return;cv.dataset.b=1;let cur=null;const P=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100,performance.now()]};
- cv.addEventListener('pointerdown',e=>{if(!B||!B.w||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}cur=[P(e)];B.w.strokes.push(cur);drawW();beep('write')});
+ cv.addEventListener('pointerdown',e=>{if(!B||!B.w||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}cur=[P(e)];B.w.strokes.push(cur);if(window.GFX&&GFX.slow)GFX.slow(true);drawW();beep('write')});
  cv.addEventListener('pointermove',e=>{if(!cur)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of(evs.length?evs:[e]))cur.push(P(ev));drawW()});
- const end=()=>{cur=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ const end=()=>{cur=null;if(window.GFX&&GFX.slow)GFX.slow(false)};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
  cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});requestAnimationFrame(drawW);new ResizeObserver(drawW).observe(cv)}
 /* ===================== 手書き：数字 ===================== */
 function drawN(){const cv=document.getElementById('nc');if(!cv||!B||!B.n)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
@@ -812,14 +812,14 @@ function drawN(){const cv=document.getElementById('nc');if(!cv||!B||!B.n)return;
  x.strokeStyle='#2f7fd8';x.lineWidth=Math.max(5,W*.03);x.lineCap=x.lineJoin='round';B.n.strokes.forEach(s=>{x.beginPath();s.forEach((p,i)=>{i?x.lineTo(p[0]/100*H,p[1]/100*H):x.moveTo(p[0]/100*H,p[1]/100*H)});if(s.length===1)x.lineTo(s[0][0]/100*H+.1,s[0][1]/100*H);x.stroke()})}
 let nTimer=null;
 function bindN(){const cv=document.getElementById('nc');if(!cv||cv.dataset.b)return;cv.dataset.b=1;let cur=null;/* たても よこも 同じ ものさし（高さ=100）で はかる。形が ゆがまない */const P=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.height*100,(e.clientY-r.top)/r.height*100]};
- cv.addEventListener('pointerdown',e=>{if(!B||!B.n||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(nTimer);cur=[P(e)];B.n.strokes.push(cur);drawN()});
+ cv.addEventListener('pointerdown',e=>{if(!B||!B.n||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(nTimer);cur=[P(e)];B.n.strokes.push(cur);if(window.GFX&&GFX.slow)GFX.slow(true);drawN()});
  cv.addEventListener('pointermove',e=>{if(!cur)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of(evs.length?evs:[e]))cur.push(P(ev));drawN()});
- const end=()=>{if(!cur)return;cur=null;clearTimeout(nTimer);nTimer=setTimeout(()=>{if(!B||!B.n)return;const d=readNumber(B.n.strokes);B.n.read=d;const el=document.getElementById('nread');if(el)el.textContent=d==null?'もう一ど 書いてね':`「${d}」かな？ よければ「答える」、ちがったら「けす」で 書きなおしてね`;syncSlot()},380)};
+ const end=()=>{if(!cur)return;cur=null;if(window.GFX&&GFX.slow)GFX.slow(false);clearTimeout(nTimer);nTimer=setTimeout(()=>{if(!B||!B.n)return;const d=readNumber(B.n.strokes);B.n.read=d;const el=document.getElementById('nread');if(el)el.textContent=d==null?'もう一ど 書いてね':`「${d}」かな？ よければ「答える」、ちがったら「けす」で 書きなおしてね`;syncSlot()},380)};
  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});requestAnimationFrame(drawN);new ResizeObserver(drawN).observe(cv)}
 /* 書いた ものを いますぐ 読んで スロットに 入れる（答えるボタンを すぐ おしても、さいごの 数字が おちない ように） */
 function nFlush(){if(!B||!B.n)return;clearTimeout(nTimer);if(B.n.strokes.length){B.n.read=readNumber(B.n.strokes)}if(B.n.read!=null)nCommit()}
-function nCommit(){if(!B||!B.n||B.n.read==null)return;const q=B.qs[B.i],str=String(B.n.read);if(q.type==='hs'){for(let i=str.length-1;i>=0;i--)typeDigit(str[i])}else{for(const ch of str)typeDigit(ch)}B.n.strokes=[];B.n.read=null;drawN();const el=document.getElementById('nread');if(el)el.textContent='つづきを 書くか、「答える」を おしてね';beep('stroke')}
-function typeDigit(v){const q=B.qs[B.i];if(q.type==='hs'){const h=B.h,c=h.cur;if(c.r==='a'){h.ans[c.c]=v;if(c.c>0)h.cur={r:'a',c:c.c-1}}else{h.memo[c.c]=v;h.cur={r:'a',c:q.n-1}}syncHs()}else{if(B.input.length<6)B.input=(B.input==='0'?'':B.input)+v;syncSlot()}}
+function nCommit(){if(!B||!B.n||B.n.read==null)return;const q=B.qs[B.i],str=String(B.n.read);if(q.type==='hs'){B.h.cur={r:'a',c:q.n-1};B.h.dir=-1;for(let i=str.length-1;i>=0;i--)typeDigit(str[i])}else{for(const ch of str)typeDigit(ch)}B.n.strokes=[];B.n.read=null;drawN();const el=document.getElementById('nread');if(el)el.textContent='つづきを 書くか、「答える」を おしてね';beep('stroke')}
+function typeDigit(v){const q=B.qs[B.i];if(q.type==='hs'){const h=B.h,c=h.cur;if(c.r==='a'){h.ans[c.c]=v;const d=h.dir||-1;const nc=c.c+d;if(nc>=0&&nc<q.n)h.cur={r:'a',c:nc}}else{h.memo[c.c]=v;h.cur={r:'a',c:q.n-1}}syncHs()}else{if(B.input.length<6)B.input=(B.input==='0'?'':B.input)+v;syncSlot()}}
 function delDigit(){const q=B.qs[B.i];if(q.type==='hs'){const h=B.h;let i=h.ans.findIndex(v=>v!=='');if(i<0){h.cur={r:'a',c:q.n-1};return}h.ans[i]='';h.cur={r:'a',c:i};syncHs()}else{B.input=B.input.slice(0,-1);syncSlot()}}
 function syncSlot(){const s=document.getElementById('slot');if(s){const pend=B.n&&B.n.read!=null&&S.inp==='pen'?String(B.n.read):'';s.innerHTML=(esc(B.input)||(pend?'':'？'))+(pend?`<span class="pend">${esc(pend)}</span>`:'');s.className='box'+(B.input||pend?' full':'')}}
 function syncHs(){document.querySelectorAll('.hs .ans').forEach((b,i)=>{b.textContent=B.h.ans[i];b.classList.toggle('cur',B.h.cur.r==='a'&&B.h.cur.c===i)});document.querySelectorAll('.hs .memo').forEach((b,i)=>{b.textContent=B.h.memo[i];b.classList.toggle('cur',B.h.cur.r==='m'&&B.h.cur.c===i)})}
@@ -874,11 +874,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='reset'){if(confirm('ほんとうに さいしょから やりなおしますか？ UMAや きろくは ぜんぶ きえます。')&&confirm('もう一度 かくにん：ぜんぶ けして よいですか？')){S=fresh();save();adminOK=false;tab='go';render()}return}
  /* たんけん中 */
  if(!B)return;const q=B.qs[B.i];
- if(a==='ch'){if(B.fb)return;const ok=v===q.ans;const choice=q.ch.find(c=>c===v);if(choice==null)return;judge(ok,v);return}
+ if(a==='ch'){if(B.fb)return;if(B.qAt&&performance.now()-B.qAt<400)return;/* 前の もんだいの 2どおしを ふせぐ */const ok=v===q.ans;const choice=q.ch.find(c=>c===v);if(choice==null)return;judge(ok,v);return}
  if(a==='k'){if(B.fb)return;typeDigit(v);beep('tap');return}
  if(a==='del'){if(B.fb)return;delDigit();return}
  if(a==='ok'){if(B.fb)return;if(B.n&&S.inp==='pen')nFlush();submit();return}
- if(a==='hc'){if(B.fb)return;B.h.cur={r:b.dataset.r,c:+b.dataset.c};syncHs();return}
+ if(a==='hc'){if(B.fb)return;const c=+b.dataset.c;B.h.cur={r:b.dataset.r,c};if(b.dataset.r==='a')B.h.dir=c===0?1:(c===q.n-1?-1:B.h.dir||-1);/* 左はしを タップしたら 左から 右へ、右はしなら 右から 左へ */syncHs();return}
  if(a==='hst'){if(B.fb)return;const c=+b.dataset.c;B.h.st[c]=!B.h.st[c];b.classList.toggle('st',B.h.st[c]);return}
  if(a==='npen'){S.inp='pen';save();render();return}
  if(a==='nkey'){S.inp='key';save();render();return}

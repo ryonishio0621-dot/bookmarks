@@ -5,10 +5,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=3c115493';
-import { buildCreature } from './creature.js?v=3c115493';
-import { buildEnv, buildBush } from './env.js?v=3c115493';
-import { buildElem } from './elem.js?v=3c115493';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=6c2c427b';
+import { buildCreature } from './creature.js?v=6c2c427b';
+import { buildEnv, buildBush } from './env.js?v=6c2c427b';
+import { buildElem } from './elem.js?v=6c2c427b';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -73,17 +73,19 @@ function room(kind){ /* おへや */
 
 function mount(kind,el,p={}){unmount();const r=renderer();if(!r)return null;
  r.setPixelRatio(Q.prOf[kind]||Q.pr);el.appendChild(r.domElement);const cam=new THREE.PerspectiveCamera(36,1,.05,600);
- const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'?24:(kind==='home'?30:60),last:0,alive:true,p,upd:[]};
+ const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'?24:(kind==='home'?30:60),last:0,alive:true,p,upd:[],visible:true};if(IO){IO.disconnect();IO.observe(el)}
  const size=()=>{const w=el.clientWidth||300,h=el.clientHeight||200;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(v.composer)v.composer.setSize(w,h);v.w=w;v.h=h};
  v.size=size;v.ro=new ResizeObserver(()=>{size();if(v.frame)v.frame()});v.ro.observe(el);size();
  if(kind==='strip')setupStrip(v);else if(kind==='encounter')setupEncounter(v);else if(kind==='viewer')setupViewer(v);else if(kind==='home')setupHome(v);else if(kind==='elem')setupElem(v);
  if(Q.bloom&&(kind==='encounter'||kind==='viewer'||(kind==='elem'&&p.dark))){const c=new EffectComposer(r);c.addPass(new RenderPass(v.scene,cam));const b=new UnrealBloomPass(new THREE.Vector2(v.w,v.h),.45,.55,.88);b.resolution.set(Math.floor(v.w/2),Math.floor(v.h/2));c.addPass(b);c.addPass(new OutputPass());v.composer=c;c.setSize(v.w,v.h)}
  loop();return v}
 /* 画面を 作りなおした あと、同じ 3Dを 新しい 入れものに つけなおす */
-function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(v.size)v.size();return true}
+function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(IO){IO.disconnect();v.visible=true;IO.observe(el)}if(v.size)v.size();return true}
 function unmount(){if(!V)return;const v=V;V=null;v.alive=false;if(v.ro)v.ro.disconnect();if(v.ctl)v.ctl.dispose();if(v.composer)v.composer.dispose();for(const o of v.objs){if(o.parent)o.parent.remove(o);if(!(o.userData&&o.userData.cached))disposeAll(o)}if(v.ownScene)v.ownScene.dispose();if(v.env&&v.env.scene){v.env.scene.fog=v.env.fog0||v.env.scene.fog}if(R&&R.domElement.parentNode)R.domElement.parentNode.removeChild(R.domElement)}
-let paused=false;
-function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||document.hidden)return;const now=performance.now();if(now-v.last<1000/v.fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
+let paused=false,slowMode=false;
+/* 画めんの 外に ある ときは えがかない */
+const IO=('IntersectionObserver'in window)?new IntersectionObserver(es=>{for(const e of es){if(V&&e.target===V.el)V.visible=e.isIntersecting}},{threshold:0}):null;
+function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||document.hidden||v.visible===false)return;const now=performance.now();const fps=slowMode?Math.min(v.fps,8):v.fps;if(now-v.last<1000/fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
  if(v.env)v.env.update(t,dt);for(const f of v.upd)f(t,dt);if(v.ctl)v.ctl.update();
  if(v.composer)v.composer.render();else R.render(v.scene,v.cam);
  /* おもい ときは 自どうで かるく する */
@@ -153,6 +155,6 @@ async function areaThumb(area,o={}){if(AT[area])return AT[area];if(!o.nobake){aw
 
 /* さきに 作っておく（ホーム画面で えらんだ エリアと パートナー） */
 let warmT=null;function warm(o={}){clearTimeout(warmT);warmT=setTimeout(()=>{try{if(!renderer())return;if(o.area&&!envCache[o.area]&&!V)getEnv(o.area);if(o.partner)cachedCreature(o.partner,{look:o.look||0,res:Q.resOf.strip,shells:true,shellMul:Q.shellOf.strip})}catch(e){}},o.delay??600)}
-Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},Q});
+Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},slow:(on)=>{slowMode=!!on},Q});
 window.GFX=GFX;window.dispatchEvent(new Event('gfx-ready'));
 export default GFX;
