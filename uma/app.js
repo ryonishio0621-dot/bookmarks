@@ -89,7 +89,12 @@ const rankOf=()=>{const tot=Object.values(S.sc).reduce((a,b)=>a+b,0);let r=RANKS
 
 /* ===================== まいにち・ミッション ===================== */
 const BONUS={rv:{t:'にがてを 1つ リベンジ',g:1},perfect:{t:'もんだいを ぜんぶ 正かい',g:1},star:{t:'★★ いじょうで たんけん',g:1},subj:{t:'',g:3}};
-function ensureDay(){const t=dkey();if(S.ms&&S.ms.d===t)return;
+let homeMsg='';
+function dcSync(){const t=dkey();if(!S.dc||S.dc.d!==t)S.dc={d:t,n:{}}}
+function dcLeft(sj,d){dcSync();return Math.max(0,DCAP-(S.dc.n[sj+d]||0))}
+function dcLeftSubj(sj){return DIFF.reduce((a,_,i)=>a+dcLeft(sj,i),0)}
+function dcUse(sj,d){dcSync();S.dc.n[sj+d]=(S.dc.n[sj+d]||0)+1}
+function ensureDay(){const t=dkey();dcSync();if(S.ms&&S.ms.d===t)return;
  const ks=shuf(['perfect','star','subj',...(S.ng.length?['rv','rv']:[])]).filter((k,i,a)=>a.indexOf(k)===i);const bk=ks[0];
  S.ms={d:t,all:false,list:[{k:'round',g:2,n:0,ok:false},{k:'streak',g:3,n:0,ok:false},{k:'hissan',g:3,n:0,ok:false}],bonus:{k:bk,g:BONUS[bk].g,n:0,ok:false,v:bk==='subj'?pick(SUBJ.filter(s=>s.id!=='hissan'&&s.id!=='umaq')).id:undefined}}}
 const mText=m=>m.k==='round'?MIS[0].t:m.k==='streak'?MIS[1].t:m.k==='hissan'?MIS[2].t:m.k==='subj'?`「${SUB(m.v).n}」で 3もん 正かい`:BONUS[m.k].t;
@@ -516,7 +521,7 @@ function vDaily(){ensureDay();const t=dkey(),tn=dnum(t),now=new Date(),wd=(now.g
  <li class="bonus ${bn.ok?'done':''}"><span class="ck2">${bn.ok?IC.check:''}</span><span><small class="bl">ボーナス</small>${mText(bn)}</span><b class="cnt pop">${bn.n}/${bn.g}</b><span class="bar"><i style="width:${bn.n/bn.g*100}%"></i></span></li></ul></section>`}
 function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left=S.ms.list.filter(m=>!m.ok).length,ngAll=S.ng.length;
  const lines=['きょうは どこへ 行く？','いっしょに さがそう！','まだ 見たことない UMAに 会いたいな','★★★だと レアに 会えるかも！','きみと いると 楽しい！'];
- const say=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]?`${AR(S.area).n}に この前 にげた UMAが いるよ！`:ngAll&&R(0,1)?`にがてノートに ${ngAll}もん。リベンジで なつき<ruby>度<rt>ど</rt></ruby>が 上がるよ！`:left?`きょうの ミッション あと ${left}こ！ いっしょに やろう`:lines[Math.min(4,h-1+(S.runs%2))];
+ const say=homeMsg?homeMsg:S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]?`${AR(S.area).n}に この前 にげた UMAが いるよ！`:ngAll&&R(0,1)?`にがてノートに ${ngAll}もん。リベンジで なつき<ruby>度<rt>ど</rt></ruby>が 上がるよ！`:left?`きょうの ミッション あと ${left}こ！ いっしょに やろう`:lines[Math.min(4,h-1+(S.runs%2))];
  const {r:rk,nx,tot}=rankOf();
  return`<div class="wrap homeGrid"><div class="side">
  <section class="hero"><div class="pet3d" data-g3="home|${S.partner}|${lookOf(S.partner)}|${S.room}" data-kind="home"><div class="pet2d" data-thumb="${p.id}" data-look="${lookOf(p.id)}"></div></div><div class="bubble"><span class="who">${esc(nameOf(p.id))}</span><p>${say}</p><small>${hearts(h)} Lv${plv(p.id)}</small></div></section>
@@ -525,12 +530,12 @@ function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left
  ${(()=>{const nb=nextBadges(2);if(!nb.length)return'';return`<section class="card nbc"><h2>もうすぐ もらえる バッジ</h2>${nb.map(({b,p})=>`<button class="nb" data-a="bdet" data-v="${b.id}"><span class="bi">${badgeSVG(b,false)}</span><span class="nbt"><b>${b.n}</b><small>${b.d}</small><span class="bp"><b style="width:${Math.round(p.r*100)}%"></b></span></span><i>あと ${p.g-p.c}</i></button>`).join('')}</section>`})()}
  </div><div class="mainCol">
  <section class="step"><h2><i class="pop">1</i>どこを たんけんする？</h2><div class="areas">${AREAS.map(a=>{const all=UMA.filter(u=>u.a===a.id),n=all.filter(u=>S.cap[u.id]).length;const escH=S.esc&&S.esc.area===a.id&&!S.cap[S.esc.id];return`<button class="opt area" data-a="area" data-v="${a.id}" aria-pressed="${S.area===a.id}"><div class="pic" data-athumb="${a.id}"></div>${escH?'<span class="escb">にげた UMA</span>':''}<div class="nm">${a.n}<small>${n===all.length?'コンプリート！':`見つけた ${n}/${all.length}`}</small><span class="abar"><b style="width:${Math.round(n/all.length*100)}%"></b></span></div></button>`}).join('')}</div></section>
- <section class="step"><h2><i class="pop">2</i>何で しょうぶ？</h2><div class="subs">${SUBJ.map(s=>{const ng=S.ng.filter(x=>x.s===s.id).length;const hsLeft=s.id==='hissan'&&!S.ms.list[2].ok;const bonusHit=S.ms.bonus.k==='subj'&&S.ms.bonus.v===s.id&&!S.ms.bonus.ok;return`<button class="opt sub" data-a="subj" data-v="${s.id}" aria-pressed="${S.subj===s.id}">${ng?`<span class="pkn pop" aria-label="にがて ${ng}こ">${ng}</span>`:''}<span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span><span><b>${s.n}</b><small>${s.g}・はかせ Lv${lvOf(s.id)}</small><span class="lvb"><b style="width:${Math.round(lvFrac(s.id)*100)}%"></b></span>${hsLeft||bonusHit?'<span class="flag">ミッション</span>':''}</span></button>`}).join('')}</div>
+ <section class="step"><h2><i class="pop">2</i>何で しょうぶ？</h2><div class="subs">${SUBJ.map(s=>{const ng=S.ng.filter(x=>x.s===s.id).length;const hsLeft=s.id==='hissan'&&!S.ms.list[2].ok;const bonusHit=S.ms.bonus.k==='subj'&&S.ms.bonus.v===s.id&&!S.ms.bonus.ok;const dl=dcLeftSubj(s.id);return`<button class="opt sub ${dl?'':'used'}" data-a="subj" data-v="${s.id}" aria-pressed="${S.subj===s.id}">${ng?`<span class="pkn pop" aria-label="にがて ${ng}こ">${ng}</span>`:''}<span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span><span><b>${s.n}</b><small>${s.g}・はかせ Lv${lvOf(s.id)}</small><span class="dcl ${dl?'':'zero'}">${dl?`きょう あと ${dl}回`:'きょうは おわり'}</span><span class="lvb"><b style="width:${Math.round(lvFrac(s.id)*100)}%"></b></span>${hsLeft||bonusHit?'<span class="flag">ミッション</span>':''}</span></button>`}).join('')}</div>
  ${S.subj==='kuku'&&S.diff===0?`<p class="note">九九 ★は 1の だんから じゅんばんに 9もん 出るよ。つぎは <b>${kukuNext()}</b> から！</p>`:''}
  ${S.subj==='umaq'?'<p class="note qz">UMAクイズは <b>あそびモード</b>。もらえる ポイント・えさ・けいけんちは ほんの 少しだけ。UMAを つかまえたり そだてたり したい ときは、べんきょうの もんだいに ちょうせん しよう！</p>':''}
  <p class="note"><span class="pk">ピンクの 数字</span>は にがてノート。もう一ど 出てきたら リベンジの チャンス！</p></section>
- <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>`<button class="opt dif" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}"><span class="st">${x.s}</span><b>${x.n}</b><small>${x.p}pt・レア ${x.odds[2]}%</small></button>`).join('')}</div>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
- <button class="go pop" data-a="start">たんけんに 出ぱつ！<small>${AR(S.area).n} ・ ${SUB(S.subj).n} ・ ${DIFF[S.diff].s}</small></button>
+ <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>{const dl=dcLeft(S.subj,i);return`<button class="opt dif ${dl?'':'used'}" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}"><span class="st">${x.s}</span><b>${x.n}</b><small>${x.p}pt・レア ${x.odds[2]}%</small><small class="rwt">${x.rw.t}（1もん ${x.rw.c}こ）</small><span class="dcl ${dl?'':'zero'}">${dl?`あと ${dl}回`:'きょうは おわり'}</span></button>`}).join('')}</div><p class="note">むずかしい ほど えさが たくさん もらえるよ。きょうかと むずかしさの くみあわせ ごとに、1日 ${DCAP}回まで。いろいろな きょうかに ちょうせん しよう！</p>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
+ ${(()=>{const dl=dcLeft(S.subj,S.diff);return dl?`<button class="go pop" data-a="start">たんけんに 出ぱつ！<small>${AR(S.area).n} ・ ${SUB(S.subj).n} ・ ${DIFF[S.diff].s} ・ きょう あと ${dl}回</small></button>`:`<button class="go pop off" data-a="start">きょうの ${SUB(S.subj).n} ${DIFF[S.diff].s} は おわり<small>ほかの きょうかや むずかしさを えらんでね</small></button>`})()}
  </div></div>`}
 
 /* ===================== 画めん：たんけん中 ===================== */
@@ -712,7 +717,7 @@ function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.chosen=null;B.msg='';B.
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
  if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}}
-function start(){clearTimeout(timer);ensureDay();gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
+function start(){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
  B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(),i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
 function topQ(){scrollTo(0,0)}
@@ -738,7 +743,7 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
 function logA(q,ok,a){S.log=S.log||[];const m=q.m&&q.m.op==='x'?q.m.a:undefined;S.log.push({t:Date.now(),s:S.subj,d:S.diff,o:ok?1:0,k:String(q.key||'').slice(0,40),sh:String(q.show||'').replace(/<[^>]+>/g,'').slice(0,40),a:a==null?'':String(a).slice(0,16),ad:q.type==='hs'?(q.add?1:0):undefined,m});if(S.log.length>900)S.log=S.log.slice(-900)}
 function finish(){
  if(B.qz){const cor=B.res.filter(Boolean).length,nq=B.qs.length,food=cor>=1?1:0,xp=cor>=Math.ceil(nq/2)?1:0;S.food+=food;S.runs++;if(xp)giveX(S.partner,1);S.rl=(S.rl||[]).concat({t:Date.now(),s:'umaq',d:S.diff,c:cor,n:nq,g:0,u:''}).slice(-150);stampToday();mUp('round',1);const bd=checkBadges();save();over={k:'quiz',cor,nq,food,xp,gains:gains.slice()};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);if(bd.length)setTimeout(()=>showBadges(bd),2500);return}
- const rank0=rankOf();const u=B.uma,got=B.pts>=need(u),cor=B.res.filter(Boolean).length,food=Math.round((cor*(S.diff+1)+(got?5:0))*(B.E.food?1.5:1)),hk=S.subj+S.diff;
+ const rank0=rankOf();const u=B.uma,got=B.pts>=need(u),cor=B.res.filter(Boolean).length,rw=DIFF[S.diff].rw,food=Math.round((cor*rw.c+(got?rw.cap:0)+(cor===B.qs.length?rw.pf:0))*(B.E.food?1.5:1)),hk=S.subj+S.diff;
  S.food+=food;S.runs++;let unlock=-1,dup=false;
  if(got){dup=!!S.cap[u.id];S.cap[u.id]=(S.cap[u.id]||0)+1;if(dup)unlock=giveF(u.id,3);else S.f[u.id]=0;if(S.esc&&S.esc.id===u.id)S.esc=null}
  else if(!S.cap[u.id]){const n=S.esc&&S.esc.id===u.id?(S.esc.n||0)+1:0;S.esc=n>=2?null:{id:u.id,area:S.area,n}}
@@ -798,8 +803,8 @@ function submit(){const q=B.qs[B.i];if(q.type==='hs'){const v=B.h.ans.join('');i
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
  if(a==='tab'){if(v==='admin'&&!adminOK){tab='admin'}else tab=v;careMsg='';beep('tab');render();scrollTo(0,0);return}
  if(a==='snd'){S.snd=!S.snd;save();render();beep('tap');return}
- if(a==='area'||a==='subj'){S[a]=v;save();beep(a==='area'?'page':'pop');render();return}
- if(a==='diff'){S.diff=+v;save();beep('clock');render();return}
+ if(a==='area'||a==='subj'){S[a]=v;homeMsg='';save();beep(a==='area'?'page':'pop');render();return}
+ if(a==='diff'){S.diff=+v;homeMsg='';save();beep('clock');render();return}
  if(a==='start'||a==='again'){over=null;start();return}
  if(a==='revgo'){S.subj=v;save();over=null;tab='go';start();return}
  if(a==='setd'){S.diff=+v;save();over=null;render();return}
