@@ -432,3 +432,8 @@ canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webki
 
 .bt.rv small{display:block;font-size:11px;font-weight:800;opacity:.9;margin-top:1px}.bt.rv.off{background:#cfc7cc;box-shadow:0 3px 0 #a79ca3}
 .note.warn{background:#fff1f4;border:2px solid #ffc7d6;border-radius:12px;padding:8px 12px;color:#b4304f;font-weight:800}
+
+/* ものさしの かくだい */
+.zoomwrap{width:min(440px,96%);margin:8px auto 0;background:#fff;border:2px dashed #e5484d;border-radius:14px;padding:6px 8px 2px}
+.zoomwrap .zl{display:block;font-size:12px;font-weight:800;color:#c9304d;text-align:left;margin:0 0 2px 4px}
+.ruler.zoom{width:100%;display:block}
