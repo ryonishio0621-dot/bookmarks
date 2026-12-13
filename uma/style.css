@@ -429,3 +429,6 @@ canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webki
 .opt.used{opacity:.55}.opt.used[aria-pressed="true"]{opacity:.8}
 .opt.dif .rwt{display:block;color:#c0702a;font-weight:800}
 .go.off{background:linear-gradient(#cfc7cc,#b9b0b6);box-shadow:0 5px 0 #9a9096;cursor:not-allowed}
+
+.bt.rv small{display:block;font-size:11px;font-weight:800;opacity:.9;margin-top:1px}.bt.rv.off{background:#cfc7cc;box-shadow:0 3px 0 #a79ca3}
+.note.warn{background:#fff1f4;border:2px solid #ffc7d6;border-radius:12px;padding:8px 12px;color:#b4304f;font-weight:800}

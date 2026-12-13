@@ -89,7 +89,7 @@ const rankOf=()=>{const tot=Object.values(S.sc).reduce((a,b)=>a+b,0);let r=RANKS
 
 /* ===================== まいにち・ミッション ===================== */
 const BONUS={rv:{t:'にがてを 1つ リベンジ',g:1},perfect:{t:'もんだいを ぜんぶ 正かい',g:1},star:{t:'★★ いじょうで たんけん',g:1},subj:{t:'',g:3}};
-let homeMsg='';
+let homeMsg='',noteMsg='';
 function dcSync(){const t=dkey();if(!S.dc||S.dc.d!==t)S.dc={d:t,n:{}}}
 function dcLeft(sj,d){dcSync();return Math.max(0,DCAP-(S.dc.n[sj+d]||0))}
 function dcLeftSubj(sj){return DIFF.reduce((a,_,i)=>a+dcLeft(sj,i),0)}
@@ -323,11 +323,14 @@ const GEN={keisan:qKeisan,kuku:qKuku,hissan:qHissan,tokei:qTokei,sansu2:qSansu2,
 function poolSize(s,d){if(s==='genso')return ELEZ[d].length*3;if(s==='kanji')return d===0?KJ1.length*2:d===1?KJ2.length*2:KJ3.length+KJY.length;if(s==='kaki')return WR[d].length;if(s==='kotoba')return KOTOBA.filter(q=>q[3]===d).length;if(s==='umaq')return d===0?UMA.length:UQ.filter(q=>q[3]===d).length;
  return({keisan:[60,80,200],kuku:[36,72,200],hissan:[300,300,600],tokei:[24,140,300],sansu2:[60,160,200]})[s][d]}
 /* 5もんを えらぶ：にがてノート（間を あけて ふくしゅう）＋ 新しい もんだい */
-function makeRound(){const sub=S.subj,d=S.diff,id=sub+d;
- if(sub==='kuku'&&d===0){const dan=(S.kd||0)%9;S.kd=(dan+1)%9;return Array.from({length:9},(_,i)=>qKukuSeq(dan*9+i))}
+function makeRound(rvMode){const sub=S.subj,d=S.diff,id=sub+d;
+ if(sub==='kuku'&&d===0&&!rvMode){const dan=(S.kd||0)%9;S.kd=(dan+1)%9;return Array.from({length:9},(_,i)=>qKukuSeq(dan*9+i))}
  const seen=S.seen[id]||[],keys=new Set(),qs=[];
- /* リベンジは 1回に 1もんだけ。出る じゅんばんは ランダム（前の 回と 同じ ものは さける） */
- const due=S.ng.filter(x=>x.s===sub&&x.due<=S.runs&&x.q.key!==S.lastRv);const rvSrc=due.length?[pick(due)]:[];const rv=rvSrc.map(x=>{const q={...x.q,rv:1};if(q.ch)q.ch=shuf(q.ch);return q});S.lastRv=rv.length?rv[0].key:null;
+ /* ふだんの たんけん：リベンジは 1回に 1もんだけ（出る じゅんばんは ランダム、前の 回と 同じ ものは さける）
+    にがてタブからの「リベンジ たんけん」：まだ 出る 日じゃなくても、にがてな もんだいを 3もんまで かならず 出す（まちがえた 回数が 多い もの・古い もの から） */
+ let rvSrc;if(rvMode){rvSrc=S.ng.filter(x=>x.s===sub).map((x,i)=>[x,i]).sort((a,b)=>(b[0].f||1)-(a[0].f||1)||a[1]-b[1]).map(a=>a[0]).slice(0,3)}
+ else{const due=S.ng.filter(x=>x.s===sub&&x.due<=S.runs&&x.q.key!==S.lastRv);rvSrc=due.length?[pick(due)]:[]}
+ const rv=rvSrc.map(x=>{const q={...x.q,rv:1};if(q.ch)q.ch=shuf(q.ch);return q});S.lastRv=rv.length?rv[rv.length-1].key:null;
  rv.forEach(q=>keys.add(q.key));
  for(let n=0;n<5-rv.length;n++){let best=null;for(let t=0;t<80;t++){const q=GEN[sub](d);if(keys.has(q.key))continue;if(!best)best=q;if(!seen.includes(q.key)){best=q;break}}if(!best)best=GEN[sub](d);qs.push(best);keys.add(best.key)}
  rv.forEach((q,i)=>qs.splice(Math.min(qs.length,1+Math.floor(Math.random()*3)+i*2),0,q));
@@ -560,7 +563,7 @@ function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz?1:need(u),max=Math.max(nd*1
  const ex=B.fb==='x'?explainOf(q):'';
  const fix=B.fb==='x'?`<div class="fix">${B.msg?B.msg+'<br>':''}答えは <b class="${q.kl||q.type==='wr'?'kl':''}">${q.svg?SHN[q.show]||q.show:q.show}</b>${ex?`<div class="kai"><i class="pop">かいせつ</i>${ex}</div>`:''}<small>${q.rv?'また こんど リベンジしよう！':'にがてノートに 入れたよ。あとで また 出るから とりかえそう！'}</small></div>`:B.fb==='o'&&(B.msg||q.tip)?`<div class="fix ok">${B.msg||q.tip}</div>`:'';
  const sayBtn=canSpeak()?`<button class="say" data-a="say" aria-label="読み上げ">🔈 よむ</button>`:'';
- return`<div class="bL"><div class="scene${q.type==='wr'?' wq':''}" data-g3="strip|${S.area}|${B.qz?'':u.id}" data-kind="strip"><div class="qnum${B.qs.length>5?' q9':''}">${B.qs.map((_,i)=>`<span class="${i<B.res.length?(B.res[i]?'ok':'ng'):i===B.i?'now':''}">${i+1}</span>`).join('')}</div><div class="tag">${AR(S.area).n}・<span style="color:var(--gold)">${DIFF[S.diff].s}</span></div>${B.cheer?`<div class="cheer">${B.cheer}</div>`:''}${B.fb==='o'?`<div class="plus pop">+${B.last}</div>`:''}</div>
+ return`<div class="bL"><div class="scene${q.type==='wr'?' wq':''}" data-g3="strip|${S.area}|${B.qz?'':u.id}" data-kind="strip"><div class="qnum${B.qs.length>5?' q9':''}">${B.qs.map((_,i)=>`<span class="${i<B.res.length?(B.res[i]?'ok':'ng'):i===B.i?'now':''}">${i+1}</span>`).join('')}</div><div class="tag">${B.rvMode?'<b style="color:#ff9ad0">リベンジ</b>・':''}${AR(S.area).n}・<span style="color:var(--gold)">${DIFF[S.diff].s}</span></div>${B.cheer?`<div class="cheer">${B.cheer}</div>`:''}${B.fb==='o'?`<div class="plus pop">+${B.last}</div>`:''}</div>
  ${B.qz?`<div class="gauge qzg"><div class="grow"><span>UMAクイズ（あそびモード）</span><span style="color:#7a4ad0">+${B.pts}pt</span></div><p class="note" style="margin:2px 0 0">あそびなので ポイントは 少しだけ。UMAは つかまらないよ</p></div>`:`<div class="gauge${q.type==='wr'?' wq':''}"><div class="grow"><span>つかまえ ゲージ <b class="pop" style="color:var(--lime2)">${B.pts}</b>pt</span><span style="color:var(--org2)">目ひょう ${nd}pt</span></div><div class="gbar"><b style="width:${Math.min(100,B.pts/max*100)}%"></b><i style="left:${nd/max*100}%"></i></div><div class="grow"><span style="color:var(--mute)">${B.streak>=2?`${B.streak}れんぞく中！`:'れんぞく 正かいで ボーナス'}</span><span style="color:var(--mute)">${B.pts>=nd?'つかまえられる！':`あと ${nd-B.pts}pt`}</span></div></div>`}
  </div><div class="bR"><div class="card qcard" style="--qc:${SUB(S.subj).c}"><div class="qh"><span class="qno">もんだい ${B.i+1}/${B.qs.length}</span>${q.rv?'<span class="rvb">リベンジ +5pt</span>':''}${sayBtn}${B.fb?`<span class="mark ${B.fb}">${B.fb==='o'?'○':'×'}</span>`:''}</div>${q.ask?`<div class="ask">${q.ask}</div>`:''}${body}${tipb}${fb}${fix}</div>${ans}</div>`}
 
@@ -611,8 +614,9 @@ function vZk(){if(zkMode==='elem')return vElem();const n=UMA.filter(u=>S.cap[u.i
 /* ===================== 画めん：にがてノート ===================== */
 function vNote(){const tot=S.ng.length;const subs=SUBJ.filter(s=>S.ng.some(n=>n.s===s.id));
  return`<div class="wrap"><div class="zh"><h2 class="pop">にがてノート</h2><b class="pop" style="font-size:24px;color:var(--pink2)">${tot}</b></div>
- <p class="lead">まちがえた もんだいが ここに たまるよ。たんけんで もう一ど 出てきたら リベンジの チャンス！ 正かいすると ノートから きえて、パートナーの なつき<ruby>度<rt>ど</rt></ruby>が 上がるよ。</p>
- ${tot?subs.map(s=>{const L=S.ng.filter(n=>n.s===s.id);return`<section class="nsec"><h3><span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span>${s.n}<span class="pkn pop">${L.length}</span><button class="bt r pop rv" data-a="revgo" data-v="${s.id}">リベンジ たんけん</button></h3><ul>${L.slice(-12).reverse().map(n=>`<li class="${n.q.kl||n.q.type==='wr'?'kl':''}">${n.q.show}${n.f>1?`<small class="xn">×${n.f}</small>`:''}<small class="due">${n.due<=S.runs?'つぎの たんけんで 出るよ':'もう少し あとで 出るよ'}</small></li>`).join('')}</ul></section>`}).join(''):`<div class="empty">にがては ないよ！ すごい！</div>`}</div>`}
+ <p class="lead">まちがえた もんだいが ここに たまるよ。「リベンジ たんけん」を おすと、にがてな もんだいが 3もんまで かならず 出る（ふだんの たんけんでも 1もんずつ 出てくるよ）。正かいすると ノートから きえて、パートナーの なつき<ruby>度<rt>ど</rt></ruby>が 上がるよ。</p>
+ ${noteMsg?`<p class="note warn">${noteMsg}</p>`:''}
+ ${tot?subs.map(s=>{const L=S.ng.filter(n=>n.s===s.id);return`<section class="nsec"><h3><span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span>${s.n}<span class="pkn pop">${L.length}</span><button class="bt r pop rv ${dcLeftSubj(s.id)?'':'off'}" data-a="revgo" data-v="${s.id}">リベンジ たんけん<small>${dcLeftSubj(s.id)?`きょう あと ${dcLeftSubj(s.id)}回`:'きょうは おわり'}</small></button></h3><ul>${L.slice(-12).reverse().map(n=>`<li class="${n.q.kl||n.q.type==='wr'?'kl':''}">${n.q.show}${n.f>1?`<small class="xn">×${n.f}</small>`:''}<small class="due">${n.due<=S.runs?'つぎの たんけんで 出るよ':'リベンジ たんけんなら すぐ 出るよ'}</small></li>`).join('')}</ul></section>`}).join(''):`<div class="empty">にがては ないよ！ すごい！</div>`}</div>`}
 /* ===================== 画めん：バッジ ===================== */
 /* バッジの 絵：なかま（色）× ランク（わく）。とる前は 灰色 */
 const BGLYPH={tan:'<circle cx="24" cy="24" r="4.2" fill="#4a3442"/><circle cx="18.5" cy="18" r="2.6" fill="#4a3442"/><circle cx="24" cy="15.5" r="2.6" fill="#4a3442"/><circle cx="29.5" cy="18" r="2.6" fill="#4a3442"/><circle cx="16" cy="24.5" r="2.2" fill="#4a3442"/><circle cx="32" cy="24.5" r="2.2" fill="#4a3442"/>',
@@ -717,8 +721,8 @@ function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.chosen=null;B.msg='';B.
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
  if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}}
-function start(){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
- B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(),i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
+function start(rvMode){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;tab='go';beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
+ B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(!!rvMode),rvMode:!!rvMode,i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
 function topQ(){scrollTo(0,0)}
 function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
@@ -801,12 +805,15 @@ function submit(){const q=B.qs[B.i];if(q.type==='hs'){const v=B.h.ans.join('');i
 
 /* ===================== さわった とき ===================== */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
- if(a==='tab'){if(v==='admin'&&!adminOK){tab='admin'}else tab=v;careMsg='';beep('tab');render();scrollTo(0,0);return}
+ if(a==='tab'){if(v==='admin'&&!adminOK){tab='admin'}else tab=v;careMsg='';noteMsg='';beep('tab');render();scrollTo(0,0);return}
  if(a==='snd'){S.snd=!S.snd;save();render();beep('tap');return}
  if(a==='area'||a==='subj'){S[a]=v;homeMsg='';save();beep(a==='area'?'page':'pop');render();return}
  if(a==='diff'){S.diff=+v;homeMsg='';save();beep('clock');render();return}
  if(a==='start'||a==='again'){over=null;start();return}
- if(a==='revgo'){S.subj=v;save();over=null;tab='go';start();return}
+ if(a==='revgo'){/* にがてタブから：その きょうかで、きょう まだ できる むずかしさを えらぶ（いまの むずかしさ → にがてを 出した むずかしさ → ほか） */
+  const mine=S.ng.filter(x=>x.s===v);if(!mine.length)return;const cands=[S.diff,...mine.map(x=>x.d),0,1,2].filter((d,i,a)=>d!=null&&a.indexOf(d)===i);const d=cands.find(d=>dcLeft(v,d)>0);
+  if(d==null){noteMsg=`${SUB(v).n}は きょう ぜんぶの むずかしさを ${DCAP}回ずつ やったよ。リベンジは また あした！`;beep('ng');render();return}
+  S.subj=v;S.diff=d;noteMsg='';save();over=null;tab='go';start(true);return}
  if(a==='setd'){S.diff=+v;save();over=null;render();return}
  if(a==='close'){if(over&&over.k==='badge'&&badgeQ.length){over={k:'badge',b:badgeQ.shift(),back:over.back||null};beep('badge');render();return}over=over&&over.back?over.back:null;beep('close');render();return}
  if(a==='tozk'){over=null;tab='zk';render();return}
