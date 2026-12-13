@@ -70,7 +70,10 @@ function migrate(){const F=fresh();for(const k in F)if(S[k]==null)S[k]=F[k];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ===================== なつき<ruby>度<rt>ど</rt></ruby>・Lv・わざ ===================== */
-const need=u=>NEED[u.r];
+/* つかまえる 目ひょう：むずかしさ ごとに「何もん 正かい すれば いいか」で きめる（れんぞく ボーナスが あれば もっと 早く とどく）
+   ★ ふつう3もん・めずらしい4もん・とてもめずらしい5もん ／ ★★ 3・4・5 ／ ★★★ 2・3・4・でんせつ5 */
+const NEEDK=[[3,4,5,5],[3,4,5,5],[2,3,4,5]];
+const need=(u,d=S.diff)=>NEEDK[d]?NEEDK[d][u.r]*DIFF[d].p:NEED[u.r];
 const heart=id=>TH.filter(t=>(S.f[id]||0)>=t).length;
 const pBonus=()=>heart(S.partner)+(heart(S.partner)>=MAXH?5:0);
 const lookOf=id=>Math.min(S.look[id]??9,heart(id)-1);
@@ -548,6 +551,7 @@ function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left
  <p class="note"><span class="pk">ピンクの 数字</span>は にがてノート。もう一ど 出てきたら リベンジの チャンス！</p></section>
  <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>{const dl=dcLeft(S.subj,i);return`<button class="opt dif ${dl?'':'used'}" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}"><span class="st">${x.s}</span><b>${x.n}</b><small>${x.p}pt・レア ${x.odds[2]}%</small><small class="rwt">${x.rw.t}（1もん ${x.rw.c}こ）</small><span class="dcl ${dl?'':'zero'}">${dl?`あと ${dl}回`:'きょうは おわり'}</span></button>`}).join('')}</div><p class="note">むずかしい ほど えさが たくさん もらえるよ。きょうかと むずかしさの くみあわせ ごとに、1日 ${DCAP}回まで。いろいろな きょうかに ちょうせん しよう！</p>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
  ${(()=>{const dl=dcLeft(S.subj,S.diff);return dl?`<button class="go pop" data-a="start">たんけんに 出ぱつ！<small>${AR(S.area).n} ・ ${SUB(S.subj).n} ・ ${DIFF[S.diff].s} ・ きょう あと ${dl}回</small></button>`:`<button class="go pop off" data-a="start">きょうの ${SUB(S.subj).n} ${DIFF[S.diff].s} は おわり<small>ほかの きょうかや むずかしさを えらんでね</small></button>`})()}
+ <div class="gobar" id="gobar"><div class="gsel"><b>${AR(S.area).n}</b><b>${SUB(S.subj).n}</b><b style="color:var(--gold)">${DIFF[S.diff].s}</b></div>${dcLeft(S.subj,S.diff)?`<button class="go pop" data-a="start">出ぱつ！ ▶</button>`:`<button class="go pop off" data-a="start">きょうは おわり</button>`}</div>
  </div></div>`}
 
 /* ===================== 画めん：たんけん中 ===================== */
@@ -565,7 +569,7 @@ function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz?1:need(u),max=Math.max(nd*1
  else if(q.type==='num'){body=q.html;ans=pad}
  else if(q.type==='wr'){const n=q.n;body=`${q.html}<div class="wrow"><div class="wbox"><canvas id="wc"></canvas></div><div class="wside">${S.diff===0?`<span>お手本</span><b class="wsample kl">${q.ch}</b>`:''}${S.diff<2?`<span>ぜんぶで</span><b>${n}かく</b>`:''}<span>今</span><b><span id="wcount">${B.w.strokes.length}</span>かく</b></div></div><p class="hhelp" id="whint" aria-live="polite"></p>`;
   ans=`<div class="wtools"><button data-a="wundo">もどす</button><button data-a="wclr">ぜんぶ けす</button><button data-a="word" ${S.diff===2&&!B.thk?'disabled':''}>書きじゅん</button><button class="ok pop" data-a="wok">できた！</button></div>`}
- else{body=q.html+(B.hintLeft>0&&!B.fb?`<button class="hintb" data-a="hint">わざ：まちがいを けす（のこり ${B.hintLeft}）</button>`:'');ans=`<div class="chs ${q.c1?'c1':''} ${q.kl?'kl':''} ${q.svg?'svg':''}">${q.ch.map(c=>`<button data-a="ch" data-v="${esc(c)}" class="${q.kl?'kl':'pop'} ${B.fb&&c===q.ans?'right':B.fb&&c===B.chosen?'wrong':B.fb?'dim':B.rm.includes(c)?'gone':''}" ${!B.fb&&B.rm.includes(c)?'disabled':''}>${q.svg?shapeSVG(c):q.chh&&q.chh[c]?q.chh[c]:esc(c)}</button>`).join('')}</div>`}
+ else{body=q.html+(B.hintLeft>0&&!B.fb?`<button class="hintb" data-a="hint">わざ：まちがいを けす（のこり ${B.hintLeft}）</button>`:'');ans=`<div class="chs ${q.c1?'c1':''} ${q.kl?'kl':''} ${q.svg?'svg':''} ${!q.chh&&!q.svg&&q.ch.every(c=>String(c).replace(/<[^>]+>/g,'').length<=5)?'big':''}">${q.ch.map(c=>`<button data-a="ch" data-v="${esc(c)}" class="${q.kl?'kl':'pop'} ${B.fb&&c===q.ans?'right':B.fb&&c===B.chosen?'wrong':B.fb?'dim':B.rm.includes(c)?'gone':''}" ${!B.fb&&B.rm.includes(c)?'disabled':''}>${q.svg?shapeSVG(c):q.chh&&q.chh[c]?q.chh[c]:esc(c)}</button>`).join('')}</div>`}
  if(B.fb==='x')ans=`<button class="nextb pop" data-a="next">${B.i<B.qs.length-1?'つぎの もんだいへ ▶':'けっかを 見る ▶'}</button>`;
  const fb=B.fb?`<div class="praise pop ${B.fb}" ${B.fb==='o'?'data-a="next" role="button"':''}>${B.praise}${B.fb==='o'?'<small class="tapnext">タップで つぎへ ▶</small>':''}</div>`:'';
  const tipb=!B.fb?(B.tip?`<div class="tipbox"><b>かんがえかた</b>${B.tip}</div>`:`<button class="thinkb" data-a="think">かんがえかた ヒント${B.E.wise?'':'（点は 半分に なるよ）'}</button>`):'';
@@ -640,7 +644,7 @@ function badgeSVG(b,on){const t=BTIER[b.t]||BTIER[1];const ring=on?(b.t===4?'url
 const bStat=()=>badgeStats();
 function bProg(b,st){const c=Math.min(b.g,Math.max(0,Math.floor(b.c(st))));return{c,g:b.g,r:c/b.g}}
 /* もうすぐ とれる バッジ（ホームで 見せる） */
-function nextBadges(n=2){const st=bStat();return BADGES.filter(b=>!S.badges[b.id]&&!b.h).map(b=>({b,p:bProg(b,st)})).filter(x=>x.p.c>0).sort((a,b)=>b.p.r-a.p.r||a.b.g-b.b.g).slice(0,n)}
+function nextBadges(n=2){const st=bStat();return BADGES.filter(b=>!S.badges[b.id]&&!b.h).map(b=>({b,p:bProg(b,st)})).filter(x=>x.p.c>0&&x.p.r<1).sort((a,b)=>b.p.r-a.p.r||a.b.g-b.b.g).slice(0,n)}
 function vBadge(){const got=BADGES.filter(b=>S.badges[b.id]).length;const st=bStat();const list=BADGES.filter(b=>bF==='all'||b.cat===bF);
  const tier=[1,2,3,4].map(t=>`<span class="tier t${t}">${BTIER[t][0]} ${BADGES.filter(b=>b.t===t&&S.badges[b.id]).length}/${BADGES.filter(b=>b.t===t).length}</span>`).join('');
  return`<div class="wrap"><div class="zh"><h2 class="pop">バッジ</h2><b class="pop" style="font-size:24px;color:var(--sun2)">${got} <span style="font-size:15px;color:var(--mute)">/ ${BADGES.length}</span></b></div><div class="zbar"><b style="width:${got/BADGES.length*100}%;background:var(--sun2)"></b></div><div class="rares">${tier}</div>
@@ -681,6 +685,8 @@ function vOver(){const o=over;
   return`<div class="over"><div class="res"><h3 class="pop" style="font-size:24px">${T}</h3>${body}${o.msg?`<p class="adv">${o.msg}</p>`:''}<button class="sub" data-a="close" style="width:100%">やめる</button></div></div>`}
  if(o.k==='det'){const u=byId(o.id),g=S.cap[u.id],h=heart(u.id);return`<div class="over"><div class="res det two"><div class="rL"><div class="v3d" data-g3="viewer|${u.id}|${g?lookOf(u.id):0}|${g?0:1}" data-kind="viewer" data-uma="${u.id}" data-look="${g?lookOf(u.id):0}" data-sil="${g?0:1}"></div><h3 class="pop" style="font-size:24px">${g?esc(nameOf(u.id)):'？？？'}</h3><div>${rareTag(u.r)} ${g?hearts(h):''}</div>${g?'<p class="note">ゆびで 回したり、ひろげたり できるよ</p>':'<p class="note">まだ 会っていない UMA。すがたは ひみつ</p>'}</div><div class="rR">${g?`${u.id!==S.partner?`<div class="btns2 pop" style="margin-bottom:8px"><button data-a="feedz" data-v="${u.id}" ${S.food<1||feedLeft(u.id)<1?'disabled':''}>${IC.food}えさを あげる</button><button class="b2" data-a="mate" data-v="${u.id}">パートナーに する</button></div>`:''}${o.msg?`<div class="note" style="color:var(--pink2)">${o.msg}</div>`:''}<div class="facts">${FACT('どんな UMA？','#2f6b4f',u.ft)}${FACT('どこに いる？','#2a95c4',u.pl)}${FACT('いつから？','#d9681f',u.yr)}${FACT('大きさ','#7a4ad0',u.sz)}${FACT('まめちしき','#c98f00',u.mm)}${FACT('本当は？','#d6428a',u.sh)}</div>`:`<div class="facts">${FACT('どこに いる？','#2a95c4',u.a==='*'?'★★★の たんけんで、ときどき':AR(u.a).n+'の たんけんで 会えるかも')}${FACT('ヒント','#c98f00',u.ft)}</div>`}<button class="sub" data-a="close" style="width:100%;margin-top:10px">とじる</button></div></div></div>`}
  if(o.k==='unlock'){const u=byId(o.id);return`<div class="over">${confetti()}<div class="res"><span class="new pop">新しい すがた！</span><div class="v3d sm" data-g3="viewer|${u.id}|${o.v}|0" data-kind="viewer" data-uma="${u.id}" data-look="${o.v}"></div><h3 class="pop" style="font-size:26px">${LOOK[o.v]}</h3><p class="note">${esc(nameOf(u.id))}が もっと なつき<ruby>度<rt>ど</rt></ruby>に なった！（なつき<ruby>度<rt>ど</rt></ruby> ${o.v+1}/${MAXH}）</p><button class="go pop" data-a="close" style="width:100%">やったー！</button></div></div>`}
+ if(o.k==='badge'&&o.list){const L=o.list;return`<div class="over">${confetti()}<div class="res"><span class="new pop" style="background:#ffb03a">バッジ ${L.length>1?L.length+'こ ':''}ゲット！</span><div class="blist">${L.map(b=>{const t=BTIER[b.t]||BTIER[1];return`<div class="bl"><div class="bigbadge sm">${badgeSVG(b,true)}</div><div><b class="pop">${b.n}</b><small>${t[0]}・${b.d}</small>${b.reward?`<em>ごほうび：${b.reward}</em>`:''}</div></div>`}).join('')}</div><button class="go pop" data-a="close" style="width:100%">やったー！</button></div></div>`}
+ if(o.k==='resume'){const o2=o.o;const u=byId(o2.umaId);return`<div class="over"><div class="res"><span class="new pop" style="background:#59c8f5">とちゅうの たんけん</span><h3 class="pop" style="font-size:24px">つづきから やる？</h3><p class="note">${AR(o2.area).n}で ${SUB(o2.subj).n} ${DIFF[o2.diff].s}の たんけんが、もんだい ${o2.i+1}/${o2.qs.length} の ところで とまっているよ。</p><div class="row"><button class="go pop" data-a="resume">つづきから</button><button class="sub" data-a="noresume">やめる</button></div></div></div>`}
  if(o.k==='badge'){const t=BTIER[o.b.t]||BTIER[1];return`<div class="over">${confetti()}<div class="res"><span class="new pop" style="background:${t[2]}">${t[0]} バッジ ゲット！</span><div class="bigbadge">${badgeSVG(o.b,true)}</div><h3 class="pop" style="font-size:26px">${o.b.n}</h3><p class="note">${o.b.d}</p>${o.b.reward?`<p class="brew">ごほうび：${o.b.reward}</p>`:''}<button class="go pop" data-a="close" style="width:100%">やったー！</button></div></div>`}
  if(o.k==='edet'){const e=EBY[o.id];if(!e)return'';const z=e[0],sym=e[1];const on=!!S.el[sym];const cat=ECAT[e[4]];const x=EX[sym]||['s','',''];const ph=EPH[z];const st=ESTATE[x[0]];const cg=ecgOf(e);const mode=o.mode||'sample';
   const near=ELEM.filter(q=>Math.abs(q[0]-z)===1).map(q=>`<button class="sub small" data-a="edet" data-v="${q[1]}">${q[0]<z?'◀':''} ${q[1]} ${q[2]} ${q[0]>z?'▶':''}</button>`).join('');
@@ -701,7 +707,7 @@ function vOver(){const o=over;
  <p class="pmsg">${pm}</p>
  <p class="note">${o.got?(o.dup?`また 会えた！ なつき<ruby>度<rt>ど</rt></ruby>が 上がったよ。${o.unlock>=0?'新しい すがたが 見られるように なった！':''}`:u.ft):`あと ${o.short}pt だった！ この UMAは また ${AR(S.area).n}に 来るよ。`}</p>
  ${o.got?`<div class="mame"><i class="pop">まめちしき</i> ${u.mm}</div>`:`<div class="mame"><i class="pop">ヒント</i> ${u.pl.split('（')[0]}の 話が ある UMAみたい。</div>`}
- <span class="pill">${IC.food}正かい ${o.cor}/${o.nq||5}・えさ +${o.food}</span>
+ <span class="pill">${IC.food}正かい ${o.cor}/${o.nq||5}・えさ +${o.food}</span>${o.badges&&o.badges.length?`<span class="pill" style="background:#fff3d6">🏅 新しい バッジ ${o.badges.length}こ！（とじると 見られるよ）</span>`:''}
  ${o.gains.length?`<div class="gets">${o.gains.map(([c,t,r],i)=>`<div class="${c}" style="animation-delay:${.15+i*.12}s"><span>${t}</span>${r?`<b>${r}</b>`:''}</div>`).join('')}</div>`:''}
  ${o.got&&!o.dup?`<p class="note">まだ 見つけて いない UMA は あと ${left}しゅるい</p>`:''}
  ${sug}
@@ -725,11 +731,17 @@ function pickUma(area,d){
  const kinds=Object.keys(S.cap).length;const leg=UMA.filter(u=>u.a==='*'),lnew=leg.filter(u=>!S.cap[u.id]);
  const E0=effOf();if(d===2&&kinds>=6&&Math.random()<(lnew.length?.1:.04)+E0.legend)return pick(lnew.length?lnew:leg);
  const o=DIFF[d].odds,x=Math.min(100,R(1,100)+E0.rare),r=x<=o[0]?0:x<=o[0]+o[1]?1:2;
- let pool=UMA.filter(u=>u.a===area&&u.r===r);const nw=pool.filter(u=>!S.cap[u.id]);if(nw.length)pool=nw;return pick(pool)}
+ let pool=UMA.filter(u=>u.a===area&&u.r===r);for(let rr=r-1;rr>=0&&!pool.length;rr--)pool=UMA.filter(u=>u.a===area&&u.r===rr);/* その エリアに いない レアどは 1つ 下の レアどに */if(!pool.length)pool=UMA.filter(u=>u.a===area);if(!pool.length)pool=UMA.filter(u=>u.r<3);const nw=pool.filter(u=>!S.cap[u.id]);if(nw.length)pool=nw;return pick(pool)}
+/* たんけんの とちゅうを おぼえておく（アプリが とじられても つづきから できる） */
+const RKEY='uma-tanken-round';
+function saveRound(){if(!B)return;try{const o={v:1,t:Date.now(),umaId:B.uma.id,qz:B.qz||0,re:B.re,dan:B.dan,qs:B.qs,rvMode:B.rvMode,i:B.i,pts:B.pts,streak:B.streak,res:B.res,lv0:B.lv0,fixed:B.fixed,lv0p:B.lv0p,lvup:B.lvup,hintLeft:B.hintLeft,E:B.E,retryUsed:B.retryUsed,shieldUsed:B.shieldUsed,dbl:B.dbl,t0:B.t0,subj:S.subj,diff:S.diff,area:S.area,gains};localStorage.setItem(RKEY,JSON.stringify(o))}catch(e){}}
+function clearRound(){try{localStorage.removeItem(RKEY)}catch(e){}}
+function loadRound(){try{const o=JSON.parse(localStorage.getItem(RKEY)||'null');if(!o||o.v!==1||!byId(o.umaId)||!Array.isArray(o.qs)||o.i>=o.qs.length)return null;if(Date.now()-o.t>12*3600e3)return null;return o}catch(e){return null}}
+function resumeRound(o){S.subj=o.subj;S.diff=o.diff;S.area=o.area;gains=o.gains||[];B={uma:byId(o.umaId),re:o.re,dan:o.dan,qs:o.qs,rvMode:o.rvMode,i:o.i,pts:o.pts,streak:o.streak,res:o.res,lv0:o.lv0,fixed:o.fixed,lv0p:o.lv0p,lvup:o.lvup,hintLeft:o.hintLeft,E:o.E||effOf(),retryUsed:o.retryUsed,shieldUsed:o.shieldUsed,dbl:o.dbl,t0:o.t0};if(o.qz)B.qz=1;over=null;save();newQ();render();topQ();beep('start')}
 function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
- if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}}
+ if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}saveRound()}
 function start(rvMode){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;tab='go';beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
  B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(!!rvMode),rvMode:!!rvMode,i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now()};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
@@ -755,7 +767,7 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
  save();render();if(ok)timer=setTimeout(next,B.msg?2000:1000)}
 function logA(q,ok,a){S.log=S.log||[];const m=q.m&&q.m.op==='x'?q.m.a:undefined;S.log.push({t:Date.now(),s:S.subj,d:S.diff,o:ok?1:0,k:String(q.key||'').slice(0,40),sh:String(q.show||'').replace(/<[^>]+>/g,'').slice(0,40),a:a==null?'':String(a).slice(0,16),ad:q.type==='hs'?(q.add?1:0):undefined,m});if(S.log.length>900)S.log=S.log.slice(-900)}
 function finish(){
- if(B.qz){const cor=B.res.filter(Boolean).length,nq=B.qs.length,food=cor>=1?1:0,xp=cor>=Math.ceil(nq/2)?1:0;S.food+=food;S.runs++;if(xp)giveX(S.partner,1);S.rl=(S.rl||[]).concat({t:Date.now(),s:'umaq',d:S.diff,c:cor,n:nq,g:0,u:''}).slice(-150);stampToday();mUp('round',1);const bd=checkBadges();save();over={k:'quiz',cor,nq,food,xp,gains:gains.slice()};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);if(bd.length)setTimeout(()=>showBadges(bd),2500);return}
+ if(B.qz){const cor=B.res.filter(Boolean).length,nq=B.qs.length,food=cor>=1?1:0,xp=cor>=Math.ceil(nq/2)?1:0;S.food+=food;S.runs++;if(xp)giveX(S.partner,1);S.rl=(S.rl||[]).concat({t:Date.now(),s:'umaq',d:S.diff,c:cor,n:nq,g:0,u:''}).slice(-150);stampToday();mUp('round',1);const bd=checkBadges();save();clearRound();over={k:'quiz',cor,nq,food,xp,gains:gains.slice(),badges:bd};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);return}
  const rank0=rankOf();const u=B.uma,got=B.pts>=need(u),cor=B.res.filter(Boolean).length,rw=DIFF[S.diff].rw,food=Math.round((cor*rw.c+(got?rw.cap:0)+(cor===B.qs.length?rw.pf:0))*(B.E.food?1.5:1)),hk=S.subj+S.diff;
  S.food+=food;S.runs++;let unlock=-1,dup=false;
  if(got){dup=!!S.cap[u.id];S.cap[u.id]=(S.cap[u.id]||0)+1;if(dup)unlock=giveF(u.id,3);else S.f[u.id]=0;if(S.esc&&S.esc.id===u.id)S.esc=null}
@@ -775,8 +787,7 @@ function finish(){
  S.rl=(S.rl||[]).concat({t:Date.now(),s:S.subj,d:S.diff,c:cor,n:nq,g:got?1:0,u:u.id}).slice(-150);
  const bd=checkBadges();
  if(rankOf().r!==rank0.r){gains.push(['rank',`ランクアップ！ 「${rankOf().r[1]}」に なった！`,'']);setTimeout(()=>beep('rank'),1800)}
- save();over={k:'res',u,got,food,cor,nq,short:need(u)-B.pts,dup,unlock,re:B.re,gains:gains.slice(),sug,ng,t:Date.now()};gains=[];B=null;render();
- if(bd.length)setTimeout(()=>{if(over&&over.k==='res')showBadges(bd)},6000)}
+ save();clearRound();over={k:'res',u,got,food,cor,nq,short:need(u)-B.pts,dup,unlock,re:B.re,gains:gains.slice(),sug,ng,t:Date.now(),badges:bd};gains=[];B=null;render()}
 
 /* ===================== 手書き：かん字 ===================== */
 let penAt=-1e9;
@@ -826,12 +837,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   if(d==null){noteMsg=`${SUB(v).n}は きょう ぜんぶの むずかしさを ${DCAP}回ずつ やったよ。リベンジは また あした！`;beep('ng');render();return}
   S.subj=v;S.diff=d;noteMsg='';save();over=null;tab='go';start(true);return}
  if(a==='setd'){S.diff=+v;save();over=null;render();return}
- if(a==='close'){if(over&&over.k==='badge'&&badgeQ.length){over={k:'badge',b:badgeQ.shift(),back:over.back||null};beep('badge');render();return}over=over&&over.back?over.back:null;beep('close');render();return}
- if(a==='tozk'){over=null;tab='zk';render();return}
+ if(a==='close'){if(over&&(over.k==='res'||over.k==='quiz')&&over.badges&&over.badges.length){const list=over.badges;over={k:'badge',list,back:null};beep('badge');render();return}if(over&&over.k==='badge'&&badgeQ.length){over={k:'badge',b:badgeQ.shift(),back:over.back||null};beep('badge');render();return}over=over&&over.back?over.back:null;beep('close');render();return}
+ if(a==='tozk'){const bl=over&&over.badges&&over.badges.length?over.badges:null;tab='zk';over=bl?{k:'badge',list:bl,back:null}:null;if(bl)beep('badge');render();return}
  if(a==='zkf'){zkF=v;beep('page');render();return}
  if(a==='bf'){bF=v;beep('page');render();return}
  if(a==='zkm'){zkMode=v;beep('page');render();return}
  if(a==='edet'){over={k:'edet',id:v,mode:over&&over.k==='edet'?over.mode:'sample'};beep('pop');render();return}
+ if(a==='resume'){const o=loadRound();if(o)resumeRound(o);else{over=null;render()}return}
+ if(a==='noresume'){clearRound();over=null;beep('close');render();return}
  if(a==='emode'){if(over&&over.k==='edet'){over.mode=v;beep('tap');render()}return}
  if(a==='bdet'){over={k:'bdet',id:v};beep('pop');render();return}
  if(a==='det'){over={k:'det',id:v};if(S.cap[v])cnt('det');beep('pop');render();return}
@@ -892,7 +905,7 @@ document.addEventListener('visibilitychange',()=>{if(window.GFX){if(document.hid
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.home3d,.pet3d');if(h&&!B&&tab!=='go'){const btn=document.querySelector('[data-a=pat]');if(btn)btn.click()}});
 
 /* ===================== はじめる ===================== */
-function boot(){load();ensureDay();save();document.getElementById('app').innerHTML='';render();
+function boot(){load();ensureDay();save();document.getElementById('app').innerHTML='';{const o=loadRound();if(o){over={k:'resume',o}}}render();
  if(window.GFX&&window.GFX.init)window.GFX.init();
  window.addEventListener('gfx-ready',()=>{if(window.GFX.init())render()});
  window.__uma={S:()=>S,setS:o=>{S=o;migrate();save();render()},GEN,makeRound,checkW,balance,readDigit,readNumber,beep,cry,SFX,start,judge:(ok)=>judge(ok,'',''),next,finish:()=>finish(),render,B:()=>B,over:()=>over,setOver:o=>{over=o;render()},thinkOf,explainOf,effOf,pickUma};
