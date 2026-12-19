@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { triTable, edgeTable } from 'three/addons/objects/MarchingCubes.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { noise3 } from './core.js?v=cdf2d77d';
+import { noise3 } from './core.js?v=088849c0';
 
 /* ---------- SDF プリミティブ ----------
  e: {t:'e',c:[x,y,z],r:[rx,ry,rz]}            だ円（からだ・頭）

@@ -148,7 +148,17 @@ function badgeTick(){const bd=checkBadges();if(!bd.length)return;gains=[];save()
 /* ===================== 音 ===================== */
 
 let AC=null,BUS=null;
-function acx(){if(!S.snd)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(!BUS)makeBus(AC);return AC}catch(_){return null}}
+/* iPad：消音モードでも 鳴るように「再生」あつかいにする＋さいしょの タッチで 音の 回路を ひらく */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(_){}
+let SIL=null;
+function acNew(){try{if(AC&&AC.state==='closed'){AC=null;BUS=null}if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();BUS=null;AC.onstatechange=()=>{}}return AC}catch(_){return null}}
+function acWake(){const a=acNew();if(!a)return null;if(a.state!=='running'){try{const p=a.resume();if(p&&p.catch)p.catch(()=>{})}catch(_){}}return a}
+function acUnlock(){if(!S||!S.snd)return;const a=acWake();if(!a)return;try{const b=a.createBuffer(1,1,22050),n=a.createBufferSource();n.buffer=b;n.connect(a.destination);n.start(0)}catch(_){}
+ try{if(!SIL){SIL=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');SIL.setAttribute('playsinline','');SIL.loop=false;SIL.volume=0}const p=SIL.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,acUnlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AC&&AC.state!=='running')acWake()});
+window.addEventListener('pageshow',()=>{if(AC&&AC.state!=='running')acWake()});
+function acx(){if(!S.snd)return null;const a=acWake();if(!a)return null;try{if(!BUS)makeBus(a);return a}catch(_){return null}}
 /* 音の 出口：ちいさな リバーブ＋コンプレッサーで やわらかく */
 function makeBus(a){const comp=a.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2;const master=a.createGain();master.gain.value=.9;const dry=a.createGain();dry.gain.value=1;const wet=a.createGain();wet.gain.value=.22;
  const conv=a.createConvolver();const len=Math.floor(a.sampleRate*1.3),ir=a.createBuffer(2,len,a.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,2.6)*(c?.9:1)}}conv.buffer=ir;
