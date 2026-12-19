@@ -515,3 +515,10 @@ html,body{overscroll-behavior-y:none}
 @media (max-height:820px){.keys button{min-height:56px;font-size:28px}.keys .tog{min-height:46px}}
 /* pass3: スマホ はば では かもく カードを コンパクトに */
 @media(max-width:520px){.opt.sub{gap:8px;padding:8px;min-height:78px}.opt.sub .ic{width:42px;height:42px;font-size:20px;border-radius:13px}.opt.sub>span:not(.ic){min-width:0}.opt.sub b{font-size:16px;padding-right:22px}.opt.sub small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dcl{font-size:10px;white-space:nowrap;padding:1px 6px}.opt.sub .reqm,.opt.sub .favm{font-size:9px;padding:1px 5px}.opt .pkn{transform:scale(.85)}}
+/* ものさしは よこ はば いっぱいに 大きく */
+.rcard{padding:10px 14px 12px;margin-bottom:12px}
+@media (min-width:700px){.bR.kcol .rcard{grid-column:1/-1;margin-bottom:0}}
+.rcard .ruler{width:100%;max-width:560px;display:block;margin:0 auto}
+.rcard .zoomwrap{max-width:620px;margin:8px auto 0}
+.qcard .ruler{width:100%;max-width:520px}
+.rcard .zoomwrap{width:100%;box-sizing:border-box}.rcard .zoomwrap .zl{font-size:14px}
