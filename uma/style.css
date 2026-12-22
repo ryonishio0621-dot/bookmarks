@@ -619,7 +619,8 @@ html,body{overscroll-behavior-y:none}
  /* たてむき・ペンで 答える：計算スペース → 答えを 書く ところ → ボタン（1だん） */
  .bR.wk .ncv{height:170px}.bR.wk.pn .kcv{height:190px}.bR.wk .nbtns{grid-template-columns:1fr 1fr 2.2fr auto}.bR.wk .nbtns .go2,.bR.wk .nbtns .tog{grid-column:auto;min-height:52px}.bR.wk .nbtns .tog{padding:0 10px}.bR.wk .nbtns .sbtn{min-height:52px}}
 @media (max-width:699px){.bR.wk>.kpad{order:9}.kph span{display:none}}
-/* よこむき：左の れつ（ゲージの 下）で、のこりの 高さを つかう */
+/* よこむき：左の れつ（ゲージの 下）で、のこりの 高さを つかう。右の れつの「答えを 書く ところ」は 少し ひくく して 画面に おさめる */
+.bR.wkl .ncv{height:138px}
 .bL>.kpad .kcv{height:clamp(150px,calc(100vh - 462px),460px)}
 .bL>.kpad .kph span{display:none}.bL>.kpad .kph b{margin-right:auto}
 .nlab{position:absolute;left:8px;top:6px;z-index:1;font-size:12.5px;color:#2f7fd8;background:rgba(255,255,255,.85);border-radius:99px;padding:1px 9px;pointer-events:none}
