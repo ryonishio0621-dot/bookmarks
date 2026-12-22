@@ -606,3 +606,20 @@ html,body{overscroll-behavior-y:none}
 .chs.prech button i{font-style:normal;font-size:1.5em;line-height:1;color:#3a7bd5}
 .chs.ex3 button{font-size:clamp(19px,3vw,28px);padding:8px 6px;white-space:nowrap}
 .chs.lng button{font-size:clamp(16px,2.3vw,21px);text-align:left;min-height:58px;line-height:1.45}
+/* ---- 計算スペース（文しょうだい） ---- */
+.kpad{background:#fff;border:3px solid #cfe3ff;border-radius:18px;padding:8px 10px 10px;box-shadow:0 4px 0 #dbe6f5;min-width:0}
+.kph{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
+.kph b{color:#3a7bd5;font-size:16px;white-space:nowrap}
+.kph span{flex:1;color:var(--mute);font-size:12.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kph .sbtn{min-height:40px;padding:4px 10px;font-size:14px;white-space:nowrap;touch-action:none}
+.kcv{position:relative;height:220px;border-radius:12px;overflow:hidden;border:2px dashed #a9c8f5;background-color:#fbfdff;background-image:linear-gradient(#e3ebf6 1px,transparent 1px),linear-gradient(90deg,#e3ebf6 1px,transparent 1px);background-size:30px 30px}
+.kcv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+/* たてむき・キーで 答える：もんだい｜キー の 下に よこ いっぱい */
+@media (min-width:700px){.bR.kcol.wk>.qcard{grid-column:1;grid-row:1}.bR.kcol.wk>.keys{grid-column:2;grid-row:1}.bR.kcol.wk>.kpad{grid-column:1/-1;grid-row:2}
+ /* たてむき・ペンで 答える：計算スペース → 答えを 書く ところ → ボタン（1だん） */
+ .bR.wk .ncv{height:170px}.bR.wk.pn .kcv{height:190px}.bR.wk .nbtns{grid-template-columns:1fr 1fr 2.2fr auto}.bR.wk .nbtns .go2,.bR.wk .nbtns .tog{grid-column:auto;min-height:52px}.bR.wk .nbtns .tog{padding:0 10px}.bR.wk .nbtns .sbtn{min-height:52px}}
+@media (max-width:699px){.bR.wk>.kpad{order:9}.kph span{display:none}}
+/* よこむき：左の れつ（ゲージの 下）で、のこりの 高さを つかう */
+.bL>.kpad .kcv{height:clamp(150px,calc(100vh - 462px),460px)}
+.bL>.kpad .kph span{display:none}.bL>.kpad .kph b{margin-right:auto}
+.nlab{position:absolute;left:8px;top:6px;z-index:1;font-size:12.5px;color:#2f7fd8;background:rgba(255,255,255,.85);border-radius:99px;padding:1px 9px;pointer-events:none}

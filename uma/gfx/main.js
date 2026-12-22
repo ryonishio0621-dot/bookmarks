@@ -5,11 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=fcdffa28';
-import { buildCreature } from './creature.js?v=fcdffa28';
-import { buildEnv } from './env.js?v=fcdffa28';
-import { buildHide } from './hide.js?v=fcdffa28';
-import { buildElem } from './elem.js?v=fcdffa28';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=6719d592';
+import { buildCreature } from './creature.js?v=6719d592';
+import { buildEnv } from './env.js?v=6719d592';
+import { buildHide } from './hide.js?v=6719d592';
+import { buildElem } from './elem.js?v=6719d592';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
