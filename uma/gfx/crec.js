@@ -1,6 +1,6 @@
-import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=af2e4ad9';
-import { quad } from './crea.js?v=af2e4ad9';
-import { serp } from './creb.js?v=af2e4ad9';
+import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=0b7454c9';
+import { quad } from './crea.js?v=0b7454c9';
+import { serp } from './creb.js?v=0b7454c9';
 
 /* ============ 空を とぶ もの ============
  type='bird'|'bat'|'ptero'|'snake'|'rod'|'moth'

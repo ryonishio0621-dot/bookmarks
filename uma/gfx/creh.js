@@ -3,8 +3,8 @@
    顔・手・足は「部品の 中の ざひょう」で 作ってから 向きを つけて 体に つなぐ（place）。
    顔・手・足の まわりだけ 目を 細かく する はこ（zones）を 出す → sdfGeometryHQ。
    使うのは LOOK に hq:1 が ついた UMAだけ（ほかの UMAは 今までの crea.js）。 */
-import { dark, light, mixc } from './creutil.js?v=af2e4ad9';
-import { biped, quad } from './crea.js?v=af2e4ad9';
+import { dark, light, mixc } from './creutil.js?v=0b7454c9';
+import { biped, quad } from './crea.js?v=0b7454c9';
 
 /* ---------- ベクトル ---------- */
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -472,7 +472,7 @@ export function quadH(o) {
   const fur = { len: (o.fl || .035) * .95, layers: 6, gravity: .003, comb: .85, lenAt, flow, under: .7, thin: .7, tint: o.furTint || [.74, .76, .86] };
   /* ---- 色：黒い 毛に 青みの つや。せなかは 光を うけて 少し 明るく、おなか・足の 内がわも 少し 明るい。はな・耳の 中・口もと ---- */
   const paint = [...(o.paint || [])];
-  paint.push({ c: o.moon || '#33343f', top: 1, n0: .1, n1: .9, k: .55 });
+  paint.push({ c: o.moon || '#4e5160', top: 1, n0: .05, n1: .85, k: .62 });
   paint.push({ c: mixc(col, '#7a7486', .28), p: toW(Fh, [.95, -.36, 0]), r: R * .6, f: .7, k: .6 });                       // 口もと
   paint.push({ c: '#3a2a2e', p: noseW, r: R * .2, f: .4, k: .9 });                                                          // はな
   for (const sg of [1, -1]) paint.push({ c: '#4a3a40', p: toW(Fh, [H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .26, f: .6, k: .7 }); // 耳の 中
@@ -486,7 +486,7 @@ export function quadH(o) {
   for (const sg of [1, -1]) for (let i = 0; i < 3; i++) ex.push({ t: 'claw', p: toW(Fh, [H.pad[0] - i * .05, H.pad[1] + (i - 1) * .07, sg * H.pad[2]]), d: dirW(Fh, [.2 - i * .14, .14 - i * .12, sg]), c: [0, -1, 0], len: R * (1.15 - i * .1), r: .0042, curve: .16, tip: .25, col: '#f4f0e8', rough: .6 });
   const top = toW(Fh, H.top), tEnd = tail[5];
   return {
-    groups: g, eyes, extras: ex, lid: col, scale: s, anim: { sway: .02, core: 1.3, breathe: .015, rim: o.rim || '#8190bd', rimS: .12 },
+    groups: g, eyes, extras: ex, lid: col, scale: s, anim: { sway: .02, core: 1.3, breathe: .015, rim: o.rim || '#8fa2d2', rimS: .14 },
     anchors: { top, topR: R * .95, neck: [.74, .87, .02], neckR: .2, neckAxis: [1, .02, .1], scarfTail: [.72, .66, .2], cape: { flat: 1, p: [.5, 1.1, 0], w: 1.0, h: 1.05, r: .27, dy: -.07, sag: -.03, flare: .12, clasp: [.62, .98, 0], claspR: .045 }, back: [-.1, .98, 0], h: Math.max(top[1], 1.08) + .1, snout: toW(Fh, H.snout), tail: tEnd, hp: hc, hs: o.hs || 1, R, foot: toW(FpR, [.2, .2, 0]) },
   };
 }

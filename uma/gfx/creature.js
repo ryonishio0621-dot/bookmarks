@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=af2e4ad9';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=af2e4ad9';
-import { apeH, bipedH, quadH } from './creh.js?v=af2e4ad9';
-import { quad, biped, ape } from './crea.js?v=af2e4ad9';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=af2e4ad9';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=af2e4ad9';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=af2e4ad9';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=0b7454c9';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=0b7454c9';
+import { apeH, bipedH, quadH } from './creh.js?v=0b7454c9';
+import { quad, biped, ape } from './crea.js?v=0b7454c9';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=0b7454c9';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=0b7454c9';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=0b7454c9';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
