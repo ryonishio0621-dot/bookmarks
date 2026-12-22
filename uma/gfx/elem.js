@@ -1,6 +1,6 @@
 /* げんそ の CG：すがた（金ぞくの かたまり・気体の ガラスかん・えき体・けっしょう）と、原子の 中（ようし・でんし） */
 import * as THREE from 'three';
-import { TEX, mulberry, canvasTex } from './core.js?v=3a3c856b';
+import { TEX, mulberry, canvasTex } from './core.js?v=cb92bde2';
 
 const C=c=>new THREE.Color(c);
 /* でこぼこの かたまり */
