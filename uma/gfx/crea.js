@@ -1,4 +1,4 @@
-import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=abb3b696';
+import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=3a3c856b';
 
 /* ============ 4本足の どうぶつ ============
  体つき（かけ算）：bl=どうの 長さ bg=太さ ll=足の 長さ lt=足の 太さ chest/hip=むね・こし belly=おなかの たるみ

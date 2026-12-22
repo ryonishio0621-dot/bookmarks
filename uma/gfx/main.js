@@ -5,11 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=abb3b696';
-import { buildCreature } from './creature.js?v=abb3b696';
-import { buildEnv } from './env.js?v=abb3b696';
-import { buildHide } from './hide.js?v=abb3b696';
-import { buildElem } from './elem.js?v=abb3b696';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=3a3c856b';
+import { buildCreature } from './creature.js?v=3a3c856b';
+import { buildEnv } from './env.js?v=3a3c856b';
+import { buildHide } from './hide.js?v=3a3c856b';
+import { buildElem } from './elem.js?v=3a3c856b';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -59,8 +59,13 @@ function setSil(cr,v){if(cr._silv!==undefined&&Math.abs(cr._silv-v)<.004)return;
   if(m.isSpriteMaterial||m.isPointsMaterial){m.opacity=ud.op0*(1-v);return}
   const map=dark?null:ud.map0;if(m.map!==map){m.map=map;m.needsUpdate=true}if(ud.env0!==undefined)m.envMapIntensity=ud.env0*(1-v);if(ud.met0!==undefined)m.metalness=dark?0:ud.met0;if(ud.rou0!==undefined)m.roughness=dark?1:ud.rou0;if(ud.she0!==undefined)m.sheen=dark?0:ud.she0;if(ud.cc0!==undefined)m.clearcoat=dark?0:ud.cc0;if(m.transparent&&ud.op0<1)m.opacity=dark?1:ud.op0}})}
 
-const BAKED=new Set();let bakedReady=null;function bakedList(){if(bakedReady)return bakedReady;bakedReady=fetch('thumbs/index.json').then(r=>r.ok?r.json():[]).then(l=>{l.forEach(x=>BAKED.add(x));return BAKED}).catch(()=>BAKED);return bakedReady}
-async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(TH[key])return TH[key];if(!o.nobake){await bakedList();if(!(o.look||0)){const bk=u.id+(o.sil?'_s':'');if(BAKED.has(bk))return 'thumbs/'+bk+'.webp'}}const cached=await idbGet(key);if(cached){TH[key]=cached;return cached}
+/* やきこみ サムネイル：1まいずつの ファイルでは なく、いくつかの「パック」（thumbs/pN.bin）に まとめて ある。index.json に「どの パックの 何バイト目から 何バイト」が 入っている */
+const VQ=(()=>{try{return new URL(import.meta.url).search||''}catch(e){return ''}})();
+const BAKED=new Map();let bakedReady=null,PACKS=[];const packBuf={},bakedUrls={};
+function bakedList(){if(bakedReady)return bakedReady;bakedReady=fetch('thumbs/index.json'+VQ).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.i){PACKS=j.p||[];for(const k in j.i)BAKED.set(k,j.i[k])}return BAKED}).catch(()=>BAKED);return bakedReady}
+function packOf(n){if(!packBuf[n]){packBuf[n]=fetch('thumbs/'+PACKS[n]+VQ).then(r=>{if(!r.ok)throw new Error('pack '+n);return r.arrayBuffer()});packBuf[n].catch(()=>{delete packBuf[n]})}return packBuf[n]}
+async function bakedUrl(k){if(bakedUrls[k])return bakedUrls[k];const e=BAKED.get(k);const buf=await packOf(e[0]);if(e[1]+e[2]>buf.byteLength)throw new Error('pack range');return bakedUrls[k]||(bakedUrls[k]=URL.createObjectURL(new Blob([new Uint8Array(buf,e[1],e[2])],{type:'image/webp'})))}
+async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(TH[key])return TH[key];if(!o.nobake){await bakedList();if(!(o.look||0)){const bk=u.id+(o.sil?'_s':'');if(BAKED.has(bk)){try{return await bakedUrl(bk)}catch(e){/* パックが 読めない ときは その場で 作る */}}}}const cached=await idbGet(key);if(cached){TH[key]=cached;return cached}
  return new Promise(res=>{thQ.push({u,o,key,res});pump()})}
 function pump(){if(thBusy||!thQ.length)return;thBusy=true;const job=thQ.shift();setTimeout(()=>{try{const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=yawOf(job.u)-Math.atan2(fd[0],fd[2])+Math.PI/2;
   if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22'});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
@@ -168,7 +173,7 @@ function setupHome(v){const env=v.env=room(v.p.room||'room');v.scene=env.scene;c
 
 /* ===== エリアの サムネイル ===== */
 const AT={};
-async function areaThumb(area,o={}){const ak=area+(o.hide?':'+o.hide:'');if(AT[ak])return AT[ak];if(!o.nobake){await bakedList();if(BAKED.has('area_'+area))return 'thumbs/area_'+area+'.webp'}const c=o.hide?null:await idbGet('area2:'+area);if(c){AT[ak]=c;return c}
+async function areaThumb(area,o={}){const ak=area+(o.hide?':'+o.hide:'');if(AT[ak])return AT[ak];if(!o.nobake){await bakedList();if(BAKED.has('area_'+area)){try{return await bakedUrl('area_'+area)}catch(e){}}}const c=o.hide?null:await idbGet('area2:'+area);if(c){AT[ak]=c;return c}
  return new Promise(res=>setTimeout(()=>{try{const r=thumbRenderer();r.setSize(520,312);const env=buildEnv(area,{shadow:1024});env.scene.environment=thScene.environment;const cam=new THREE.PerspectiveCamera(42,520/312,.1,600);cam.position.set(-3.2,1.9,6.2);cam.lookAt(0,1.0,-2);const bush=buildHide(area,o.hide||0);bush.position.y=env.groundY(0,0);env.scene.add(bush);CLOCK.value=2;env.update(2,.016);r.render(env.scene,cam);const url=r.domElement.toDataURL('image/jpeg',.82);env.dispose();r.setSize(window.__thsize||256,window.__thsize||256);AT[ak]=url;if(!o.hide)idbPut('area2:'+area,url);res(url)}catch(e){console.warn('areaThumb',e);res('')}},0))}
 
 /* さきに 作っておく（ホーム画面で えらんだ エリアと パートナー） */

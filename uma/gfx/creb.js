@@ -1,4 +1,4 @@
-import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=abb3b696';
+import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=3a3c856b';
 
 /* 水の 生きものは 水めんを y=0 に して 作る（waterY:0）。下に ある 部分は 水の 中 */
 const dirOf=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
