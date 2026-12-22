@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { sdfGeometry, colorize, shellGeometryMerged, taperTube } from './sdf.js?v=41049653';
-import { mkMat, animate, TEX, mulberry } from './core.js?v=41049653';
-import { quad, biped, ape } from './crea.js?v=41049653';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=41049653';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=41049653';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=41049653';
+import { sdfGeometry, colorize, shellGeometryMerged, taperTube } from './sdf.js?v=fcdffa28';
+import { mkMat, animate, TEX, mulberry } from './core.js?v=fcdffa28';
+import { quad, biped, ape } from './crea.js?v=fcdffa28';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=fcdffa28';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=fcdffa28';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=fcdffa28';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};

@@ -344,6 +344,7 @@ ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;fo
 .tbl .weak{color:var(--red)}
 .dans{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
 .dans>div{background:#eef6ff;border-radius:12px;padding:8px;text-align:center;font-weight:800;font-size:13px}
+.dans.wide{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .dans>div b{display:block;font-size:18px}.dans>div.w{background:#ffe3e0}.dans>div.na{opacity:.5}
 .kjl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .kjl>div{display:flex;justify-content:space-between;background:#fff6fa;border-radius:12px;padding:6px 10px;font-weight:800}
@@ -594,3 +595,14 @@ html,body{overscroll-behavior-y:none}
 .zno2{display:inline-block;font-weight:800;font-size:13px;letter-spacing:.03em;color:#8a6a7c;background:#f6eef3;border-radius:99px;padding:3px 10px;margin-right:6px;vertical-align:middle}
 /* 数字キーと ペンの どうぐは、ゆびが 少し すべっても かならず「おした」に なる（スクロールと まちがえない） */
 .inb .keys button,.inb .wtools button,.inb .nbtns .sbtn{touch-action:none}
+/* ---- 文しょうだい ---- */
+.tape{display:block;width:100%;max-width:420px;height:auto;margin:2px auto 8px;font-family:"M PLUS Rounded 1c",sans-serif}
+.tipbox .tape,.kai .tape{background:#fff;border-radius:12px;padding:4px}
+.prewait .big{display:none}
+.preq{margin:10px 0 0;text-align:center;font-size:19px;color:#3a7bd5}
+.preok{margin:6px 0 2px;text-align:center;font-size:clamp(20px,3vw,26px);color:#3a7bd5;background:#eef6ff;border-radius:14px;padding:6px 10px;display:inline-block}
+.qcard .preok{display:block;width:max-content;max-width:100%;margin-left:auto;margin-right:auto}
+.chs.prech button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:clamp(18px,2.6vw,24px);min-height:84px}
+.chs.prech button i{font-style:normal;font-size:1.5em;line-height:1;color:#3a7bd5}
+.chs.ex3 button{font-size:clamp(19px,3vw,28px);padding:8px 6px;white-space:nowrap}
+.chs.lng button{font-size:clamp(16px,2.3vw,21px);text-align:left;min-height:58px;line-height:1.45}

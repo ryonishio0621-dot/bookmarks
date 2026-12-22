@@ -12,6 +12,7 @@ const SUBJ=[
  {id:'keisan',n:'たしひき',g:'1・2年',ic:'＋−',c:'#ff9a4d'},
  {id:'kuku',n:'九九',g:'2年',ic:'×',c:'#ffd23f'},
  {id:'hissan',n:'ひっ算',g:'2年',ic:'hs',c:'#5cc8f5'},
+ {id:'bun',n:'文しょうだい',g:'2年',ic:'文',c:'#6fb7ff'},
  {id:'tokei',n:'とけい',g:'1・2年',ic:'clock',c:'#7fd6c2'},
  {id:'sansu2',n:'かず・たんい・かたち',g:'2年',ic:'ruler',c:'#ffb3c7'},
  {id:'kanji',n:'かんじ',g:'1・2年',ic:'字',c:'#ff8fc0'},
@@ -91,7 +92,7 @@ const BADGES=[
  {id:'hard50',cat:'tan',t:3,n:'むずかしいの たつじん',d:'★★★ いじょうで 50回 たんけん',g:50,c:s=>s.hard},
  {id:'sup1',cat:'tan',t:2,n:'はじめての スーパー',d:'★★★★に はじめて ちょうせん した',g:1,c:s=>s.superRuns},
  {id:'sup10',cat:'tan',t:3,n:'スーパー ちょうせんしゃ',d:'★★★★で 10回 たんけん',g:10,c:s=>s.superRuns},
- {id:'supall',cat:'tan',t:4,n:'スーパー オールラウンド',d:'10の きょうか ぜんぶで ★★★★に ちょうせん した',g:10,c:s=>s.supSub},
+ {id:'supall',cat:'tan',t:4,n:'スーパー オールラウンド',d:'11の きょうか ぜんぶで ★★★★に ちょうせん した',g:11,c:s=>s.supSub},
  {id:'sup50',cat:'tan',t:4,n:'スーパーの たつじん',d:'★★★★で 50回 たんけん',g:50,c:s=>s.superRuns},
  {id:'esc',cat:'tan',t:2,n:'にがした UMAを つかまえた',d:'一ど にげた UMAを つかまえた',g:1,c:s=>s.recap},
  /* べんきょう */
@@ -120,6 +121,10 @@ const BADGES=[
  {id:'kkdan',cat:'ben',t:3,n:'九九 ぜんぶの だん',d:'1〜9の だんを ぜんぶ パーフェクト（★）',g:9,c:s=>s.kukuDan},
  {id:'hs50',cat:'ben',t:1,n:'ひっ算 50',d:'ひっ算を 50もん 正かい',g:50,c:s=>s.okBy.hissan||0},
  {id:'hs200',cat:'ben',t:3,n:'ひっ算 めいじん',d:'ひっ算を 200もん 正かい',g:200,c:s=>s.okBy.hissan||0},
+ {id:'bun30',cat:'ben',t:1,n:'文しょうだい 30',d:'文しょうだいを 30もん 正かい',g:30,c:s=>s.okBy.bun||0},
+ {id:'bun100',cat:'ben',t:2,n:'お話を 読む 名人',d:'文しょうだいを 100もん 正かい',g:100,c:s=>s.okBy.bun||0},
+ {id:'bun300',cat:'ben',t:3,n:'文しょうだい はかせ',d:'文しょうだいを 300もん 正かい',g:300,c:s=>s.okBy.bun||0},
+ {id:'bunsup',cat:'ben',t:4,n:'文しょうだい マスター',d:'文しょうだいの ★★★★で 50もん 正かい',g:50,c:s=>s.bunSup},
  {id:'tk50',cat:'ben',t:1,n:'とけい 50',d:'とけいを 50もん 正かい',g:50,c:s=>s.okBy.tokei||0},
  {id:'tk150',cat:'ben',t:3,n:'とけい はかせ',d:'とけいを 150もん 正かい',g:150,c:s=>s.okBy.tokei||0},
  {id:'s250',cat:'ben',t:1,n:'かず・たんい 50',d:'かず・たんい・かたちを 50もん 正かい',g:50,c:s=>s.okBy.sansu2||0},
@@ -132,7 +137,7 @@ const BADGES=[
  {id:'kt150',cat:'ben',t:3,n:'ことば はかせ',d:'ことばを 150もん 正かい',g:150,c:s=>s.okBy.kotoba||0},
  {id:'uq30',cat:'ben',t:1,n:'UMA もの知り',d:'UMAクイズを 30もん 正かい',g:30,c:s=>s.okBy.umaq||0},
  {id:'uq100',cat:'ben',t:3,n:'UMA はかせ',d:'UMAクイズを 100もん 正かい',g:100,c:s=>s.okBy.umaq||0},
- {id:'allsub',cat:'ben',t:2,n:'なんでも できる',d:'10の 教科 ぜんぶで 10もん いじょう 正かい',g:10,c:s=>s.subj10},
+ {id:'allsub',cat:'ben',t:2,n:'なんでも できる',d:'11の 教科 ぜんぶで 10もん いじょう 正かい',g:11,c:s=>s.subj10},
  {id:'el10',cat:'ben',t:1,n:'げんそ 10',d:'げんそカードを 10しゅるい あつめた',g:10,c:s=>s.elN},
  {id:'el36',cat:'ben',t:2,n:'げんそ 36',d:'げんそカードを 36しゅるい あつめた',g:36,c:s=>s.elN},
  {id:'el80',cat:'ben',t:3,n:'げんそ はかせ',d:'げんそカードを 80しゅるい あつめた',g:80,c:s=>s.elN},
@@ -225,7 +230,7 @@ const MDEF={
  stamp:{t:m=>`スタンプを ${m.g}日 あつめる`},
  msall:{t:m=>`きょうの ミッションを ${m.g}日 ぜんぶ クリア`}};
 /* 今週の チャレンジ：3つの なかまから 1つずつ */
-const WPOOL=[[['round',12],['cor',60],['catch',8]],[['subj2',5],['area2',6],['hard',4],['sup',2]],[['stamp',5],['msall',3],['perfect',3]]];
+const WPOOL=[[['round',12],['cor',60],['catch',8]],[['subj2',5],['area2',6],['hard',4],['sup',2],['subj',15,'bun']],[['stamp',5],['msall',3],['perfect',3]]];
 
 /* ===== UMA 219しゅるい ===== id,名前,エリア,レア度,すきな おみやげ,ひとこと,ばしょ,いつ,大きさ,まめちしき,本当は？,3Dの かたち */
 const UMA=[

@@ -102,7 +102,7 @@ const STMAX=100;
 const statOf=(id,k)=>Math.min(STMAX,(S.st2[id]&&S.st2[id][k])||0);
 const statLv=v=>Math.min(10,Math.floor(v/10)+1);
 function addStat(id,k,n){if(!n)return 0;S.st2[id]=S.st2[id]||{p:0,w:0,e:0};const b=statLv(S.st2[id][k]||0);S.st2[id][k]=Math.min(STMAX,(S.st2[id][k]||0)+n);const a=statLv(S.st2[id][k]);return a>b?a:0}
-const MATHS=['keisan','kuku','hissan','tokei','sansu2'];
+const MATHS=['keisan','kuku','hissan','bun','tokei','sansu2'];
 const favOf=id=>{const L=SUBJ.filter(x=>x.id!=='umaq');let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return L[h%L.length].id};
 /* きょうの おねがい：パートナーが 行きたい きょうか（1日 1つ） */
 function reqSync(){const t=dkey();if(!S.req||S.req.d!==t){const fav=favOf(S.partner);const pool=SUBJ.filter(x=>x.id!=='umaq').map(x=>x.id);const subj=Math.random()<.4?fav:pick(pool);S.req={d:t,subj,done:0,pid:S.partner}}return S.req}
@@ -130,14 +130,15 @@ const mNew=(k,g,v)=>{const m={k,g,n:0,ok:false};if(v!==undefined)m.v=v;return m}
 /* 月曜日 はじまりの 週の 番ごう */
 const wkey=()=>{const d=new Date();return dnum(dkey(d))-(d.getDay()+6)%7};
 function ensureDay(){const t=dkey();dcSync();
- if(!S.wk||S.wk.w!==wkey()||!Array.isArray(S.wk.list))S.wk={w:wkey(),all:false,list:WPOOL.map(g=>{const c=pick(g);return mNew(c[0],c[1])})};
+ if(!S.wk||S.wk.w!==wkey()||!Array.isArray(S.wk.list))S.wk={w:wkey(),all:false,list:WPOOL.map(g=>{const c=pick(g);return mNew(c[0],c[1],c[2])})};
  if(S.ms&&S.ms.d===t)return;
- const sj=()=>pick(SUBJ.filter(s=>s.id!=='hissan'&&s.id!=='umaq')).id,left=UMA.some(u=>u.r<3&&!S.cap[u.id]);
+ const sj=()=>pick(SUBJ.filter(s=>s.id!=='hissan'&&s.id!=='bun'&&s.id!=='umaq')).id,left=UMA.some(u=>u.r<3&&!S.cap[u.id]);
  /* 日がわり：べんきょう・たんけん・そだてる から 1つずつ */
  const A=pick([['streak',3],['streak',5],['cor',10],['subj',3,sj()],['perfect',1]]);
  const Bq=pick([['subj2',2],['area2',2],['star',1],['catch',1],...(left?[['newuma',1]]:[])]);
  const C=pick([['feed',1],['pat',1],['drill',1],['req',1],...(S.ng.length?[['rv',1],['rv',1]]:[])]);
- const list=[mNew('round',2),mNew('hissan',3),mNew(...A),mNew(...Bq),mNew(...C)];
+ /* きほん 3つ（たんけん・ひっ算・文しょうだい）＋ 日がわり 2つ（べんきょう か たんけん／そだてる） */
+ const list=[mNew('round',2),mNew('hissan',3),mNew('subj',3,'bun'),mNew(...pick([A,Bq])),mNew(...C)];
  /* ボーナス：少し むずかしめ。上と 同じ ものは えらばない */
  const used=new Set(list.map(m=>m.k));const bp=[['perfect',1],['hard',1],['sup',1],['cor',15],['streak',7],['catch',2],['subj2',3],['subj',5,sj()],...(S.ng.length>=2?[['rv',2]]:[])].filter(c=>!used.has(c[0]));
  S.ms={d:t,all:false,list,bonus:mNew(...pick(bp))}}
@@ -161,7 +162,7 @@ function runNow(){const d=S.st.days,last=d[d.length-1];if(!last)return 0;const g
 /* バッジ */
 function badgeStats(){const foundN=Object.keys(S.cap).filter(k=>byId(k)).length;const areaDone={};for(const a of AREAS){const L=UMA.filter(u=>u.a===a.id);areaDone[a.id]=L.every(u=>S.cap[u.id])}
  const okBy=Object.assign({},S.sc);const okAll=Object.values(S.sc).reduce((a,b)=>a+b,0);const c=S.cnt||{};const caps=Object.keys(S.cap).filter(k=>byId(k));
- return{foundN,cap:S.cap,rareN:UMA.filter(u=>u.r===2&&S.cap[u.id]).length,legendN:UMA.filter(u=>u.r===3&&S.cap[u.id]).length,superN:UMA.filter(u=>u.r===4&&S.cap[u.id]).length,drills:(S.drl&&S.drl.tot)||0,statP:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.p||0))),statW:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.w||0))),reqs:S.reqN||0,areaDone,areaDoneN:Object.values(areaDone).filter(Boolean).length,trips:S.runs||0,hard:c.hard||0,superRuns:c.sup||0,superPf:c.suppf||0,r0N:UMA.filter(u=>u.r===0&&S.cap[u.id]).length,r1N:UMA.filter(u=>u.r===1&&S.cap[u.id]).length,capTot:caps.reduce((a,id)=>a+(+S.cap[id]||0),0),areaV:Object.keys(S.av||{}).filter(k=>AREAS.some(a=>a.id===k)).length,supSub:Object.keys(S.supSub||{}).filter(k=>SUBJ.some(x=>x.id===k)).length,pen:c.pen||0,msn:c.msn||0,wkAll:c.wkall||0,day5:c.day5||0,day10:c.day10||0,recap:c.recap||0,
+ return{foundN,cap:S.cap,rareN:UMA.filter(u=>u.r===2&&S.cap[u.id]).length,legendN:UMA.filter(u=>u.r===3&&S.cap[u.id]).length,superN:UMA.filter(u=>u.r===4&&S.cap[u.id]).length,drills:(S.drl&&S.drl.tot)||0,statP:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.p||0))),statW:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.w||0))),reqs:S.reqN||0,areaDone,areaDoneN:Object.values(areaDone).filter(Boolean).length,trips:S.runs||0,hard:c.hard||0,bunSup:c.bunsup||0,superRuns:c.sup||0,superPf:c.suppf||0,r0N:UMA.filter(u=>u.r===0&&S.cap[u.id]).length,r1N:UMA.filter(u=>u.r===1&&S.cap[u.id]).length,capTot:caps.reduce((a,id)=>a+(+S.cap[id]||0),0),areaV:Object.keys(S.av||{}).filter(k=>AREAS.some(a=>a.id===k)).length,supSub:Object.keys(S.supSub||{}).filter(k=>SUBJ.some(x=>x.id===k)).length,pen:c.pen||0,msn:c.msn||0,wkAll:c.wkall||0,day5:c.day5||0,day10:c.day10||0,recap:c.recap||0,
   bestStreak:S.bestStreak||0,perfects:S.perfects||0,revOk:S.revOk||0,okBy,okAll,kukuDan:Object.keys(S.kdOk||{}).length,subj10:SUBJ.filter(x=>(S.sc[x.id]||0)>=10).length,think:c.think||0,say:c.say||0,
   stampRun:Math.max(S.st.run||0,S.bestRun||0),stampTot:S.st.tot||0,allDays:S.allDays||0,bonus:c.bonus||0,
   heartMax:caps.filter(id=>heart(id)>=MAXH).length,lv5:caps.filter(id=>plv(id)>=5).length,lv10:caps.filter(id=>plv(id)>=10).length,feed:c.feed||0,pat:c.pat||0,give:c.give||0,nickN:Object.keys(S.nick||{}).filter(k=>S.nick[k]).length,castle:caps.some(id=>heart(id)>=MAXH)?1:0,lookN:c.look||0,det:c.det||0,
@@ -529,7 +530,7 @@ function qGenso(d){const pool=ELEZ[Math.min(d,ELEZ.length-1)];const types=d===0?
  const o=others(1,x=>x[0]!==e[0])[0];const big=o[0]>e[0]?o:e;return{...base,ask:`番ごうが 大きいのは どっち？`,ans:big[2],ch:shuf(names([e,o])),chh,c1:1,m:{op:'genso',sym:big[1]},show:`${big[1]} ${big[2]}（${big[0]}番）`,key:'elord'+e[1]+o[1]}}
 const GEN={keisan:qKeisan,kuku:qKuku,hissan:qHissan,tokei:qTokei,sansu2:qSansu2,kanji:qKanji,kaki:qKaku,kotoba:qKotoba,umaq:qUma,genso:qGenso};
 function poolSize(s,d){if(s==='genso')return ELEZ[Math.min(d,ELEZ.length-1)].length*3;if(s==='kanji')return d===0?KJ1.length*2:d===1?KJ2.length*2:d===2?KJ3.length+KJY.length:KJANT.length+KJOKU.length+KJJUKU.length+KJT.length+60;if(s==='kaki')return WR[d].length;if(s==='kotoba')return KOTOBA.filter(q=>q[3]===d).length;if(s==='umaq')return d===0?UMA.length:d>=3?UMA.length*3:UQ.filter(q=>q[3]===d).length;
- return({keisan:[60,80,200,300],kuku:[36,72,200,250],hissan:[300,300,600,800],tokei:[24,140,300,400],sansu2:[60,160,200,300]})[s][d]}
+ return({keisan:[60,80,200,300],kuku:[36,72,200,250],hissan:[300,300,600,800],bun:[120,300,300,300],tokei:[24,140,300,400],sansu2:[60,160,200,300]})[s][d]}
 /* 5もんを えらぶ：にがてノート（間を あけて ふくしゅう）＋ 新しい もんだい */
 function makeRound(rvMode){const sub=S.subj,d=S.diff,id=sub+d;
  if(sub==='kuku'&&d===0&&!rvMode){const dan=(S.kd||0)%9;S.kd=(dan+1)%9;return Array.from({length:9},(_,i)=>qKukuSeq(dan*9+i))}
@@ -540,12 +541,13 @@ function makeRound(rvMode){const sub=S.subj,d=S.diff,id=sub+d;
  else{const due=S.ng.filter(x=>x.s===sub&&x.due<=S.runs&&x.q.key!==S.lastRv);rvSrc=due.length?[pick(due)]:[]}
  const rv=rvSrc.map(x=>{const q={...x.q,rv:1};if(q.ch)q.ch=shuf(q.ch);return q});S.lastRv=rv.length?rv[rv.length-1].key:null;
  rv.forEach(q=>keys.add(q.key));
- for(let n=0;n<5-rv.length;n++){let best=null;for(let t=0;t<80;t++){const q=GEN[sub](d);if(keys.has(q.key))continue;if(!best)best=q;if(!seen.includes(q.key)){best=q;break}}if(!best)best=GEN[sub](d);qs.push(best);keys.add(best.key)}
+ for(let n=0;n<5-rv.length;n++){let best=null;for(let t=0;t<80;t++){const q=GEN[sub](d,n);if(keys.has(q.key))continue;if(!best)best=q;if(!seen.includes(q.key)){best=q;break}}if(!best)best=GEN[sub](d);qs.push(best);keys.add(best.key)}
  rv.forEach((q,i)=>qs.splice(Math.min(qs.length,1+Math.floor(Math.random()*3)+i*2),0,q));
  const cap=Math.max(8,Math.floor(poolSize(sub,d)*.9));S.seen[id]=seen.filter(k=>!keys.has(k)).concat([...keys]).slice(-cap);return qs}
 
 /* ===================== かんがえかた ヒント（答えは 言わない） ===================== */
 function thinkOf(q){const m=q.m||{};
+ if(m.op==='wp')return bunThink(m);
  if(m.op==='genso'){const e=EBY[m.sym];return e&&e[5]?`ヒント：${e[5]}`:'きごうは 名前の はじめの 文字から できている ことが 多いよ（Hは すいそ、Oは さんそ）'}
  if(q.type==='hs')return q.add?'1の くらいから 計算しよう。10を こえたら、上の くらいに 1 くり上げて、上の はこに 小さく メモ！':'1の くらいから 計算しよう。ひけない ときは、となりの くらいから 10 かりて くる（くり下げ）よ。';
  if(m.op==='+'){if(m.a<10&&m.b<10&&m.a+m.b>=10)return`さくらんぼ 計算：${m.a}は あと ${10-m.a}で 10。${m.b}を ${10-m.a}と ${m.b-(10-m.a)}に 分けて 考えよう。`;if(m.a>=10&&m.a%10)return`${m.a}の 1の くらい（${m.a%10}）と ${m.b}を 先に たして みよう。10を こえたら 10の くらいが 1 ふえるよ。`;if(m.a>=10)return'10の まとまりが いくつ あるか 数えよう。';return`${m.a}から ${m.b}こ 数えて すすもう。ゆびや ○を かいても いいよ。`}
@@ -605,6 +607,7 @@ function thinkOf(q){const m=q.m||{};
  if(q.ans)return`答えは「${String(q.ans)[0]}」から はじまるよ。`;return'もんだいを ゆっくり 読みなおして みよう。'}
 /* ===================== かいせつ（まちがえた あとに） ===================== */
 function explainOf(q){const m=q.m||{};
+ if(m.op==='wp')return bunEx(m);
  if(m.op==='genso'&&EBY[m.sym]){const e=EBY[m.sym];return `${e[1]}＝${e[2]}（${e[0]}番）。${e[5]||''}`}
  if(m.op==='+'&&m.a<10&&m.b<10&&m.a+m.b>=10)return`${m.a}＋${m.b}：${m.a}に ${10-m.a}を たして 10。のこりの ${m.b-(10-m.a)}を たして ${m.a+m.b}。`;
  if(m.op==='-'&&m.a>=10&&m.a<20&&m.a-10<m.b)return`${m.a}−${m.b}：${m.a}を 10と ${m.a-10}に 分ける。10−${m.b}＝${10-m.b}。${10-m.b}＋${m.a-10}＝${m.a-m.b}。`;
@@ -743,6 +746,269 @@ function readDigit(strokes){if(!strokes.length)return null;const refs=digitRefs(
   if(!best||sc<best.sc)best={d,sc}}}
  return best?best.d:null}
 
+/* ===================== 文しょうだい（2年生：たし算・ひき算・かけ算） =====================
+   ねらい：「お話を 読む → 図に する → なに算か きめる → しきを 作る → 計算する」の 力を つける。
+   ・1回の たんけん（5もん）に、たし算・ひき算・かけ算が まざる（場所で なに算か 当てられない ように じゅんばんは まぜる）
+   ・「あわせて」と 書いて あっても ひき算に なる もんだい など、ことばだけで きめると まちがえる ものを 入れる
+   ・ヒントと かいせつに テープ図（かけ算は まとまりの 図）を 出す
+   ★    1だんかい・小さい 数。まず「なに算？」を えらんでから 計算する（足場つき）
+   ★★   1だんかい・2けたや 九九 ぜんぶ。もとめる 大きい・小さい、ばい、いらない 数、しきを えらぶ
+   ★★★  ぎゃくに 考える（はじめの 数・ふえた 数）、2だんかい（かけ算と たし算・ひき算）、ならび方、おつり
+   ★★★★ 2年の まとめ：2だんかい〜3だんかい、ばいと ちがい、m・cm／L・dL、何百の 計算、□を つかった しき */
+const BN=v=>`<span class="n">${v}</span>`;
+let BSHORT=null;
+const two=()=>{if(!BSHORT){BSHORT=UMA.filter(u=>u.r===0&&u.n.length<=6&&!/[・ ]/.test(u.n)).map(u=>u.n);if(BSHORT.length<6)BSHORT=UMA.filter(u=>u.r===0).map(u=>u.n)}const a=pick(BSHORT);let b=pick(BSHORT);for(let i=0;i<20&&b===a;i++)b=pick(BSHORT);return[a,b]};
+const KID=()=>pick(['みきさん','けんさん','ゆいさん','はなさん','そうたさん','りくさん','あやさん','たくやさん']);
+/* ---- 数の えらび方（むずかしさ べつ） ---- */
+const bAdd=d=>{if(d===0){const t=R(0,2);if(t===0){const a=R(3,9);return[a,R(11-a,9)]}if(t===1){const a=R(1,7)*10;return[a,R(1,9-a/10)*10]}const a=R(1,8)*10+R(1,7);return[a,R(1,9-a%10)]}
+ if(d===1){let a,b;do{a=R(12,69);b=R(11,79)}while(a+b>99);return[a,b]}
+ let a,b;do{a=R(25,95);b=R(15,95)}while(a+b>180||a+b<60);return[a,b]};
+const bSub=d=>{if(d===0){const t=R(0,2);if(t===0){const a=R(11,18);return[a,R(a-9,9)]}if(t===1){const a=R(3,9)*10;return[a,R(1,a/10-1)*10]}const a=R(1,9)*10+R(3,9);return[a,R(1,a%10-1)]}
+ if(d===1){const a=R(30,99);return[a,R(11,a-8)]}
+ const a=R(101,165);return[a,R(25,95)]};
+const bCmp=d=>{if(d===0){const a=R(7,18);return[a,R(Math.max(2,a-9),a-2)]}if(d===1){const a=R(26,95);return[a,Math.max(11,a-R(4,38))]}const a=R(101,150);return[a,a-R(15,60)]};
+const bMul=d=>d===0?[pick([2,5,3,4]),R(2,5)]:[R(2,9),R(2,9)];
+/* ---- 図 ----
+   t:1 テープ図（1本）：segs=[[数,？か,名前]] tot=[数,？か,名前]
+   t:2 テープ図（2本を くらべる）：bars=[[名前,数,？か],[名前,数,？か]] dif=[数,？か]
+   t:3 まとまりの 図（かけ算）：a こずつ b つ分 */
+function bunFig(f,rev){if(!f)return'';const u=f.u||'',L=(v,q)=>(q&&!rev?'？':v)+u,QC='#fff3b8',C1='#ffd9a8',C2='#bfe3ff',TX='#4a3442';
+ const box=(x,y,w,h,fill,q)=>`<rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="5" fill="${q&&!rev?QC:fill}" stroke="${q?'#e0a400':'#8a6a7c'}" stroke-width="${q?2.2:1.4}" ${q&&!rev?'stroke-dasharray="5 3"':''}/>`;
+ const tx=(x,y,t,s=13,b=1,col=TX)=>`<text x="${x.toFixed(1)}" y="${y}" text-anchor="middle" font-size="${s}" font-weight="${b?800:500}" fill="${col}">${t}</text>`;
+ if(f.t===1){const X0=14,W=272,sum=f.segs.reduce((a,s)=>a+s[0],0);let ws=f.segs.map(s=>Math.max(54,W*s[0]/sum));const k=W/ws.reduce((a,b)=>a+b,0);ws=ws.map(w=>w*k);let x=X0,g='';
+  f.segs.forEach((s,i)=>{g+=box(x,40,ws[i],30,i%2?C2:C1,s[1])+tx(x+ws[i]/2,60,L(s[0],s[1]),14)+(s[2]?tx(x+ws[i]/2,35,s[2],11,0,'#8a6a7c'):'');x+=ws[i]});
+  if(f.tot){const t=f.tot;g+=`<path d="M${X0} 22v-7h${W}v7" fill="none" stroke="${t[1]?'#e0a400':'#8a6a7c'}" stroke-width="1.6"/><rect x="${X0+W/2-58}" y="3" width="116" height="20" rx="10" fill="${t[1]&&!rev?QC:'#fff'}" stroke="${t[1]?'#e0a400':'#d9c7d1'}" stroke-width="1.4"/>`+tx(X0+W/2,18,(t[2]||'ぜんぶ')+' '+L(t[0],t[1]),12.5)}
+  return`<svg class="tape" viewBox="0 0 300 76" role="img" aria-label="テープ図">${g}</svg>`}
+ if(f.t===2){const X0=62,W=224,mx=Math.max(f.bars[0][1],f.bars[1][1]);const w=f.bars.map(b=>Math.max(58,W*b[1]/mx));if(Math.abs(w[0]-w[1])<44){if(f.bars[0][1]>f.bars[1][1])w[1]=w[0]-44;else w[0]=w[1]-44}let g='';
+  f.bars.forEach((b,i)=>{const y=8+i*40;g+=tx(31,y+20,b[0],b[0].length>=6?9.5:b[0].length===5?11:12,1,'#8a6a7c')+box(X0,y,w[i],30,i?C2:C1,b[2])+tx(X0+w[i]/2,y+20,L(b[1],b[2]),14)});
+  if(f.dif){const s=w[0]<w[1]?0:1,x1=X0+Math.min(w[0],w[1]),x2=X0+Math.max(w[0],w[1]),y=8+s*40,q=f.dif[1];g+=`<rect x="${x1.toFixed(1)}" y="${y}" width="${(x2-x1).toFixed(1)}" height="30" rx="5" fill="${q&&!rev?QC:'none'}" stroke="${q?'#e0a400':'#b0a0a8'}" stroke-width="1.6" stroke-dasharray="5 3"/>`+tx((x1+x2)/2,y+13,'ちがい',9.5,0,'#8a6a7c')+tx((x1+x2)/2,y+26,L(f.dif[0],q),12)}
+  return`<svg class="tape" viewBox="0 0 300 88" role="img" aria-label="テープ図">${g}</svg>`}
+ if(f.t===3){const a=f.a,b=f.b,cols=Math.min(b,5),rows=Math.ceil(b/cols),bw=Math.min(54,280/cols-6),bh=a>10?26:bw*.78,gx=(300-cols*(bw+6)+6)/2;let g='';
+  for(let i=0;i<b;i++){const x=gx+(i%cols)*(bw+6),y=6+Math.floor(i/cols)*(bh+6);g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="7" fill="#fff" stroke="#8a6a7c" stroke-width="1.4"/>`;
+   if(a>10)g+=tx(x+bw/2,y+bh/2+5,a+u,12);else{const dc=a<=3?a:Math.ceil(a/2),dr=Math.ceil(a/dc),r=Math.min(4.6,bw/(dc*2.9));for(let k=0;k<a;k++){const cx=x+bw*(k%dc+.5)/dc,cy=y+bh*(Math.floor(k/dc)+.5)/dr;g+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#ff8fb8"/>`}}}
+  const H=6+rows*(bh+6)+20;g+=tx(150,H-5,`${a}${u}の まとまりが ${b}つ分`+(rev?` → ${a} × ${b} ＝ ${a*b}`:''),12.5);
+  return`<svg class="tape" viewBox="0 0 300 ${H.toFixed(0)}" role="img" aria-label="まとまりの 図">${g}</svg>`}
+ return''}
+const bunThink=m=>bunFig(m.fig,0)+(m.th||'');
+const bunEx=m=>bunFig(m.fig,1)+(m.ex||'');
+/* ---- もんだいの 形に まとめる ---- */
+const bq=o=>num({ask:o.ask||'お話を 読んで 答えよう',html:`<div class="story kl">${o.s}</div><div class="big pop">${BOX()} ${o.u}</div>`,ans:o.ans,show:o.show,key:'b'+o.key,unit:o.u,m:{op:'wp',k:o.k,th:o.th,ex:o.ex,fig:o.fig}});
+const bch=o=>({type:'ch',ask:o.ask,html:o.s?`<div class="story kl">${o.s}</div>`:'',ans:o.ans,ch:shuf(o.ch),show:o.show||o.ans,key:'b'+o.key,c3:o.c3,c1:o.c1,sm:o.sm,m:{op:'wp',k:o.k,th:o.th,ex:o.ex,fig:o.fig}});
+const E=(a,op,b)=>`${a} ${op} ${b}`;
+/* ================= お話の たね ================= */
+const BK={
+ /* --- たし算：あわせて いくつ --- */
+ join(d){const[a,b]=bAdd(d),[w,w2]=two(),c=a+b;const T=[
+   ()=>[`赤い 花が ${BN(a)}本、白い 花が ${BN(b)}本 さいて います。花は あわせて 何本 さいて いますか。`,'本'],
+   ()=>[`男の子が ${BN(a)}人、女の子が ${BN(b)}人 います。みんなで 何人 いますか。`,'人'],
+   ()=>[`${w}は どんぐりを ${BN(a)}こ、${w2}は ${BN(b)}こ ひろいました。あわせて 何こ ひろいましたか。`,'こ'],
+   ()=>[`絵本が ${BN(a)}さつ、図かんが ${BN(b)}さつ あります。本は ぜんぶで 何さつ ありますか。`,'さつ'],
+   ...(d>=1?[()=>[`${BN(a)}円の えんぴつと ${BN(b)}円の けしゴムを 買います。あわせて 何円ですか。`,'円']]:[])];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'+',e:E(a,'＋',b),show:`${a}＋${b}＝${c}`,key:`j${i}.${a}+${b}`,k:'join',fig:{t:1,u,segs:[[a,0],[b,0]],tot:[c,1]},
+   th:'2つの 数を 1つに まとめる お話だよ。図の「ぜんぶ」を もとめるには なに算かな？',ex:`2つを あわせるから たし算。${a} ＋ ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- たし算：ふえると いくつ --- */
+ inc(d){const[a,b]=bAdd(d),w=KID(),c=a+b;const T=[
+   ()=>[`公園で 子どもが ${BN(a)}人 あそんで います。そこへ ${BN(b)}人 来ました。みんなで 何人に なりましたか。`,'人'],
+   ()=>[`${w}は シールを ${BN(a)}まい もって います。お姉さんから ${BN(b)}まい もらいました。ぜんぶで 何まいに なりましたか。`,'まい'],
+   ()=>[`池に あひるが ${BN(a)}わ います。そこへ ${BN(b)}わ 来ました。あひるは ぜんぶで 何わに なりましたか。`,'わ'],
+   ()=>[`バスに ${BN(a)}人 のって います。つぎの バスていで ${BN(b)}人 のって きました。バスには 何人 のって いますか。`,'人'],
+   ()=>[`${w}は 本を きのうまでに ${BN(a)}ページ 読みました。今日 ${BN(b)}ページ 読むと、ぜんぶで 何ページ 読んだ ことに なりますか。`,'ページ']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'+',e:E(a,'＋',b),show:`${a}＋${b}＝${c}`,key:`i${i}.${a}+${b}`,k:'inc',fig:{t:1,u,segs:[[a,0,'はじめ'],[b,0,'ふえた']],tot:[c,1]},
+   th:'はじめの 数から ふえる お話だよ。ふえた あとの 数を もとめるには なに算かな？',ex:`ふえるから たし算。${a} ＋ ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- ひき算：のこりは いくつ --- */
+ rest(d){const[a,b]=bSub(d),w=KID(),c=a-b;const T=[
+   ()=>[`色紙が ${BN(a)}まい あります。${BN(b)}まい つかいました。のこりは 何まいですか。`,'まい'],
+   ()=>[`あめが ${BN(a)}こ あります。${BN(b)}こ 食べると、のこりは 何こに なりますか。`,'こ'],
+   ()=>[`木に 鳥が ${BN(a)}わ とまって います。${BN(b)}わ とんで いきました。木に のこって いる 鳥は 何わですか。`,'わ'],
+   ()=>[`本だなに 本が ${BN(a)}さつ あります。友だちに ${BN(b)}さつ かしました。本だなの 本は 何さつに なりましたか。`,'さつ'],
+   ...(d>=1?[()=>[`${w}は ${BN(a)}円 もって います。${BN(b)}円の おかしを 買いました。のこりは 何円ですか。`,'円']]:[])];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${c}`,key:`r${i}.${a}-${b}`,k:'rest',fig:{t:1,u,segs:[[b,0,'へった'],[c,1,'のこり']],tot:[a,0,'はじめ']},
+   th:'はじめの 数から へる お話だよ。のこりを もとめるには なに算かな？',ex:`へるから ひき算。${a} − ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- ひき算：ぜんぶと かたほうが わかって いる（「あわせて」と 書いて あっても ひき算） --- */
+ part(d){const[a,b]=bSub(d),c=a-b;const T=[
+   ()=>[`子どもが ぜんぶで ${BN(a)}人 います。そのうち 男の子は ${BN(b)}人です。女の子は 何人ですか。`,'人','男の子','女の子'],
+   ()=>[`赤い 花と 白い 花が あわせて ${BN(a)}本 さいて います。赤い 花は ${BN(b)}本です。白い 花は 何本ですか。`,'本','赤','白'],
+   ()=>[`${BN(a)}ページ ある 本を 読んで います。${BN(b)}ページまで 読みました。あと 何ページ のこって いますか。`,'ページ','読んだ','のこり'],
+   ()=>[`子どもが ${BN(a)}人 います。いすは ${BN(b)}こ あります。1人ずつ すわると、すわれない 子どもは 何人ですか。`,'人','すわれる','すわれない'],
+   ()=>[`大きい はこと 小さい はこに、ボールが あわせて ${BN(a)}こ 入って います。大きい はこには ${BN(b)}こ 入って います。小さい はこには 何こ 入って いますか。`,'こ','大きい','小さい']];
+  const i=R(0,T.length-1),[s,u,n1,n2]=T[i]();return{s,u,ans:c,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${c}`,key:`p${i}.${a}-${b}`,k:'part',fig:{t:1,u,segs:[[b,0,n1],[c,1,n2]],tot:[a,0]},
+   th:'ぜんぶの 数と、その 中の かたほうの 数が わかって いるよ。図を 見て、のこりの かたほうを もとめる しきを 考えよう。',ex:`ぜんぶから わかって いる 分を ひく。${a} − ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- ひき算：ちがいは いくつ（小さい 数が 先に 出て くる ことも ある） --- */
+ diff(d){const[a,b]=bCmp(d),[w,w2]=two(),c=a-b,sw=d>=1&&Math.random()<.5;const T=[
+   ()=>[sw?`みかんが ${BN(b)}こ、りんごが ${BN(a)}こ あります。数の ちがいは 何こですか。`:`りんごが ${BN(a)}こ、みかんが ${BN(b)}こ あります。りんごは みかんより 何こ 多いですか。`,'こ','りんご','みかん'],
+   ()=>[sw?`青い テープは ${BN(b)}cm、赤い テープは ${BN(a)}cmです。長さの ちがいは 何cmですか。`:`赤い テープは ${BN(a)}cm、青い テープは ${BN(b)}cmです。長さの ちがいは 何cmですか。`,'cm','赤','青'],
+   ()=>[sw?`玉入れで、白組は ${BN(b)}こ、赤組は ${BN(a)}こ 入れました。入った 数の ちがいは 何こですか。`:`玉入れで、赤組は ${BN(a)}こ、白組は ${BN(b)}こ 入れました。赤組は 白組より 何こ 多く 入れましたか。`,'こ','赤組','白組'],
+   ()=>[sw?`2組は ${BN(b)}人、1組は ${BN(a)}人です。人数の ちがいは 何人ですか。`:`1組は ${BN(a)}人、2組は ${BN(b)}人です。人数の ちがいは 何人ですか。`,'人','1組','2組']];
+  const i=R(0,T.length-1),[s,u,n1,n2]=T[i]();return{s,u,ans:c,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${c}`,key:`d${i}${sw?'s':''}.${a}-${b}`,k:'diff',fig:{t:2,u,bars:[[n1,a,0],[n2,b,0]],dif:[c,1]},
+   th:'2つの 数を くらべる お話だよ。ちがいは、大きい 数から 小さい 数を ひくと わかるよ。',ex:`ちがいは 大きい 数 − 小さい 数。${a} − ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- たし算：○より △ 多い --- */
+ more(d){let[a,b]=bAdd(d);const w=KID();const T=[
+   ()=>[`赤い 花が ${BN(a)}本 さいて います。白い 花は 赤い 花より ${BN(b)}本 多く さいて います。白い 花は 何本ですか。`,'本','赤','白'],
+   ()=>[`きのう、本を ${BN(a)}ページ 読みました。今日は きのうより ${BN(b)}ページ 多く 読みました。今日は 何ページ 読みましたか。`,'ページ','きのう','今日'],
+   ()=>[`${w}は 貝がらを ${BN(a)}こ ひろいました。お兄さんは ${w}より ${BN(b)}こ 多く ひろいました。お兄さんは 何こ ひろいましたか。`,'こ',w,'お兄さん'],
+   ()=>[`青い テープは ${BN(a)}cmです。赤い テープは 青い テープより ${BN(b)}cm 長いです。赤い テープは 何cmですか。`,'cm','青','赤']];
+  if(b>a)[a,b]=[b,a];const c=a+b,i=R(0,T.length-1),[s,u,n1,n2]=T[i]();return{s,u,ans:c,op:'+',e:E(a,'＋',b),show:`${a}＋${b}＝${c}`,key:`m${i}.${a}+${b}`,k:'more',fig:{t:2,u,bars:[[n1,a,0],[n2,c,1]],dif:[b,0]},
+   th:'どちらが 多いかな？ 多い ほうは、少ない ほうに ちがいを たした 数だよ。',ex:`${n2}は ${n1}より ${b}${u} ${u==='cm'?'長い':'多い'} → たし算。${a} ＋ ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- ひき算：○より △ 少ない --- */
+ less(d){const[a,b]=bSub(d),c=a-b;const T=[
+   ()=>[`りんごが ${BN(a)}こ あります。みかんは りんごより ${BN(b)}こ 少ないです。みかんは 何こですか。`,'こ','りんご','みかん'],
+   ()=>[`赤い テープは ${BN(a)}cmです。青い テープは 赤い テープより ${BN(b)}cm みじかいです。青い テープは 何cmですか。`,'cm','赤','青'],
+   ()=>[`大人が ${BN(a)}人 います。子どもは 大人より ${BN(b)}人 少ないです。子どもは 何人ですか。`,'人','大人','子ども'],
+   ()=>[`ノートは ${BN(a)}円です。えんぴつは ノートより ${BN(b)}円 やすいです。えんぴつは 何円ですか。`,'円','ノート','えんぴつ']];
+  const i=R(0,d>=1?3:2),[s,u,n1,n2]=T[i]();return{s,u,ans:c,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${c}`,key:`l${i}.${a}-${b}`,k:'less',fig:{t:2,u,bars:[[n1,a,0],[n2,c,1]],dif:[b,0]},
+   th:'どちらが 少ないかな？ 少ない ほうは、多い ほうから ちがいを ひいた 数だよ。',ex:`${n2}は ${n1}より ${b}${u} ${u==='cm'?'みじかい':u==='円'?'やすい':'少ない'} → ひき算。${a} − ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- かけ算：1つ分の 数 × いくつ分 --- */
+ each(d){const[a,b]=bMul(d),c=a*b;const T=[
+   ()=>[`1さらに いちごが ${BN(a)}こずつ のって います。${BN(b)}さら分では、いちごは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`1ふくろに あめが ${BN(a)}こずつ 入って います。${BN(b)}ふくろでは、あめは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`1つの 長いすに ${BN(a)}人ずつ すわります。長いすは ${BN(b)}つ あります。みんなで 何人 すわれますか。`,'人'],
+   ()=>[`えんぴつを 1人に ${BN(a)}本ずつ くばります。${BN(b)}人に くばるには、えんぴつは 何本 いりますか。`,'本'],
+   ()=>[`1日に ドリルを ${BN(a)}ページずつ します。${BN(b)}日間では 何ページ できますか。`,'ページ'],
+   ()=>[`1こ ${BN(a)}円の あめを ${BN(b)}こ 買います。ぜんぶで 何円ですか。`,'円']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'x',e:E(a,'×',b),show:`${a}×${b}＝${c}`,key:`e${i}.${a}x${b}`,k:'each',fig:{t:3,a,b,u},
+   th:`同じ 数の まとまりが いくつも ある お話だよ。「1つ分の 数」と「いくつ分」を 見つけよう。`,ex:`${a}${u}ずつが ${b}つ分 → かけ算。${a} × ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- かけ算：「いくつ分」が 先に 書いて ある --- */
+ swap(d){let[a,b]=bMul(d);if(a===b)b=b<9?b+1:b-1;const c=a*b;const T=[
+   ()=>[`${BN(b)}人の 子どもに、えんぴつを ${BN(a)}本ずつ くばります。えんぴつは ぜんぶで 何本 いりますか。`,'本'],
+   ()=>[`はこが ${BN(b)}つ あります。1つの はこに ケーキが ${BN(a)}こずつ 入って います。ケーキは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`${BN(b)}台の 車に ${BN(a)}人ずつ のります。みんなで 何人 のれますか。`,'人'],
+   ()=>[`花たばを ${BN(b)}つ 作ります。1つの 花たばに 花を ${BN(a)}本ずつ つかいます。花は ぜんぶで 何本 いりますか。`,'本']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'x',e:E(a,'×',b),a,b,show:`${a}×${b}＝${c}`,key:`s${i}.${a}x${b}`,k:'swap',fig:{t:3,a,b,u},
+   th:'「〜ずつ」と 書いて ある 数が「1つ分の 数」だよ。それが いくつ分 あるかな？',ex:`1つ分は ${a}${u}、それが ${b}つ分。${a} × ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- かけ算：ばい --- */
+ bai(d){const a=R(2,9),b=R(2,d>=2?6:4),c=a*b,[w,w2]=two();const T=[
+   ()=>[`赤い テープの 長さは ${BN(a)}cmです。青い テープは 赤い テープの ${BN(b)}ばいの 長さです。青い テープは 何cmですか。`,'cm'],
+   ()=>[`${w}は どんぐりを ${BN(a)}こ もって います。${w2}は その ${BN(b)}ばいの 数を もって います。${w2}は 何こ もって いますか。`,'こ'],
+   ()=>[`小さい はこには ボールが ${BN(a)}こ 入って います。大きい はこには その ${BN(b)}ばいの 数の ボールが 入って います。大きい はこの ボールは 何こですか。`,'こ']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'x',e:E(a,'×',b),show:`${a}×${b}＝${c}`,key:`b${i}.${a}x${b}`,k:'bai',fig:{t:3,a,b,u},
+   th:`「${b}ばい」は、同じ 数が ${b}つ分と いう いみだよ。`,ex:`${a}${u}の ${b}ばいは、${a}${u}が ${b}つ分。${a} × ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- かけ算：ならんで いる 数 --- */
+ arr(d){const[a,b]=bMul(d),c=a*b;const T=[
+   ()=>[`いすが 1れつに ${BN(a)}こずつ、${BN(b)}れつ ならんで います。いすは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`シールを 1だんに ${BN(a)}まいずつ、${BN(b)}だん はりました。シールは ぜんぶで 何まいですか。`,'まい'],
+   ()=>[`子どもが 1れつに ${BN(a)}人ずつ、${BN(b)}れつに ならんで います。子どもは みんなで 何人ですか。`,'人']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:c,op:'x',e:E(a,'×',b),show:`${a}×${b}＝${c}`,key:`a${i}.${a}x${b}`,k:'arr',fig:{t:3,a,b,u},
+   th:'1れつ（1だん）の 数が「1つ分」。それが 何れつ（何だん）分 あるかな？',ex:`1れつ ${a}${u}が ${b}れつ分。${a} × ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- いらない 数が まざって いる --- */
+ extra(d){const t=R(0,3),[w,w2]=two();
+  if(t===0){const[a,b]=bSub(Math.min(d,1)),x=R(2,9);return{s:`公園に 子どもが ${BN(a)}人 います。そのうち ${BN(b)}人が 男の子です。ボールは ${BN(x)}こ あります。女の子は 何人ですか。`,u:'人',ans:a-b,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${a-b}`,key:`x0.${a}-${b}.${x}`,k:'extra',fig:{t:1,u:'人',segs:[[b,0,'男の子'],[a-b,1,'女の子']],tot:[a,0]},th:'きかれて いるのは「女の子の 人数」。つかわない 数が 1つ まざって いるよ。',ex:`ボールの 数（${x}こ）は つかわない。${a} − ${b} ＝ ${a-b}　答え ${a-b}人`}}
+  if(t===1){const[a,b]=bMul(1),x=R(3,9)*10;return{s:`1ふくろ ${BN(a)}こ入りの あめが ${BN(b)}ふくろ あります。ねだんは 1ふくろ ${BN(x)}円です。あめは ぜんぶで 何こ ありますか。`,u:'こ',ans:a*b,op:'x',e:E(a,'×',b),show:`${a}×${b}＝${a*b}`,key:`x1.${a}x${b}.${x}`,k:'extra',fig:{t:3,a,b,u:'こ'},th:'きかれて いるのは「あめの 数」。ねだんは つかうかな？',ex:`ねだん（${x}円）は つかわない。${a} × ${b} ＝ ${a*b}　答え ${a*b}こ`}}
+  if(t===2){const[a,b]=bAdd(Math.min(d,1)),x=R(6,9);return{s:`${w}は ${BN(x)}才です。どんぐりを ${BN(a)}こ ひろいました。そのあと、${w2}から ${BN(b)}こ もらいました。どんぐりは ぜんぶで 何こに なりましたか。`,u:'こ',ans:a+b,op:'+',e:E(a,'＋',b),show:`${a}＋${b}＝${a+b}`,key:`x2.${a}+${b}.${x}`,k:'extra',fig:{t:1,u:'こ',segs:[[a,0,'ひろった'],[b,0,'もらった']],tot:[a+b,1]},th:'きかれて いるのは「どんぐりの 数」。年れいは つかうかな？',ex:`年れい（${x}才）は つかわない。${a} ＋ ${b} ＝ ${a+b}　答え ${a+b}こ`}}
+  const[a,b]=bSub(Math.min(d,1)),x=R(2,5);return{s:`色紙が ${BN(a)}まい あります。${BN(x)}人で ${BN(b)}まい つかいました。のこりは 何まいですか。`,u:'まい',ans:a-b,op:'-',e:E(a,'−',b),show:`${a}−${b}＝${a-b}`,key:`x3.${a}-${b}.${x}`,k:'extra',fig:{t:1,u:'まい',segs:[[b,0,'つかった'],[a-b,1,'のこり']],tot:[a,0,'はじめ']},th:'きかれて いるのは「のこりの まい数」。人数は つかうかな？',ex:`人数（${x}人）は つかわない。${a} − ${b} ＝ ${a-b}　答え ${a-b}まい`}},
+ /* --- ぎゃくに 考える：はじめの 数／ふえた 数／へった 数 --- */
+ rev(d){const t=R(0,3),big=d>=3;
+  if(t===0){const b=R(8,big?45:29),x=R(12,big?75:45),c=x+b;return{s:`シールを 何まいか もって いました。${BN(b)}まい もらったので、ぜんぶで ${BN(c)}まいに なりました。はじめに 何まい もって いましたか。`,u:'まい',ans:x,show:`${c}−${b}＝${x}`,key:`v0.${b}.${c}`,k:'rev',fig:{t:1,u:'まい',segs:[[x,1,'はじめ'],[b,0,'もらった']],tot:[c,0]},th:'「もらって ふえた」お話。はじめの 数を □に して 図に かくと、□＋もらった 数＝ぜんぶ。□は なに算で わかるかな？',ex:`□ ＋ ${b} ＝ ${c} → はじめは ${c} − ${b} ＝ ${x}　答え ${x}まい`}}
+  if(t===1){const b=R(8,big?45:29),c=R(12,big?75:45),x=b+c;return{s:`あめが 何こか ありました。${BN(b)}こ 食べたら、のこりが ${BN(c)}こに なりました。はじめに 何こ ありましたか。`,u:'こ',ans:x,show:`${b}＋${c}＝${x}`,key:`v1.${b}.${c}`,k:'rev',fig:{t:1,u:'こ',segs:[[b,0,'食べた'],[c,0,'のこり']],tot:[x,1,'はじめ']},th:'「食べて へった」お話なのに、きかれて いるのは はじめの 数。図を 見ると、はじめの 数は 食べた 数と のこりを あわせた 数だね。',ex:`□ − ${b} ＝ ${c} → はじめは ${b} ＋ ${c} ＝ ${x}　答え ${x}こ`}}
+  if(t===2){const a=R(12,big?75:45),x=R(6,big?45:28),c=a+x;return{s:`公園に 子どもが ${BN(a)}人 いました。あとから 何人か 来たので、みんなで ${BN(c)}人に なりました。あとから 来たのは 何人ですか。`,u:'人',ans:x,show:`${c}−${a}＝${x}`,key:`v2.${a}.${c}`,k:'rev',fig:{t:1,u:'人',segs:[[a,0,'はじめ'],[x,1,'来た']],tot:[c,0]},th:'ふえた お話だけど、きかれて いるのは「ふえた 数」。ぜんぶの 数から はじめの 数を とると わかるよ。',ex:`${a} ＋ □ ＝ ${c} → 来たのは ${c} − ${a} ＝ ${x}　答え ${x}人`}}
+  const a=R(30,big?150:95),c=R(8,a-9),x=a-c;return{s:`色紙が ${BN(a)}まい ありました。何まいか つかったら、のこりが ${BN(c)}まいに なりました。つかったのは 何まいですか。`,u:'まい',ans:x,show:`${a}−${c}＝${x}`,key:`v3.${a}.${c}`,k:'rev',fig:{t:1,u:'まい',segs:[[x,1,'つかった'],[c,0,'のこり']],tot:[a,0,'はじめ']},th:'はじめの 数と のこりの 数が わかって いるよ。つかった 数は、その ちがいだね。',ex:`${a} − □ ＝ ${c} → つかったのは ${a} − ${c} ＝ ${x}　答え ${x}まい`}},
+ /* --- ぎゃくの 言い方：「AはBより 多い」で Aが わかって いる → Bは ひき算 --- */
+ revMore(d){const[a,b]=bSub(1),c=a-b,[w,w2]=two();const T=[
+   ()=>[`赤い 花が ${BN(a)}本 さいて います。赤い 花は 白い 花より ${BN(b)}本 多いです。白い 花は 何本ですか。`,'本','赤','白'],
+   ()=>[`${w}は どんぐりを ${BN(a)}こ ひろいました。${w}は ${w2}より ${BN(b)}こ 多く ひろいました。${w2}は 何こ ひろいましたか。`,'こ',w,w2],
+   ()=>[`ノートは ${BN(a)}円です。ノートは えんぴつより ${BN(b)}円 高いです。えんぴつは 何円ですか。`,'円','ノート','えんぴつ']];
+  const i=R(0,T.length-1),[s,u,n1,n2]=T[i]();return{s,u,ans:c,show:`${a}−${b}＝${c}`,key:`vm${i}.${a}-${b}`,k:'revMore',fig:{t:2,u,bars:[[n1,a,0],[n2,c,1]],dif:[b,0]},
+   th:'「多い」と 書いて あっても、すぐ たし算に しないでね。多いのは どっち？ 図に かいて、きかれて いる 方が 長いか みじかいか たしかめよう。',ex:`${u==='円'?'高い':'多い'}のは ${n1}。きかれて いる ${n2}は ${u==='円'?'やすい':'少ない'} 方 → ひき算。${a} − ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- ぎゃくの 言い方：「AはBより 少ない」で Aが わかって いる → Bは たし算 --- */
+ revLess(d){let[a,b]=bAdd(1);if(b>a)[a,b]=[b,a];const c=a+b;const T=[
+   ()=>[`青い テープは ${BN(a)}cmです。青い テープは 赤い テープより ${BN(b)}cm みじかいです。赤い テープは 何cmですか。`,'cm','青','赤'],
+   ()=>[`みかんが ${BN(a)}こ あります。みかんは りんごより ${BN(b)}こ 少ないです。りんごは 何こですか。`,'こ','みかん','りんご'],
+   ()=>[`子どもが ${BN(a)}人 います。子どもは 大人より ${BN(b)}人 少ないです。大人は 何人ですか。`,'人','子ども','大人']];
+  const i=R(0,T.length-1),[s,u,n1,n2]=T[i]();return{s,u,ans:c,show:`${a}＋${b}＝${c}`,key:`vl${i}.${a}+${b}`,k:'revLess',fig:{t:2,u,bars:[[n1,a,0],[n2,c,1]],dif:[b,0]},
+   th:'「少ない」「みじかい」と 書いて あっても、すぐ ひき算に しないでね。少ないのは どっち？ 図に かいて たしかめよう。',ex:`${u==='cm'?'みじかい':'少ない'}のは ${n1}。きかれて いる ${n2}は ${u==='cm'?'長い':'多い'} 方 → たし算。${a} ＋ ${b} ＝ ${c}　答え ${c}${u}`}},
+ /* --- 2だんかい：かけ算と たし算 --- */
+ mulAdd(d){const a=R(2,9),b=R(2,d>=3?9:6),c=R(2,9),p=a*b,x=p+c;const T=[
+   ()=>[`1はこ ${BN(a)}こ入りの ドーナツが ${BN(b)}はこ あります。ほかに、ばらの ドーナツが ${BN(c)}こ あります。ドーナツは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`1ふくろ ${BN(a)}こ入りの みかんを ${BN(b)}ふくろ 買いました。おまけに ${BN(c)}こ もらいました。みかんは ぜんぶで 何こですか。`,'こ'],
+   ()=>[`${BN(a)}人がけの 長いすが ${BN(b)}つ あります。ぜんぶの いすに すわって、まだ ${BN(c)}人 立って います。みんなで 何人 いますか。`,'人']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:x,show:`${a}×${b}＝${p}、${p}＋${c}＝${x}`,key:`ma${i}.${a}x${b}+${c}`,k:'mulAdd',fig:{t:3,a,b,u},
+   th:'2回 計算する お話だよ。まず 同じ 数の まとまりを かけ算で もとめて、そのあと のこりの 数を たそう。',ex:`まず ${a} × ${b} ＝ ${p}。つぎに ${p} ＋ ${c} ＝ ${x}　答え ${x}${u}`}},
+ /* --- 2だんかい：かけ算と ひき算 --- */
+ mulSub(d){let a,b,c,p;do{a=R(2,9);b=R(2,d>=3?9:6);p=a*b;c=R(2,Math.min(p-2,d>=3?28:12))}while(p<6);const x=p-c;const T=[
+   ()=>[`${BN(a)}こ入りの あめの ふくろが ${BN(b)}ふくろ あります。そのうち ${BN(c)}こ 食べました。あめは 何こ のこって いますか。`,'こ'],
+   ()=>[`1つの 長いすに ${BN(a)}人ずつ すわれます。長いすは ${BN(b)}つ あります。今 ${BN(c)}人 すわって います。あと 何人 すわれますか。`,'人'],
+   ()=>[`色紙を 1人に ${BN(a)}まいずつ、${BN(b)}人に くばる つもりです。今、色紙は ${BN(c)}まい あります。あと 何まい たりませんか。`,'まい']];
+  const i=R(0,T.length-1),[s,u]=T[i]();return{s,u,ans:x,show:`${a}×${b}＝${p}、${p}−${c}＝${x}`,key:`ms${i}.${a}x${b}-${c}`,k:'mulSub',fig:{t:3,a,b,u},
+   th:'2回 計算する お話だよ。まず かけ算で ぜんぶの 数を もとめて、そこから ひこう。',ex:`まず ${a} × ${b} ＝ ${p}。つぎに ${p} − ${c} ＝ ${x}　答え ${x}${u}`}},
+ /* --- 2だんかい：たし算・ひき算を 2回 --- */
+ addsub(d){const t=R(0,3),[w]=two(),kd=KID(),big=d>=3;
+  if(t===0){const a=R(18,big?60:35),b=R(5,a-8),c=R(6,big?35:19),x=a-b+c;return{s:`バスに ${BN(a)}人 のって います。バスていで ${BN(b)}人 おりて、${BN(c)}人 のりました。今、バスには 何人 のって いますか。`,u:'人',ans:x,show:`${a}−${b}＋${c}＝${x}`,key:`as0.${a}.${b}.${c}`,k:'addsub',th:'じゅんばんに 考えよう。おりると へる、のると ふえるよ。',ex:`${a} − ${b} ＝ ${a-b}。${a-b} ＋ ${c} ＝ ${x}　答え ${x}人`}}
+  if(t===1){const b=R(6,big?35:19),c=R(6,big?35:19),a=b+c+R(8,big?60:40),x=a-b-c;return{s:`色紙を ${BN(a)}まい もって います。きのう ${BN(b)}まい、今日 ${BN(c)}まい つかいました。のこりは 何まいですか。`,u:'まい',ans:x,show:`${a}−${b}−${c}＝${x}`,key:`as1.${a}.${b}.${c}`,k:'addsub',fig:{t:1,u:'まい',segs:[[b,0,'きのう'],[c,0,'今日'],[x,1,'のこり']],tot:[a,0,'はじめ']},th:'2回 つかったね。じゅんに ひいても、つかった 数を まとめて から ひいても いいよ。',ex:`${a} − ${b} − ${c} ＝ ${x}（まとめて ひくと ${a} −（${b} ＋ ${c}）＝ ${x}）　答え ${x}まい`}}
+  if(t===2){const b=R(2,big?8:6)*10,c=R(1,big?6:3)*10,a=big?pick([200,300,500]):100,x=a-b-c;return{s:`${kd}は ${BN(a)}円 もって います。${BN(b)}円の ノートと ${BN(c)}円の えんぴつを 買いました。のこりは 何円ですか。`,u:'円',ans:x,show:`${b}＋${c}＝${b+c}、${a}−${b+c}＝${x}`,key:`as2.${a}.${b}.${c}`,k:'addsub',fig:{t:1,u:'円',segs:[[b,0,'ノート'],[c,0,'えんぴつ'],[x,1,'のこり']],tot:[a,0,'はじめ']},th:'まず、買った ものの だい金を あわせよう。それを もって いる お金から ひくと のこりが わかるよ。',ex:`だい金は ${b} ＋ ${c} ＝ ${b+c}。のこりは ${a} − ${b+c} ＝ ${x}　答え ${x}円`}}
+  const a=R(15,big?60:40),b=R(6,big?35:19),c=R(5,Math.min(a+b-6,big?40:19)),x=a+b-c;return{s:`${w}は 木のみを ${BN(a)}こ もって います。${BN(b)}こ ひろって、そのあと ${BN(c)}こ 友だちに あげました。今、何こ もって いますか。`,u:'こ',ans:x,show:`${a}＋${b}−${c}＝${x}`,key:`as3.${a}.${b}.${c}`,k:'addsub',th:'じゅんばんに 考えよう。ひろうと ふえる、あげると へるよ。',ex:`${a} ＋ ${b} ＝ ${a+b}。${a+b} − ${c} ＝ ${x}　答え ${x}こ`}},
+ /* --- おつり（かけ算 → ひき算） --- */
+ otsuri(d){let a,b;do{a=R(2,9);b=R(2,9)}while(a*b>=96||a*b<12);const p=a*b,x=100-p,it=pick(['あめ','ガム','シール','クッキー']);return{s:`1こ ${BN(a)}円の ${it}を ${BN(b)}こ 買います。${BN(100)}円 出すと、おつりは 何円ですか。`,u:'円',ans:x,show:`${a}×${b}＝${p}、100−${p}＝${x}`,key:`ot.${a}x${b}`,k:'otsuri',fig:{t:3,a,b,u:'円'},th:'まず かけ算で だい金を もとめよう。おつりは、出した お金から だい金を ひいた のこりだよ。',ex:`だい金は ${a} × ${b} ＝ ${p}円。おつりは 100 − ${p} ＝ ${x}　答え ${x}円`}},
+ /* --- ならび方（前から 何番目） --- */
+ order(d){const t=R(0,d>=3?3:2),w=KID();
+  if(t===0){const a=R(3,12),b=R(3,12);return{s:`子どもが 1れつに ならんで います。${w}は 前から ${BN(a)}番目です。${w}の 後ろには ${BN(b)}人 います。みんなで 何人 ならんで いますか。`,u:'人',ans:a+b,show:`${a}＋${b}＝${a+b}`,key:`o0.${a}.${b}`,k:'order',fig:{t:1,u:'人',segs:[[a,0,'本人まで'],[b,0,'後ろ']],tot:[a+b,1,'みんな']},th:`「前から ${a}番目」は、${w}を 入れて 前から ${a}人と いう こと。図に ○を かいて たしかめよう。`,ex:`前から ${a}人（${w}を 入れて）と、後ろの ${b}人。${a} ＋ ${b} ＝ ${a+b}　答え ${a+b}人`}}
+  if(t===1){const n=R(12,25),a=R(3,n-3);return{s:`${BN(n)}人が 1れつに ならんで います。${w}は 前から ${BN(a)}番目です。${w}の 後ろには 何人 いますか。`,u:'人',ans:n-a,show:`${n}−${a}＝${n-a}`,key:`o1.${n}.${a}`,k:'order',fig:{t:1,u:'人',segs:[[a,0,'本人まで'],[n-a,1,'後ろ']],tot:[n,0,'みんな']},th:`前から ${a}人（${w}を 入れて）を みんなの 数から とると、後ろの 人数が わかるよ。`,ex:`${n} − ${a} ＝ ${n-a}　答え ${n-a}人`}}
+  if(t===2){const a=R(3,12),b=R(3,12);return{s:`${w}の 前に ${BN(a)}人、後ろに ${BN(b)}人 ならんで います。みんなで 何人 ならんで いますか。`,u:'人',ans:a+b+1,show:`${a}＋1＋${b}＝${a+b+1}`,key:`o2.${a}.${b}`,k:'order',fig:{t:1,u:'人',segs:[[a,0,'前'],[1,0,'本人'],[b,0,'後ろ']],tot:[a+b+1,1,'みんな']},th:`前の 人と 後ろの 人だけ 数えると、${w} 本人を わすれて しまうよ。`,ex:`前 ${a}人 ＋ 本人 1人 ＋ 後ろ ${b}人。${a} ＋ 1 ＋ ${b} ＝ ${a+b+1}　答え ${a+b+1}人`}}
+  const n=R(12,25),a=R(3,n-3),x=n-a+1;return{ask:'お話を 読んで 答えよう',s:`${BN(n)}人が 1れつに ならんで います。${w}は 前から ${BN(a)}番目です。${w}は 後ろから 数えると 何番目ですか。`,u:'番目',ans:x,show:`${n}−${a}＝${n-a}、${n-a}＋1＝${x}`,key:`o3.${n}.${a}`,k:'order',fig:{t:1,u:'人',segs:[[a,0,'本人まで'],[n-a,1,'後ろ']],tot:[n,0,'みんな']},th:`まず ${w}の 後ろに 何人 いるかを もとめよう。後ろから 数える ときは、その 人たちの つぎが ${w}だよ。`,ex:`後ろには ${n} − ${a} ＝ ${n-a}人。${w}は その つぎだから ${n-a} ＋ 1 ＝ ${x}　答え ${x}番目`}},
+ /* --- ★★★★：かけ算が 2つ --- */
+ mulMul(d){let a,b,c,e;do{a=R(2,9);b=R(2,6);c=R(2,9);e=R(2,6)}while(a===c);const x=a*b+c*e;return{s:`${BN(a)}こ入りの はこが ${BN(b)}はこと、${BN(c)}こ入りの はこが ${BN(e)}はこ あります。おかしは ぜんぶで 何こ ありますか。`,u:'こ',ans:x,show:`${a}×${b}＝${a*b}、${c}×${e}＝${c*e}、${a*b}＋${c*e}＝${x}`,key:`mm.${a}x${b}+${c}x${e}`,k:'mulMul',th:'はこの しゅるいが 2つ あるね。それぞれ かけ算で もとめてから、さいごに あわせよう。',ex:`${a} × ${b} ＝ ${a*b}、${c} × ${e} ＝ ${c*e}。あわせて ${a*b} ＋ ${c*e} ＝ ${x}　答え ${x}こ`}},
+ /* --- ★★★★：買いものを 2しゅるい して おつり（3だんかい） --- */
+ otsuri2(d){let a,b,c;do{a=R(2,9);b=R(2,8);c=R(1,4)*10}while(a*b+c>=96);const p=a*b,t=p+c,x=100-t;return{s:`1こ ${BN(a)}円の あめを ${BN(b)}こと、${BN(c)}円の ガムを 1こ 買います。${BN(100)}円 出すと、おつりは 何円ですか。`,u:'円',ans:x,show:`${a}×${b}＝${p}、${p}＋${c}＝${t}、100−${t}＝${x}`,key:`ot2.${a}x${b}+${c}`,k:'otsuri2',th:'3回 計算するよ。①あめの だい金（かけ算）②ガムを たして ぜんぶの だい金 ③100円から ひいて おつり。',ex:`あめ ${a} × ${b} ＝ ${p}円。ぜんぶで ${p} ＋ ${c} ＝ ${t}円。おつりは 100 − ${t} ＝ ${x}　答え ${x}円`}},
+ /* --- ★★★★：ぎゃくに 考える（2だんかい） --- */
+ rev2(d){const[w]=two();if(Math.random()<.5){const b=R(5,19),c=R(5,19),t=R(c+6,48),x=t-c+b;return{s:`バスに 何人か のって いました。バスていで ${BN(b)}人 おりて、${BN(c)}人 のったので、${BN(t)}人に なりました。はじめに 何人 のって いましたか。`,u:'人',ans:x,show:`${t}−${c}＝${t-c}、${t-c}＋${b}＝${x}`,key:`r2a.${b}.${c}.${t}`,k:'rev2',th:'さいごから じゅんに もどって 考えよう。のった 人を もどす（ひく）、おりた 人を もどす（たす）。',ex:`のる 前は ${t} − ${c} ＝ ${t-c}人。おりる 前は ${t-c} ＋ ${b} ＝ ${x}人　答え ${x}人`}}
+  const b=R(6,25),c=R(5,19),t=R(15,45),x=t+c-b;if(x<3)return BK.rev2(d);return{s:`${w}は 木のみを 何こか もって いました。${BN(b)}こ ひろって、${BN(c)}こ 友だちに あげたら、${BN(t)}こに なりました。はじめに 何こ もって いましたか。`,u:'こ',ans:x,show:`${t}＋${c}＝${t+c}、${t+c}−${b}＝${x}`,key:`r2b.${b}.${c}.${t}`,k:'rev2',th:'さいごから じゅんに もどって 考えよう。あげた 分を もどす（たす）、ひろった 分を もどす（ひく）。',ex:`あげる 前は ${t} ＋ ${c} ＝ ${t+c}こ。ひろう 前は ${t+c} − ${b} ＝ ${x}こ　答え ${x}こ`}},
+ /* --- ★★★★：ばいと ちがい／あわせて --- */
+ baiDiff(d){const a=R(3,9),b=R(2,5),p=a*b,sum=Math.random()<.4,x=sum?p+a:p-a,[w,w2]=two();const T=[
+   ()=>[`赤い テープは ${BN(a)}cmです。青い テープは 赤い テープの ${BN(b)}ばいの 長さです。2本の 長さ${sum?'を あわせると':'の ちがいは'} 何cmですか。`,'cm'],
+   ()=>[`${w}は どんぐりを ${BN(a)}こ ひろいました。${w2}は その ${BN(b)}ばい ひろいました。${sum?'あわせて 何こ ひろいましたか。':'ひろった 数の ちがいは 何こですか。'}`,'こ']];
+  const i=R(0,1),[s,u]=T[i]();return{s,u,ans:x,show:`${a}×${b}＝${p}、${p}${sum?'＋':'−'}${a}＝${x}`,key:`bd${i}${sum?'s':'d'}.${a}x${b}`,k:'baiDiff',fig:{t:3,a,b,u},th:`まず「${b}ばい」の 方の 数を かけ算で もとめよう。そのあと ${sum?'2つを あわせる':'2つを くらべる'}よ。`,ex:`${b}ばいの 方は ${a} × ${b} ＝ ${p}${u}。${sum?'あわせて':'ちがいは'} ${p} ${sum?'＋':'−'} ${a} ＝ ${x}　答え ${x}${u}`}},
+ /* --- ★★★★：たんい（1m＝100cm、1L＝10dL）と 2だんかい --- */
+ unitM(d){const a=R(4,9),b=R(2,9),p=a*b,x=100-p;return{s:`${BN('1m')}の テープから、${BN(a)}cmずつ ${BN(b)}本 切りとりました。のこりの テープは 何cmですか。`,u:'cm',ans:x,show:`${a}×${b}＝${p}、100−${p}＝${x}`,key:`um.${a}x${b}`,k:'unitM',fig:{t:3,a,b,u:'cm'},th:'1mは 100cmだよ。まず 切りとった 長さを かけ算で もとめて、100cmから ひこう。',ex:`切りとったのは ${a} × ${b} ＝ ${p}cm。1m＝100cm だから 100 − ${p} ＝ ${x}　答え ${x}cm`}},
+ unitL(d){const[a,b]=pick([[2,2],[2,3],[2,4],[3,2],[3,3],[4,2]]),p=a*b,x=10-p;return{s:`${BN('1L')}の ジュースを、${BN(b)}人で ${BN(a)}dLずつ のみました。のこりの ジュースは 何dLですか。`,u:'dL',ans:x,show:`${a}×${b}＝${p}、10−${p}＝${x}`,key:`ul.${a}x${b}`,k:'unitL',fig:{t:3,a,b,u:'dL'},th:'1Lは 10dLだよ。まず のんだ かさを かけ算で もとめて、10dLから ひこう。',ex:`のんだのは ${a} × ${b} ＝ ${p}dL。1L＝10dL だから 10 − ${p} ＝ ${x}　答え ${x}dL`}},
+ tsunagi(d){const a=R(25,60),b=R(20,55),c=R(2,6),x=a+b-c;return{s:`${BN(a)}cmの テープと ${BN(b)}cmの テープを つなぎます。つなぎ目を ${BN(c)}cm かさねると、ぜんたいの 長さは 何cmに なりますか。`,u:'cm',ans:x,show:`${a}＋${b}＝${a+b}、${a+b}−${c}＝${x}`,key:`ts.${a}.${b}.${c}`,k:'tsunagi',th:'かさねた ところは 2本の テープが だぶって いるよ。ただ たした 長さより、かさねた 分だけ みじかく なるね。',ex:`${a} ＋ ${b} ＝ ${a+b}cm。かさねた ${c}cmを ひいて ${a+b} − ${c} ＝ ${x}　答え ${x}cm`}},
+ /* --- ★★★★：何百の 計算 --- */
+ hyaku(d){const w=KID(),t=R(0,2);
+  if(t===0){const a=R(2,6)*100,b=R(1,9-a/100)*100;return{s:`${BN(a)}円の 本と ${BN(b)}円の ノートを 買います。あわせて 何円ですか。`,u:'円',ans:a+b,show:`${a}＋${b}＝${a+b}`,key:`h0.${a}+${b}`,k:'hyaku',fig:{t:1,u:'円',segs:[[a,0,'本'],[b,0,'ノート']],tot:[a+b,1]},th:'100の まとまりが いくつ あるかで 考えよう。',ex:`100が ${a/100}こと ${b/100}こで ${(a+b)/100}こ。${a} ＋ ${b} ＝ ${a+b}　答え ${a+b}円`}}
+  if(t===1){const a=R(2,5)*100,b=R(1,9-a/100-1)*100,x=1000-a-b;return{s:`${w}は ${BN(1000)}円 もって います。${BN(a)}円の 本と ${BN(b)}円の ふでばこを 買いました。のこりは 何円ですか。`,u:'円',ans:x,show:`${a}＋${b}＝${a+b}、1000−${a+b}＝${x}`,key:`h1.${a}.${b}`,k:'hyaku',fig:{t:1,u:'円',segs:[[a,0,'本'],[b,0,'ふでばこ'],[x,1,'のこり']],tot:[1000,0,'はじめ']},th:'まず 買った ものの だい金を あわせよう。1000は 100が 10こだよ。',ex:`だい金は ${a} ＋ ${b} ＝ ${a+b}円。のこりは 1000 − ${a+b} ＝ ${x}　答え ${x}円`}}
+  const a=R(6,9)*10,b=R(11-a/10,9)*10;return{s:`きのう ${BN(a)}こ、今日 ${BN(b)}この 木のみを ひろいました。あわせて 何こ ひろいましたか。`,u:'こ',ans:a+b,show:`${a}＋${b}＝${a+b}`,key:`h2.${a}+${b}`,k:'hyaku',fig:{t:1,u:'こ',segs:[[a,0,'きのう'],[b,0,'今日']],tot:[a+b,1]},th:'10の まとまりが いくつ あるかで 考えよう。10が 10こで 100だよ。',ex:`10が ${a/10}こと ${b/10}こで ${(a+b)/10}こ。${a} ＋ ${b} ＝ ${a+b}　答え ${a+b}こ`}}};
+/* ---- しきを えらぶ もんだい ---- */
+function bunPick(d){const o=BK[pick(d<=1?['join','inc','rest','part','diff','more','less','each','swap','bai']:['part','diff','more','less','swap','bai','extra'])](Math.min(d,1));
+ const ns=o.e.split(' '),a=+ns[0],b=+ns[2];if(a===b)return bunPick(d);const hi=Math.max(a,b),lo=Math.min(a,b);
+ const set=new Set([o.e,E(a,'＋',b),E(hi,'−',lo),E(a,'×',b)]);
+ return bch({ask:'答えを 出す <b>しき</b>は どれ？',s:o.s,ans:o.e,ch:[...set],c3:1,show:o.e,key:'pk'+o.key,k:'pick',fig:o.fig,th:o.th,ex:o.ex.replace(/　答え.*$/,'')+`　しきは「${o.e}」`})}
+/* ---- かけ算の しきの 書き方（1つ分の 数 × いくつ分） ---- */
+function bunOrder(d){const o=BK.swap(1),a=o.a,b=o.b;
+ return bch({ask:'しきに 書くと どれ？<br><small>かけ算の しきは「1つ分の 数 × いくつ分」の じゅんに 書くよ</small>',s:o.s,ans:E(a,'×',b),ch:[E(a,'×',b),E(b,'×',a),E(a,'＋',b)],c3:1,key:'od'+o.key,k:'mulOrder',fig:o.fig,th:'「〜ずつ」と 書いて ある 数が「1つ分の 数」。それを しきの 前に 書くよ。',ex:`1つ分の 数は ${a}、いくつ分は ${b}。だから「${a} × ${b}」。答えは 同じでも、いみが つたわる じゅんに 書こう。`})}
+/* ---- しきに 合う お話を えらぶ ---- */
+function bunStory(d){let a=R(3,9),b=R(2,8);if(a===b)b=b>2?b-1:b+1;const hi=Math.max(a,b),lo=Math.min(a,b),t=R(0,2),it=pick(['いちご','あめ','みかん','クッキー']);
+ const st={x:`1さらに ${a}こずつ、${b}さら分の ${it}`,p:`${it}が ${hi}こ。そこへ ${lo}こ もらった`,m:`${it}が ${hi}こ。そのうち ${lo}こ 食べた`};
+ const ex=t===0?E(a,'×',b):t===1?E(hi,'＋',lo):E(hi,'−',lo),ans=t===0?st.x:t===1?st.p:st.m;
+ return bch({ask:`「${ex}」の しきに なる お話は どれ？`,ans,ch:[st.x,st.p,st.m],c1:1,sm:1,show:ans,key:`st${t}.${a}.${b}`,k:'storyFor',th:'それぞれの お話を 読んで、たし算・ひき算・かけ算の どれに なるか 考えよう。',ex:`「〜ずつ、〜つ分」は かけ算、「もらった（ふえた）」は たし算、「食べた（へった）」は ひき算。`})}
+/* ---- □を つかった しき ---- */
+function bunBox(d){const t=R(0,2),b=R(8,35),c=R(40,90);
+ if(t===0)return bch({ask:'わからない 数を □に して、お話の とおりに しきに 書くと どれ？',s:`シールを 何まいか もって いました。${BN(b)}まい もらったので、ぜんぶで ${BN(c)}まいに なりました。`,ans:`□ ＋ ${b} ＝ ${c}`,ch:[`□ ＋ ${b} ＝ ${c}`,`□ − ${b} ＝ ${c}`,`${c} ＋ ${b} ＝ □`],c1:1,key:`bx0.${b}.${c}`,k:'box',fig:{t:1,u:'まい',segs:[[c-b,1,'はじめ'],[b,0,'もらった']],tot:[c,0]},th:'お話の じゅんばんの とおりに 書こう。はじめの 数（□）に、もらった 数を たしたら、ぜんぶの 数に なったね。',ex:`はじめ（□）＋ もらった（${b}）＝ ぜんぶ（${c}）。□は ${c} − ${b} ＝ ${c-b}。`});
+ if(t===1)return bch({ask:'わからない 数を □に して、お話の とおりに しきに 書くと どれ？',s:`あめが 何こか ありました。${BN(b)}こ 食べたら、のこりが ${BN(c)}こに なりました。`,ans:`□ − ${b} ＝ ${c}`,ch:[`□ − ${b} ＝ ${c}`,`□ ＋ ${b} ＝ ${c}`,`${c} − ${b} ＝ □`],c1:1,key:`bx1.${b}.${c}`,k:'box',fig:{t:1,u:'こ',segs:[[b,0,'食べた'],[c,0,'のこり']],tot:[b+c,1,'はじめ']},th:'お話の じゅんばんの とおりに 書こう。はじめの 数（□）から、食べた 数を ひいたら、のこりの 数に なったね。',ex:`はじめ（□）− 食べた（${b}）＝ のこり（${c}）。□は ${c} ＋ ${b} ＝ ${c+b}。`});
+ const a=c;return bch({ask:'わからない 数を □に して、お話の とおりに しきに 書くと どれ？',s:`色紙が ${BN(a)}まい ありました。何まいか つかったら、のこりが ${BN(b)}まいに なりました。`,ans:`${a} − □ ＝ ${b}`,ch:[`${a} − □ ＝ ${b}`,`${a} ＋ □ ＝ ${b}`,`□ − ${a} ＝ ${b}`],c1:1,key:`bx2.${a}.${b}`,k:'box',fig:{t:1,u:'まい',segs:[[a-b,1,'つかった'],[b,0,'のこり']],tot:[a,0,'はじめ']},th:'お話の じゅんばんの とおりに 書こう。はじめの 数から、つかった 数（□）を ひいたら、のこりの 数に なったね。',ex:`はじめ（${a}）− つかった（□）＝ のこり（${b}）。□は ${a} − ${b} ＝ ${a-b}。`})}
+/* ================= 1回の たんけんの 組み立て =================
+   5もんの「わく」ごとに 出す しゅるいを きめて、じゅんばんは まぜる */
+const BPLAN=[
+ [['join','inc'],['rest'],['each'],['part','diff'],['arr','each','inc','join']],
+ [['join','inc','more'],['rest','part','diff','less'],['each','swap','bai','arr'],['#pick'],['extra','diff','more','less','part','swap']],
+ [['rev'],['mulAdd','mulSub'],['revMore','revLess'],['order','otsuri','addsub'],['extra','#order','#story','rev','part']],
+ [['mulMul','otsuri2'],['rev2','rev'],['baiDiff'],['unitM','unitL','tsunagi'],['hyaku','order','#box','mulSub','addsub']]];
+let bunPlan=null;
+/* にがてな しゅるいは 少し 多めに 出す（まだ あまり やって いない しゅるいも 少し 多め） */
+const BKEY={'#pick':'pick','#order':'mulOrder','#story':'storyFor','#box':'box'};
+const bunW=k=>{const r=S&&S.bk&&S.bk[BKEY[k]||k];return!r||r[1]<3?1.3:1+2.5*(1-r[0]/r[1])};
+const wpick=ks=>{const ws=ks.map(bunW),t=ws.reduce((a,b)=>a+b,0);let x=Math.random()*t;for(let i=0;i<ks.length;i++){x-=ws[i];if(x<=0)return ks[i]}return ks[ks.length-1]};
+/* おうちの人の ページ：しゅるいの まとめ方 */
+const BGRP=[['たし算（あわせて・ふえると）',['join','inc']],['ひき算（のこり・全体と部分）',['rest','part']],['くらべる（ちがい・多い少ない）',['diff','more','less']],['かけ算（ずつ・倍・列）',['each','swap','bai','arr']],['逆の言い方・逆に考える',['rev','revMore','revLess','rev2']],['2段階以上',['mulAdd','mulSub','addsub','otsuri','otsuri2','mulMul','baiDiff']],['いらない数・ならび方',['extra','order']],['式を えらぶ・作る',['pick','mulOrder','storyFor','box']],['単位・何百の計算',['unitM','unitL','tsunagi','hyaku']]];
+function qBun(d,n){d=Math.max(0,Math.min(3,d|0));let kinds;
+ if(n===undefined)kinds=pick(BPLAN[d]);
+ else{if(n===0||!bunPlan||bunPlan.d!==d)bunPlan={d,p:shuf(BPLAN[d]),sel:[]};kinds=bunPlan.p[n%5];
+  /* 同じ 回の ほかの わくで もう 出た しゅるい（と、ほかの わくで かならず 出る しゅるい）は さける */
+  const used=bunPlan.sel.filter((k,i)=>i!==n%5&&k).concat(bunPlan.p.filter((ks,i)=>i!==n%5&&ks.length===1).map(ks=>ks[0])),av=kinds.filter(k=>!used.includes(k));if(av.length)kinds=av}
+ const k=wpick(kinds);if(n!==undefined)bunPlan.sel[n%5]=k;
+ if(k==='#pick')return bunPick(d);if(k==='#order')return bunOrder(d);if(k==='#story')return bunStory(d);if(k==='#box')return bunBox(d);
+ const o=BK[k](d),q=bq(o);
+ /* ★は、まず「なに算で もとめるか」を えらんでから 計算する */
+ if(d===0&&o.op)q.pre={a:o.op,e:o.e};
+ return q}
+GEN.bun=qBun;
+
 /* ===================== アイコン ===================== */
 const IC={
  star:'<svg viewBox="0 0 40 40"><path d="M20 3l5.2 10.8 11.8 1.4-8.7 8.1 2.3 11.7L20 29.2 9.4 35l2.3-11.7L3 15.2l11.8-1.4z" fill="#ffc928" stroke="#25303b" stroke-width="3" stroke-linejoin="round"/></svg>',
@@ -835,10 +1101,13 @@ function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz||B.drill?1:need(u),max=Math
  const keys=`<div class="keys pop">${[7,8,9,4,5,6,1,2,3].map(n=>`<button data-a="k" data-v="${n}">${n}</button>`).join('')}<button class="del" data-a="del">けす</button><button data-a="k" data-v="0">0</button><button class="ok" data-a="ok">答える</button><button class="tog" data-a="npen">✎ ペンで 書いて 答える</button></div>`;
  const pad=S.inp==='pen'?vNpad(q):keys;
  if(q.type==='hs'){body=vHs(q);ans=S.inp==='pen'?`<div class="nbtns hsb"><button class="sbtn" data-a="hundo">1つ もどす</button><button class="sbtn" data-a="hclr">ぜんぶ けす</button><button class="sbtn go2 pop" data-a="ok">答える</button><button class="sbtn tog" data-a="nkey">⌨ キーで 答える</button></div>`:keys}
- else if(q.type==='num'){body=(q.fig&&pad!==keys?q.fig:'')+q.html;ans=pad}
+ else if(q.type==='num'){body=(q.fig&&pad!==keys?q.fig:'')+q.html;ans=pad;
+  /* 文しょうだい ★：まず「なに算で もとめるか」を えらぶ → しきが 出る → 計算する */
+  if(q.pre){if(!B.pre&&!B.fb){const X=B.preX||[];body=`<div class="prewait">${q.html}</div><p class="preq pop">まず、なに算で もとめるか えらぼう</p>`;ans=`<div class="chs c3 prech">${[['+','たし算','＋'],['-','ひき算','−'],['x','かけ算','×']].map(([v,t,s])=>`<button class="pop ${X.includes(v)?'gone':''}" data-a="pre" data-v="${v}" ${X.includes(v)?'disabled':''}><i>${s}</i>${t}</button>`).join('')}</div>`}
+   else body=q.html.replace('<div class="big pop">',`<p class="preok pop">しき：${q.pre.e} ＝ ？</p><div class="big pop">`)}}
  else if(q.type==='wr'){const n=q.n;body=`${q.html}<div class="wrow"><div class="wbox"><canvas id="wc"></canvas></div><div class="wside">${S.diff===0?`<span>お手本</span><b class="wsample kl">${q.ch}</b>`:''}${S.diff<2?`<span>ぜんぶで</span><b>${n}かく</b>`:''}<span>今</span><b><span id="wcount">${B.w.strokes.length}</span>かく</b></div></div><p class="hhelp" id="whint" aria-live="polite"></p>`;
   ans=`<div class="wtools"><button data-a="wundo">もどす</button><button data-a="wclr">ぜんぶ けす</button><button data-a="word" ${S.diff>=2&&!B.thk?'disabled':''}>書きじゅん</button><button class="ok pop" data-a="wok">できた！</button></div>`}
- else{body=q.html+(B.hintLeft>0&&!B.fb?`<button class="hintb" data-a="hint">わざ：まちがいを けす（のこり ${B.hintLeft}）</button>`:'');ans=`<div class="chs ${q.c1?'c1':''} ${q.ch.length===3&&!q.c1&&!q.svg&&q.ch.every(c=>String(c).replace(/<[^>]+>/g,'').length<=4)?'c3':''} ${q.kl?'kl':''} ${q.svg?'svg':''} ${!q.chh&&!q.svg&&q.ch.every(c=>String(c).replace(/<[^>]+>/g,'').length<=5)?'big':''}">${q.ch.map(c=>`<button data-a="ch" data-v="${esc(c)}" class="${q.kl?'kl':'pop'} ${B.fb&&c===q.ans?'right':B.fb&&c===B.chosen?'wrong':B.fb?'dim':B.rm.includes(c)?'gone':''}" ${!B.fb&&B.rm.includes(c)?'disabled':''}>${q.svg?shapeSVG(c):q.chh&&q.chh[c]?q.chh[c]:esc(c)}</button>`).join('')}</div>`}
+ else{body=q.html+(B.hintLeft>0&&!B.fb?`<button class="hintb" data-a="hint">わざ：まちがいを けす（のこり ${B.hintLeft}）</button>`:'');ans=`<div class="chs ${q.c1?'c1':''} ${q.c3?'c3 ex3':''} ${q.sm?'lng':''} ${q.ch.length===3&&!q.c1&&!q.svg&&q.ch.every(c=>String(c).replace(/<[^>]+>/g,'').length<=4)?'c3':''} ${q.kl?'kl':''} ${q.svg?'svg':''} ${!q.chh&&!q.svg&&q.ch.every(c=>String(c).replace(/<[^>]+>/g,'').length<=5)?'big':''}">${q.ch.map(c=>`<button data-a="ch" data-v="${esc(c)}" class="${q.kl?'kl':'pop'} ${B.fb&&c===q.ans?'right':B.fb&&c===B.chosen?'wrong':B.fb?'dim':B.rm.includes(c)?'gone':''}" ${!B.fb&&B.rm.includes(c)?'disabled':''}>${q.svg?shapeSVG(c):q.chh&&q.chh[c]?q.chh[c]:esc(c)}</button>`).join('')}</div>`}
  if(B.fb==='x')ans=`<button class="nextb pop" data-a="next">${B.i<B.qs.length-1?'つぎの もんだいへ ▶':'けっかを 見る ▶'}</button>`;
  const fb=B.fb?`<div class="praise pop ${B.fb}" ${B.fb==='o'?'data-a="next" role="button"':''}>${B.praise}${B.fb==='o'?'<small class="tapnext">タップで つぎへ ▶</small>':''}</div>`:'';
  const tipb=!B.fb?(B.tip?`<div class="tipbox"><b>かんがえかた</b>${B.tip}</div>`:`<button class="thinkb" data-a="think">かんがえかた ヒント${B.E.wise?'':'（点は 半分に なるよ）'}</button>`):'';
@@ -933,6 +1202,7 @@ function vAdmin(){if(!adminOK)return`<div class="wrap"><div class="card" style="
  const wk=days.slice(-7).reduce((a,d)=>a+((byDay[d.k]||[0,0])[1]),0),[ao,an]=cnt(L);
  const rows=SUBJ.map(s=>{const e=L.filter(x=>x.s===s.id),[o,n]=cnt(e),r=e.slice(-20),[ro,rn]=cnt(r),dd=[0,1,2,3].map(d=>{const[a,b]=cnt(e.filter(x=>x.d===d));return b?`${pc(a,b)}%<small>(${b})</small>`:'—'});const p=pc(o,n),w=n>=5&&p<70;return`<tr><td>${s.n}</td><td>${n}</td><td class="${w?'weak':''}">${fp(p)}</td><td class="${rn>=5&&pc(ro,rn)<70?'weak':''}">${fp(pc(ro,rn))}</td>${dd.map(x=>`<td>${x}</td>`).join('')}<td>Lv${lvOf(s.id)}</td></tr>`}).join('');
  const kk=L.filter(e=>e.s==='kuku'&&e.m),dan=[1,2,3,4,5,6,7,8,9].map(a=>{const[o,n]=cnt(kk.filter(e=>e.m===a)),p=pc(o,n);return`<div class="${!n?'na':p<70?'w':''}">${a}のだん<b>${n?p+'%':'—'}</b><small>${n}問</small></div>`}).join('');
+ const bl=L.filter(e=>e.s==='bun'&&e.bk),bunT=bl.length?BGRP.map(([n,ks])=>{const[o,c2]=cnt(bl.filter(e=>ks.includes(e.bk))),p=pc(o,c2);return`<div class="${!c2?'na':p<70?'w':''}">${n}<b>${c2?p+'%':'—'}</b><small>${c2}問</small></div>`}).join(''):'';
  const kjw={};L.filter(e=>(e.s==='kanji'||e.s==='kaki')&&!e.o).forEach(e=>{kjw[e.sh]=(kjw[e.sh]||0)+1});const kjl=Object.entries(kjw).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>`<div><span class="kl">${k}</span><small>${n}回</small></div>`).join('');
  const rl=(S.rl||[]).slice(-12).reverse().map(r=>`<tr><td>${new Date(r.t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})} ${new Date(r.t).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})}</td><td>${SUB(r.s)?SUB(r.s).n:r.s}</td><td>${DIFF[r.d].s}</td><td>${r.c}/${r.n}</td><td>${r.g?'つかまえた':r.s==='umaq'?'—':'にげた'}</td></tr>`).join('');
  let code='';try{code=btoa(unescape(encodeURIComponent(JSON.stringify(S))))}catch(e){}
@@ -940,6 +1210,7 @@ function vAdmin(){if(!adminOK)return`<div class="wrap"><div class="card" style="
  <section class="card"><h3>この 14日間</h3><div class="bars">${days.map(d=>{const[o,n]=byDay[d.k]||[0,0];return`<div><i style="height:${n/mx*100}%"><b style="height:${n?o/n*100:0}%"></b></i><span>${d.l}</span><small>${d.w}</small></div>`}).join('')}</div><p class="note">7日間で ${wk}問（ぜんぶで ${an}問・正答率 ${fp(pc(ao,an))}）。色の こい 部分が 正解。</p></section>
  <section class="card"><h3>教科ごと</h3><div class="scroll"><table class="tbl"><thead><tr><th>教科</th><th>問題数</th><th>正答率</th><th>最近20問</th><th>★</th><th>★★</th><th>★★★</th><th>★★★★</th><th>はかせ</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">赤い 数字は 70%未満。やさしい 段階に もどすか、いっしょに 見てあげると 効果的です。</p></section>
  <section class="card"><h3>九九の だんごと</h3><div class="dans">${dan}</div></section>
+ ${bunT?`<section class="card"><h3>文章題の タイプごと</h3><div class="dans wide">${bunT}</div><p class="note">赤い タイプは 正答率 70%未満。苦手な タイプは、たんけんで 少し 多めに 出るように なっています。まちがえた 問題の 解説には テープ図が 出るので、いっしょに 図を 見ながら「何が わかっていて、何を 聞かれているか」を 話すと 効果的です。</p></section>`:''}
  ${kjl?`<section class="card"><h3>まちがえやすい 漢字</h3><div class="kjl">${kjl}</div></section>`:''}
  <section class="card"><h3>さいきんの たんけん</h3><div class="scroll"><table class="tbl"><thead><tr><th>日時</th><th>教科</th><th>むずかしさ</th><th>正解</th><th>結果</th></tr></thead><tbody>${rl||'<tr><td colspan="5">まだ ありません</td></tr>'}</tbody></table></div></section>
  <section class="card"><h3>せってい</h3><div class="setrow"><span>音</span><button class="sub" data-a="snd">${S.snd?'オン':'オフ'}</button></div><div class="setrow"><span>数字の 入力</span><button class="sub" data-a="setinp">${S.inp==='pen'?'ペンで 手書き':'キーボード'}</button></div><div class="setrow"><span>3D 表示</span><button class="sub" data-a="set3d">${S.q3d==='off'?'オフ（かるい）':'オン'}</button></div><div class="setrow"><span>暗証番号</span><button class="sub" data-a="pinchg">変える</button></div></section>
@@ -1030,7 +1301,7 @@ function saveRound(){if(!B)return;try{const o={v:1,t:Date.now(),umaId:B.uma.id,q
 function clearRound(){try{localStorage.removeItem(RKEY)}catch(e){}}
 function loadRound(){try{const o=JSON.parse(localStorage.getItem(RKEY)||'null');if(!o||o.v!==1||!byId(o.umaId)||!Array.isArray(o.qs)||o.i>=o.qs.length)return null;if(Date.now()-o.t>12*3600e3)return null;return o}catch(e){return null}}
 function resumeRound(o){S.subj=o.subj;S.diff=o.diff;S.area=o.area;gains=o.gains||[];B={uma:byId(o.umaId),re:o.re,dan:o.dan,qs:o.qs,rvMode:o.rvMode,i:o.i,pts:o.pts,streak:o.streak,res:o.res,lv0:o.lv0,fixed:o.fixed,lv0p:o.lv0p,lvup:o.lvup,hintLeft:o.hintLeft,E:o.E||effOf(),retryUsed:o.retryUsed,shieldUsed:o.shieldUsed,dbl:o.dbl,t0:o.t0,hide:o.hide||0};if(o.qz)B.qz=1;if(o.drill)B.drill=1;over=null;save();newQ();render();topQ();beep('start')}
-function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.qAt=performance.now();B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
+function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.qAt=performance.now();B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';B.pre=0;B.preX=[];
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
  if(q.type==='hs'){clearTimeout(hTimer);B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1},ink:[],pend:null,last:null}}
  if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}saveRound()}
@@ -1047,7 +1318,7 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
  if(ok&&q.m&&q.m.op==='genso'&&EBY[q.m.sym]){const e=EBY[q.m.sym];if(!S.el[e[1]]){S.el[e[1]]=1;if(!B.msg)B.msg=`げんそカード「${e[1]} ${e[2]}」を ゲット！ 図かんの「げんそ ずかん」で 見られるよ`;setTimeout(()=>beep('coin'),500)}else S.el[e[1]]++}
  if(B.qz){if(ok){B.streak++;B.last=Math.max(1,Math.round(DIFF[S.diff].p*.2));S.sc.umaq=(S.sc.umaq||0)+1;B.praise=pick(PRAISE);B.cheer=pick(['ナイス！','くわしいね！','UMAはかせだ！']);B.pts+=B.last}else{B.streak=0;B.praise=pick(OSHII);B.cheer='ドンマイ！'}}
  else{
-  if(ok){if(q.type==='wr'||((q.type==='num'||q.type==='hs')&&S.inp==='pen'))cnt('pen');B.streak++;B.last=DIFF[S.diff].p+pBonus()+(E.stat||0)+(B.streak>=3?(B.streak-2)*5+E.streak:0);S.sc[S.subj]=(S.sc[S.subj]||0)+1;S.bestStreak=Math.max(S.bestStreak||0,B.streak);
+  if(ok){if(q.type==='wr'||((q.type==='num'||q.type==='hs')&&S.inp==='pen'))cnt('pen');if(S.subj==='bun'&&S.diff>=3)cnt('bunsup');B.streak++;B.last=DIFF[S.diff].p+pBonus()+(E.stat||0)+(B.streak>=3?(B.streak-2)*5+E.streak:0);S.sc[S.subj]=(S.sc[S.subj]||0)+1;S.bestStreak=Math.max(S.bestStreak||0,B.streak);
    if(E.home&&S.area===E.home){B.last+=5;sk='すみかの 力 +5'}if(E.night&&(S.area==='are'||S.area==='sora'||S.area==='machi')){B.last+=4;sk='夜の 力 +4'}if(E.double&&!B.dbl){B.dbl=1;B.last*=2;sk='わざ！ 点が 2ばい'}
    if(B.thk&&!E.wise)B.last=Math.ceil(B.last/2);
    {const lu=giveX(S.partner,(q.rv?2:1)*(E.xp?2:1)*(DIFF[S.diff].rw.xp||1));if(lu)B.lvup=lu}
@@ -1061,7 +1332,9 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
  const v=window.GFX&&window.GFX.current();if(v&&v.kind==='strip'){if(v.setLevel)v.setLevel(Math.min(3,B.streak));if(v.setProgress&&!B.qz)v.setProgress(B.pts/need(B.uma))}
  /* 保存は 少し あとで まとめて（タップの 反応を 先に する）。正かいの あとは すぐ つぎへ（タップすれば もっと 早く すすめる） */
  saveSoon();render();if(ok)timer=setTimeout(next,B.msg?1500:650)}
-function logA(q,ok,a){S.log=S.log||[];const m=q.m&&q.m.op==='x'?q.m.a:undefined;S.log.push({t:Date.now(),s:S.subj,d:S.diff,o:ok?1:0,k:String(q.key||'').slice(0,40),sh:String(q.show||'').replace(/<[^>]+>/g,'').slice(0,40),a:a==null?'':String(a).slice(0,16),ad:q.type==='hs'?(q.add?1:0):undefined,m});if(S.log.length>900)S.log=S.log.slice(-900)}
+function logA(q,ok,a){S.log=S.log||[];const m=q.m&&q.m.op==='x'?q.m.a:undefined;S.log.push({t:Date.now(),s:S.subj,d:S.diff,o:ok?1:0,k:String(q.key||'').slice(0,40),sh:String(q.show||'').replace(/<[^>]+>/g,'').slice(0,40),a:a==null?'':String(a).slice(0,16),ad:q.type==='hs'?(q.add?1:0):undefined,m,bk:q.m&&q.m.op==='wp'?q.m.k:undefined});if(S.log.length>900)S.log=S.log.slice(-900);
+ /* 文しょうだい：しゅるい ごとの できぐあい（にがてな しゅるいを 少し 多めに 出す ため）。さいきんの 分を おもく 見る */
+ if(q.m&&q.m.op==='wp'&&q.m.k){S.bk=S.bk||{};const r=S.bk[q.m.k]||[0,0];r[0]+=ok?1:0;r[1]++;if(r[1]>12){r[0]=Math.round(r[0]*80)/100;r[1]=Math.round(r[1]*80)/100}S.bk[q.m.k]=r}}
 function finish(){
  if(B.drill){const cor=B.res.filter(Boolean).length,nq=B.qs.length,id=S.partner,u=byId(id);const math=MATHS.includes(S.subj);const k=math?'p':'w';const stUp=addStat(id,k,cor);const eUp=cor===nq?addStat(id,'e',3):0;const food=cor;S.food+=food;let bond=0;if(cor>=nq-1){bond=1;const un=giveF(id,1);if(un>=0)B.unl=un}
   const fav=favOf(id)===S.subj;if(fav&&cor>=3){addStat(id,k,2);giveF(id,1);bond++}
@@ -1209,7 +1482,7 @@ document.addEventListener('click',e=>{if(!over||!e.target.classList||!e.target.c
 /* ===================== タップの 反応を 早く =====================
    たんけん中の ボタンは、ゆびや ペンを「はなした しゅん間」に うごかす（click を まつと 少し おくれる／ペン先が すべると きかない ことが ある）。
    その あとに とどく click は すてる（同じ タップで 2回 うごかない ように）。ペンで 書いて いる 手の ひらの タッチは むしする */
-const FAST=new Set(['ch','k','del','ok','next','nok','ndel','nundo','nclr','wundo','wclr','word','wok','hc','hst','think','hint','hundo','hclr']);
+const FAST=new Set(['pre','ch','k','del','ok','next','nok','ndel','nundo','nclr','wundo','wclr','word','wok','hc','hst','think','hint','hundo','hclr']);
 let tapP=null,swallowT=0,swX=0,swY=0;
 document.addEventListener('pointerdown',e=>{if(!B||over||!e.target.closest)return;const b=e.target.closest('[data-a]');if(!b||b.disabled||!FAST.has(b.dataset.a))return;if(e.pointerType==='mouse'&&e.button!==0)return;if(tapP&&tapP.el)tapP.el.classList.remove('pr');tapP={id:e.pointerId,el:b,x:e.clientX,y:e.clientY,type:e.pointerType,palm:palmish(e)};if(!tapP.palm)b.classList.add('pr')},true);
 const tapEnd=(e,ok)=>{const p=tapP;if(!p||p.id!==e.pointerId)return;tapP=null;p.el.classList.remove('pr');if(!ok)return;swallowT=performance.now()+450;swX=e.clientX;swY=e.clientY;if(p.palm||!document.contains(p.el)||p.el.disabled)return;const r=p.el.getBoundingClientRect(),m=p.type==='pen'?14:8;if(e.clientX<r.left-m||e.clientX>r.right+m||e.clientY<r.top-m||e.clientY>r.bottom+m)return;doAct(p.el)};
@@ -1268,6 +1541,8 @@ function doAct(b){const a=b.dataset.a,v=b.dataset.v;
  if(a==='reset'){if(confirm('ほんとうに さいしょから やりなおしますか？ UMAや きろくは ぜんぶ きえます。')&&confirm('もう一度 かくにん：ぜんぶ けして よいですか？')){S=fresh();save();adminOK=false;tab='go';render()}return}
  /* たんけん中 */
  if(!B)return;const q=B.qs[B.i];
+ /* 文しょうだい ★：なに算かを えらぶ（まちがえても ×には しない。ヒントを 出して もう一ど） */
+ if(a==='pre'){if(B.fb||!q.pre||B.pre)return;if(v===q.pre.a){B.pre=1;if(!B.thk)B.tip='';beep('stroke');render()}else{B.preX=(B.preX||[]).concat(v);cnt('premiss');beep('ng');B.tip=thinkOf(q);B.cheer='';render()}return}
  if(a==='ch'){if(B.fb)return;if(B.qAt&&performance.now()-B.qAt<220)return;/* 前の もんだいの 2どおしを ふせぐ */const ok=v===q.ans;const choice=q.ch.find(c=>c===v);if(choice==null)return;judge(ok,v);return}
  if(a==='k'){if(B.fb)return;typeDigit(v);beep('tap');return}
  if(a==='del'){if(B.fb)return;delDigit();return}
@@ -1294,7 +1569,7 @@ function doAct(b){const a=b.dataset.a,v=b.dataset.v;
   if(B.w.tries<1){B.w.tries++;B.w.bad=r.bad;const h=document.getElementById('whint');if(h)h.innerHTML=r.msg+'<br>もう一ど 書いて みよう（書きはじめると 前の 字は きえるよ）';beep('ng');B.w.guide=true;B.w.redo=1;drawW();setTimeout(()=>{if(B&&B.w&&!B.fb&&S.diff>0){B.w.guide=false;drawW()}},2500);return}
   judge(false,'',r.msg);return}
 }
-document.addEventListener('keydown',e=>{if(!B||over)return;if(/^[0-9]$/.test(e.key)){const q=B.qs[B.i];if(q.type==='num'||q.type==='hs'){typeDigit(e.key)}}else if(e.key==='Backspace'){delDigit()}else if(e.key==='Enter'){if(B.fb==='x')next();else submit()}});
+document.addEventListener('keydown',e=>{if(!B||over)return;{const q=B.qs[B.i];if(q.pre&&!B.pre&&!B.fb)return}if(/^[0-9]$/.test(e.key)){const q=B.qs[B.i];if(q.type==='num'||q.type==='hs'){typeDigit(e.key)}}else if(e.key==='Backspace'){delDigit()}else if(e.key==='Enter'){if(B.fb==='x')next();else submit()}});
 function alertBox(t){toast(t,2600)}
 document.addEventListener('visibilitychange',()=>{if(window.GFX){if(document.hidden)window.GFX.pause();else window.GFX.resume()}});
 /* 3D の 画めんを タップ → なでる */
