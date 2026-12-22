@@ -28,7 +28,7 @@ export function heightToNormal(key,size,hfn,strength=1.5){
 export const TEX={
  skinN:()=>heightToNormal('skinN',256,(u,v)=>tfbm(u,v,24,3)*.6+tnoise(u,v,96)*.4,1.2),
  roughN:()=>heightToNormal('roughN',256,(u,v)=>tfbm(u,v,8,4),2.2),
- scaleN:()=>heightToNormal('scaleN',256,(u,v)=>{const per=12;const x=u*per,y=v*per*1.15;const r=Math.floor(y),off=(r%2)*.5;const cx=Math.floor(x-off)+off+.5,cy=r+.5;const dx=(x-cx),dy=(y-cy)*1.3;const d=Math.hypot(dx,dy);return Math.max(0,1-d*2.1)**1.5+tnoise(u,v,64)*.15},2.6),
+ scaleN:()=>heightToNormal('scaleN',256,(u,v)=>{const per=12;const x=u*per,y=v*per*1.15;const r=Math.floor(y),off=(r%2)*.5;const cx=Math.floor(x-off)+off+.5,cy=r+.5;const dx=(x-cx),dy=(y-cy);const d=Math.hypot(dx,(dy+.18)*1.05);return Math.max(0,1-d*1.5)**1.2*(.75-.5*dy)+tnoise(u,v,64)*.08},2.0),
  barkN:()=>heightToNormal('barkN',256,(u,v)=>tfbm(u*0.25,v,16,4)*.7+tnoise(u*.5,v,48)*.3,2.4),
  rockN:()=>heightToNormal('rockN',256,(u,v)=>tfbm(u,v,6,5),3),
  waterN:()=>heightToNormal('waterN',256,(u,v)=>tfbm(u,v,6,4),1.4),
@@ -38,6 +38,7 @@ export const TEX={
  leaf:()=>canvasTex('leaf',128,(g,S)=>{g.clearRect(0,0,S,S);g.fillStyle='#fff';g.beginPath();g.moveTo(S/2,2);g.bezierCurveTo(S*.95,S*.3,S*.9,S*.75,S/2,S-2);g.bezierCurveTo(S*.1,S*.75,S*.05,S*.3,S/2,2);g.fill();g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.beginPath();g.moveTo(S/2,4);g.lineTo(S/2,S-4);g.stroke()}),
  grassA:()=>canvasTex('grassA',128,(g,S)=>{g.clearRect(0,0,S,S);g.strokeStyle='#fff';g.lineCap='round';const r=mulberry(5);for(let i=0;i<9;i++){const x=10+i*13+r()*6;g.lineWidth=3+r()*3;g.beginPath();g.moveTo(x,S);g.quadraticCurveTo(x+(r()-.5)*30,S*.5,x+(r()-.5)*40,r()*18);g.stroke()}}),
  glow:()=>canvasTex('glow',128,(g,S)=>{const gr=g.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,S,S)}),
+ flame:()=>canvasTex('flame',128,(g,S)=>{g.clearRect(0,0,S,S);const gr=g.createRadialGradient(S/2,S*.68,0,S/2,S*.62,S*.42);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.moveTo(S/2,S*.02);g.bezierCurveTo(S*.62,S*.3,S*.95,S*.5,S*.86,S*.74);g.bezierCurveTo(S*.78,S*.98,S*.22,S*.98,S*.14,S*.74);g.bezierCurveTo(S*.05,S*.5,S*.42,S*.34,S/2,S*.02);g.fill()}),
  spark:()=>canvasTex('spark',64,(g,S)=>{g.clearRect(0,0,S,S);g.fillStyle='#fff';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?S*.14:S*.48;g.lineTo(S/2+Math.cos(a)*r,S/2+Math.sin(a)*r)}g.closePath();g.fill()}),
  ground:(key,c1,c2,per=10)=>canvasTex('g_'+key,512,(g,S)=>{const img=g.createImageData(S,S),d=img.data,A=new THREE.Color(c1),B=new THREE.Color(c2);for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=x/S,v=y/S;const n=tfbm(u,v,per,4)*.7+tnoise(u,v,per*8)*.3;const i=(y*S+x)*4;d[i]=(A.r+(B.r-A.r)*n)*255;d[i+1]=(A.g+(B.g-A.g)*n)*255;d[i+2]=(A.b+(B.b-A.b)*n)*255;d[i+3]=255}g.putImageData(img,0,0)},{srgb:true}),
  iris:(col)=>canvasTex('iris_'+col,128,(g,S)=>{const c=S/2;g.fillStyle='#fdfcf6';g.fillRect(0,0,S,S);const gr=g.createRadialGradient(c,c,0,c,c,c*.62);const C=new THREE.Color(col),D=C.clone().multiplyScalar(.35);gr.addColorStop(0,'#'+D.getHexString());gr.addColorStop(.55,'#'+C.getHexString());gr.addColorStop(.92,'#'+D.getHexString());gr.addColorStop(1,'rgba(40,20,10,.9)');g.fillStyle=gr;g.beginPath();g.arc(c,c,c*.62,0,6.283);g.fill();
@@ -51,8 +52,8 @@ export const CLOCK={value:0};
 export function animate(mat,anim={}){
  mat.userData.anim=anim;
  mat.onBeforeCompile=(sh)=>{
-  sh.uniforms.uT=CLOCK;sh.uniforms.uSway={value:anim.sway??.04};sh.uniforms.uBr={value:anim.breathe??.012};sh.uniforms.uWave={value:anim.wave??0};sh.uniforms.uCore={value:anim.core??.4};sh.uniforms.uRim={value:new THREE.Color(anim.rim||'#9fd8ff')};sh.uniforms.uRimS={value:anim.rimS??.16};sh.uniforms.uShell={value:anim.shell??0};sh.uniforms.uSil=anim.silRef||{value:mat.userData.sil0||0};
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uT,uSway,uBr,uWave,uCore,uShell;')
+  sh.uniforms.uT=CLOCK;sh.uniforms.uSway={value:anim.sway??.04};sh.uniforms.uBr={value:anim.breathe??.012};sh.uniforms.uWave={value:anim.wave??0};sh.uniforms.uCore={value:anim.core??.4};sh.uniforms.uRim={value:new THREE.Color(anim.rim||'#9fd8ff')};sh.uniforms.uRimS={value:anim.rimS??.13};sh.uniforms.uShell={value:anim.shell??0};sh.uniforms.uSil=anim.silRef||{value:mat.userData.sil0||0};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uT,uSway,uBr,uWave,uCore,uShell;attribute float ao;varying float vAo;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>
    {float t=uT;vec3 Pp=transformed;float wx=smoothstep(uCore,uCore+1.2,abs(Pp.x))+smoothstep(uCore,uCore+1.2,Pp.y-.9)*.6;
     Pp.y+=uSway*wx*sin(t*1.7+Pp.x*1.3+Pp.y);Pp.z+=uSway*.7*wx*sin(t*1.1+Pp.x*.9+1.0);
@@ -60,11 +61,11 @@ export function animate(mat,anim={}){
     Pp.xz*=1.0+uBr*(1.0+sin(t*1.4))*.5;
     #ifdef USE_INSTANCING
     #endif
-    Pp+=normal*uShell;transformed=Pp;}`)
+    Pp+=normal*uShell;transformed=Pp;vAo=ao;}`)
   ;
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uRim;uniform float uRimS,uSil;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=(1.0-uSil*.96);')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uRim;uniform float uRimS,uSil;varying float vAo;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=(1.0-uSil*.96);')
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-   {vec3 nv=normalize(vNormal);vec3 vv=normalize(vViewPosition);float rim=pow(1.0-max(dot(nv,vv),0.0),3.2);totalEmissiveRadiance=totalEmissiveRadiance*(1.0-uSil)+uRim*rim*uRimS*(1.0-uSil);}`)
+   {vec3 nv=normalize(vNormal);vec3 vv=normalize(vViewPosition);float rim=pow(1.0-max(dot(nv,vv),0.0),3.2)*smoothstep(.55,.92,vAo);totalEmissiveRadiance=totalEmissiveRadiance*(1.0-uSil)+uRim*rim*uRimS*(1.0-uSil);}`)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,1.0,uSil);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=(1.0-uSil);')
    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directSpecular*=(1.0-uSil);reflectedLight.indirectSpecular*=(1.0-uSil);reflectedLight.indirectDiffuse*=(1.0-uSil*.8);');
   mat.userData.shader=sh};
@@ -77,7 +78,7 @@ export function mkMat(kind,col,o={}){
  let m;
  switch(kind){
   case 'fur':case 'feather':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.95,metalness:0,sheen:.6,sheenRoughness:.7,sheenColor:C.clone().lerp(new THREE.Color('#fff'),.5),vertexColors:true});break;
-  case 'scale':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.45,metalness:.08,normalMap:TEX.scaleN(),normalScale:new THREE.Vector2(.9,.9),clearcoat:.35,clearcoatRoughness:.35,vertexColors:true});break;
+  case 'scale':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.45,metalness:.08,normalMap:TEX.scaleN(),normalScale:new THREE.Vector2(.7,.7),clearcoat:.35,clearcoatRoughness:.35,vertexColors:true});break;
   case 'slime':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.22,metalness:0,clearcoat:1,clearcoatRoughness:.12,normalMap:TEX.slimeN(),normalScale:new THREE.Vector2(.5,.5),vertexColors:true,sheen:.3,sheenColor:new THREE.Color('#fff')});break;
   case 'jelly':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.3,metalness:0,transmission:.35,thickness:.8,ior:1.3,clearcoat:.8,vertexColors:true,transparent:true,opacity:.92});break;
   case 'shell':m=new THREE.MeshPhysicalMaterial({color:C,roughness:.55,metalness:.05,normalMap:TEX.roughN(),normalScale:new THREE.Vector2(.6,.6),clearcoat:.2,vertexColors:true});break;

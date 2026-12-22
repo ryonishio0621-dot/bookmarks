@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mkMat, TEX, fbm, noise3, mulberry, disposeAll } from './core.js?v=4400d519';
+import { mkMat, TEX, fbm, noise3, mulberry, disposeAll } from './core.js?v=abb3b696';
 
 /* ===== 地めん ===== */
 function terrain(o){const S=o.size||140,seg=o.seg||110,g=new THREE.PlaneGeometry(S,S,seg,seg);g.rotateX(-Math.PI/2);const P=g.attributes.position,n=P.count,C=new Float32Array(n*3);const A=new THREE.Color(o.c1),B=new THREE.Color(o.c2),D=new THREE.Color(o.c3||o.c2);
@@ -140,10 +140,4 @@ export function buildEnv(area,opt={}){
  G.groundY=(x,z)=>hAt(G.ground,x,z);
  return G}
 
-/* ===== しげみ（UMAが かくれている） ===== */
-export function buildBush(){const g=new THREE.Group();const core=new THREE.Mesh(new THREE.SphereGeometry(.7,16,12),new THREE.MeshStandardMaterial({color:'#1e4a26',roughness:1}));core.scale.set(1.2,.9,1);core.position.y=.55;g.add(core);
- const n=170,leaf=new THREE.PlaneGeometry(.42,.42);const m=new THREE.MeshStandardMaterial({color:'#3a8a44',map:TEX.leaf(),alphaMap:TEX.leaf(),alphaTest:.5,side:THREE.DoubleSide,roughness:.85});const im=new THREE.InstancedMesh(leaf,m,n);const lc=new THREE.Color();const r=mulberry(17);const base=[];const M=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(1,1,1);
- for(let i=0;i<n;i++){const a=r()*Math.PI*2,e=(r()-.35)*Math.PI;const R=.72+r()*.25;p.set(Math.cos(a)*Math.cos(e)*R*1.2,.55+Math.sin(e)*R*.9,Math.sin(a)*Math.cos(e)*R);const nrm=p.clone().setY(p.y-.55).normalize();q.setFromUnitVectors(new THREE.Vector3(0,0,1),nrm);q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),r()*6.28));base.push([p.clone(),q.clone()]);M.compose(p,q,s);im.setMatrixAt(i,M);lc.setHSL(.32+r()*.05,.5,.22+r()*.2);im.setColorAt(i,lc)}
- im.castShadow=true;im.receiveShadow=true;g.add(im);
- g.userData.level=0;g.userData.update=(t)=>{const lv=g.userData.level;const amp=[0.02,.06,.11,.18][Math.min(3,lv)];const f=[1.2,2,3.2,5][Math.min(3,lv)];for(let i=0;i<n;i++){const [bp,bq]=base[i];const w=Math.sin(t*f+i*.7)*amp;q.copy(bq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),w));p.copy(bp);p.x+=Math.sin(t*f*1.1+i)*amp*.3;M.compose(p,q,s);im.setMatrixAt(i,M)}im.instanceMatrix.needsUpdate=true};
- return g}
+/* かくれ場所（しげみ・かまくら・ダンボールなど）は hide.js */

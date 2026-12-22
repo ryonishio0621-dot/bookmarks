@@ -5,10 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=4400d519';
-import { buildCreature } from './creature.js?v=4400d519';
-import { buildEnv, buildBush } from './env.js?v=4400d519';
-import { buildElem } from './elem.js?v=4400d519';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=abb3b696';
+import { buildCreature } from './creature.js?v=abb3b696';
+import { buildEnv } from './env.js?v=abb3b696';
+import { buildHide } from './hide.js?v=abb3b696';
+import { buildElem } from './elem.js?v=abb3b696';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -22,7 +23,7 @@ function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,
 
 /* ===== サムネイル（図かん・カード用） ===== */
 const TH={},thQ=[];let thBusy=false,R2=null,thScene=null,thCam=null;
-function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.setPixelRatio(1);R2.setSize(256,256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
+function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.setPixelRatio(1);R2.setSize(window.__thsize||256,window.__thsize||256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
  thScene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R2);thScene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;thScene.environmentIntensity=.75;
  const key=new THREE.DirectionalLight('#fff4e0',2.4);key.position.set(3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;key.shadow.bias=-.001;thScene.add(key);
  const fill=new THREE.DirectionalLight('#cfe3ff',.9);fill.position.set(-4,2,2);thScene.add(fill);const rim=new THREE.DirectionalLight('#ffd9b0',1.2);rim.position.set(-2,4,-5);thScene.add(rim);
@@ -34,8 +35,21 @@ function frameCamera(cam,obj,aspect,pad=1.1,dir=[1,.42,1.25]){const bb=new THREE
  let d=size.length();const p=new THREE.Vector3();
  for(let it=0;it<6;it++){cam.position.copy(c).addScaledVector(v,d);cam.lookAt(c);cam.updateMatrixWorld();let m=0;for(const k of corners){p.copy(k).project(cam);m=Math.max(m,Math.abs(p.x),Math.abs(p.y))}if(!isFinite(m)||m<=0)break;d*=m*pad;}
  cam.position.copy(c).addScaledVector(v,d);cam.lookAt(c);return{c,size,d}}
-const SIDE=new Set(['quad','lake','serp','croc','dino','dragon','fish','tsuchi','worm','turtle']);
-function makeCreature(u,o){const cr=buildCreature(u,o);const g=cr.group;const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=SIDE.has(u.tp)?-Math.PI*.08:-Math.PI*.26;g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
+/* 図かんの 3D用：ぐるっと 回しても はみ出さない いちばん 近い きょりに する（球で 合わせる） */
+function frameSphere(cam,obj,aspect,pad=1.06,dir=[1,.35,1.3]){obj.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(obj);const size=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());const half=size.length()/2;let R=0;const p=new THREE.Vector3();
+ obj.traverse(n=>{if(!n.isMesh||n.isInstancedMesh||!n.visible||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position;const st=Math.max(1,Math.floor(P.count/400));for(let i=0;i<P.count;i+=st){R=Math.max(R,p.fromBufferAttribute(P,i).applyMatrix4(n.matrixWorld).distanceTo(c))}});
+ R=Math.min(half,Math.max(R,half*.72))||half||1;cam.aspect=aspect;cam.updateProjectionMatrix();const vf=cam.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*aspect);const d=R/Math.sin(Math.min(vf,hf))*pad;const v=new THREE.Vector3(...dir).normalize();cam.position.copy(c).addScaledVector(v,d);cam.lookAt(c);return{c,size,d}}
+/* サムネイル用：実さいの 形に ぴったり 合わせて うつす（大きく 見える） */
+function frameTight(cam,obj,pad=1.05,dir=[1,.38,1.25]){obj.updateMatrixWorld(true);const pts=[];const v=new THREE.Vector3();obj.traverse(n=>{if(!n.isMesh||!n.visible||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position;const st=Math.max(1,Math.floor(P.count/500));for(let i=0;i<P.count;i+=st){pts.push(v.fromBufferAttribute(P,i).applyMatrix4(n.matrixWorld).clone())}});
+ obj.traverse(n=>{if(!n.isSprite||!n.visible||n.material.blending===THREE.AdditiveBlending)return;const w=new THREE.Vector3();n.getWorldPosition(w);const sx=n.scale.x*.32,sy=n.scale.y;pts.push(w.clone().add(new THREE.Vector3(0,sy*(1-n.center.y)*.9,0)),w.clone().add(new THREE.Vector3(sx,sy*.3,0)),w.clone().add(new THREE.Vector3(-sx,sy*.3,0)),w.clone().add(new THREE.Vector3(0,sy*.3,sx)),w.clone().add(new THREE.Vector3(0,sy*.3,-sx)))});
+ if(pts.length<8)return frameCamera(cam,obj,1,pad,dir);const bb=new THREE.Box3().setFromPoints(pts);const c=bb.getCenter(new THREE.Vector3());const d0=new THREE.Vector3(...dir).normalize();let d=bb.getSize(new THREE.Vector3()).length()*1.6;cam.aspect=1;cam.updateProjectionMatrix();const p=new THREE.Vector3(),rt=new THREE.Vector3(),up=new THREE.Vector3();const th=Math.tan(cam.fov*Math.PI/360);
+ for(let it=0;it<10;it++){cam.position.copy(c).addScaledVector(d0,d);cam.lookAt(c);cam.updateMatrixWorld();let x0=9,x1=-9,y0=9,y1=-9;for(const k of pts){p.copy(k).project(cam);if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
+  if(!isFinite(x0)||!isFinite(y0))break;rt.setFromMatrixColumn(cam.matrixWorld,0);up.setFromMatrixColumn(cam.matrixWorld,1);const hh=th*d;c.addScaledVector(rt,(x0+x1)/2*hh).addScaledVector(up,(y0+y1)/2*hh);const m=Math.max((x1-x0)/2,(y1-y0)/2);if(m<=0)break;d*=Math.max(.5,Math.min(2,m*pad))}
+ cam.position.copy(c).addScaledVector(d0,d);cam.lookAt(c)}
+/* うつす 向き：よこ長の 生きものは よこから、4本足は ななめ前から、人がたは 少し ななめ */
+const PROF=new Set(['lake','serp','fish','centipede','cloth']);const SIDE=new Set(['croc','worm','quad','dino','dragon','ryu','tsuchi','turtle','sphinx','frog','spider','orochi','naga','mer','bug','octopus']);const SIDE2=new Set(['fly','jelly','glider']);
+const yawOf=(u,k=1)=>{const o=u.o||{};if(o.yaw!=null)return o.yaw;const tp=u.tp;return(PROF.has(tp)?Math.PI*.07:(tp==='fly'&&o.type==='rod')?-Math.PI*.1:SIDE.has(tp)?-Math.PI*.1:SIDE2.has(tp)?-Math.PI*.2:-Math.PI*.24)*k};
+function makeCreature(u,o){const cr=buildCreature(u,o);const g=cr.group;const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=yawOf(u,.9);g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
 /* シルエット：体（SDF）は シェーダーで、つばさ・目・角などは 色を 黒く、光は けす。v=1で まっくろ */
 const SILC=new THREE.Color('#15111a');
 function setSil(cr,v){if(cr._silv!==undefined&&Math.abs(cr._silv-v)<.004)return;cr._silv=v;cr.group.traverse(n=>{if(n.isSprite||n.isLight){const ud=n.userData;if(ud.vis0===undefined)ud.vis0=n.visible;n.visible=v<.5?ud.vis0:false;return}
@@ -48,13 +62,13 @@ function setSil(cr,v){if(cr._silv!==undefined&&Math.abs(cr._silv-v)<.004)return;
 const BAKED=new Set();let bakedReady=null;function bakedList(){if(bakedReady)return bakedReady;bakedReady=fetch('thumbs/index.json').then(r=>r.ok?r.json():[]).then(l=>{l.forEach(x=>BAKED.add(x));return BAKED}).catch(()=>BAKED);return bakedReady}
 async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(TH[key])return TH[key];if(!o.nobake){await bakedList();if(!(o.look||0)){const bk=u.id+(o.sil?'_s':'');if(BAKED.has(bk))return 'thumbs/'+bk+'.webp'}}const cached=await idbGet(key);if(cached){TH[key]=cached;return cached}
  return new Promise(res=>{thQ.push({u,o,key,res});pump()})}
-function pump(){if(thBusy||!thQ.length)return;thBusy=true;const job=thQ.shift();setTimeout(()=>{try{const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=(SIDE.has(job.u.tp)?-Math.PI*.1:-Math.PI*.3)-Math.atan2(fd[0],fd[2])+Math.PI/2;
+function pump(){if(thBusy||!thQ.length)return;thBusy=true;const job=thQ.shift();setTimeout(()=>{try{const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=yawOf(job.u)-Math.atan2(fd[0],fd[2])+Math.PI/2;
   if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22'});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
-  thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?.3:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameCamera(thCam,g,1,1.06,[1,.38,1.25]);if(wd){const dd=new THREE.Box3().setFromObject(g);}CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',e);job.res('')}thBusy=false;pump()},0)}
+  thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?cr.sink:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameTight(thCam,g,1.07,[1,.38,1.25]);CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',String(e&&e.stack||e).slice(0,400));job.res('')}thBusy=false;pump()},0)}
 /* IndexedDB キャッシュ */
 let dbP=null;function db(){if(dbP)return dbP;dbP=new Promise(res=>{try{const rq=indexedDB.open('uma-tanken',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('thumbs');rq.onsuccess=()=>res(rq.result);rq.onerror=()=>res(null)}catch(e){res(null)}});return dbP}
-async function idbGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const t=d.transaction('thumbs').objectStore('thumbs').get('v3:'+k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)}catch(e){res(null)}})}
-async function idbPut(k,v){const d=await db();if(!d)return;try{d.transaction('thumbs','readwrite').objectStore('thumbs').put(v,'v3:'+k)}catch(e){}}
+async function idbGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const t=d.transaction('thumbs').objectStore('thumbs').get('v4:'+k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)}catch(e){res(null)}})}
+async function idbPut(k,v){const d=await db();if(!d)return;try{d.transaction('thumbs','readwrite').objectStore('thumbs').put(v,'v4:'+k)}catch(e){}}
 
 /* ===== 画めんに 出す ===== */
 let V=null; /* 今の ビュー */
@@ -92,24 +106,26 @@ function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(
  if(v.fps>=60){const iv=Math.min(100,now-(v.prev||now));v.prev=now;v.acc=(v.acc||0)*.92+iv*.08;v.nf=(v.nf||0)+1;if(v.nf>120&&v.acc>30&&(Q.prOf[v.kind]||1)>1){Q.prOf[v.kind]=Math.max(1,Q.prOf[v.kind]-.5);R.setPixelRatio(Q.prOf[v.kind]);if(v.composer)v.composer.setPixelRatio(Q.prOf[v.kind]);v.nf=0;v.acc=0;if(Q.prOf[v.kind]<=1&&v.composer){Q.bloom=false;v.composer=null}}}}
 /* 作った UMAは しばらく とっておく（同じ パートナーを 何回も 作らない） */
 const CC=new Map();const CCMAX=6;
-function cachedCreature(u,o){const key=u.id+'|'+(o.look||0)+'|'+o.res+'|'+(o.shellMul||1);let cr=CC.get(key);if(cr){CC.delete(key);CC.set(key,cr);const g=cr.group;g.scale.copy(cr.baseScale);g.position.set(0,0,0);cr._silv=undefined;setSil(cr,0);g.traverse(n=>{if(n.material&&n.material.userData&&n.material.userData.fade){n.material.opacity=1;n.material.transparent=n.material.userData.fade0}});const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=SIDE.has(u.tp)?-Math.PI*.08:-Math.PI*.26;g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
+function cachedCreature(u,o){const key=u.id+'|'+(o.look||0)+'|'+o.res+'|'+(o.shellMul||1);let cr=CC.get(key);if(cr){CC.delete(key);CC.set(key,cr);const g=cr.group;g.scale.copy(cr.baseScale);g.position.set(0,0,0);cr._silv=undefined;setSil(cr,0);g.traverse(n=>{if(n.material&&n.material.userData&&n.material.userData.fade){n.material.opacity=1;n.material.transparent=n.material.userData.fade0}});const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=yawOf(u,.9);g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
  cr=makeCreature(u,o);cr.baseScale=cr.group.scale.clone();cr.group.userData.cached=true;cr.group.traverse(n=>{if(n.material&&n.material.userData)n.material.userData.fade0=!!n.material.transparent});CC.set(key,cr);if(CC.size>CCMAX){const k0=CC.keys().next().value;const old=CC.get(k0);CC.delete(k0);if(!old.group.parent){old.group.userData.cached=false;disposeAll(old.group)}}return cr}
 /* もんだい中は 木などの かげを 切って かるく する */
 function envShadows(env,on){env.scene.traverse(o=>{if(o.isInstancedMesh)o.castShadow=on})}
-function placeCreature(v,u,o={}){const cr=o.nocache?makeCreature(u,{look:o.look||0,res:o.res||Q.resOf[v.kind]||Q.res,shells:true,shellMul:o.shellMul||Q.shellOf[v.kind]||1,yaw:o.yaw}):cachedCreature(u,{look:o.look||0,res:o.res||Q.resOf[v.kind]||Q.res,shells:true,shellMul:o.shellMul||Q.shellOf[v.kind]||1,yaw:o.yaw});const g=cr.group;const bb=new THREE.Box3().setFromObject(g);const gy=v.env?v.env.groundY(o.x||0,o.z||0):0;g.position.set(o.x||0,gy-bb.min.y+(cr.water&&v.env&&v.env.water?-.25:0),o.z||0);if(o.scale)g.scale.multiplyScalar(o.scale);v.scene.add(g);v.objs.push(g);v.upd.push(t=>{cr.update(t);if(cr.anim.bob)g.position.y=(gy-bb.min.y)+Math.sin(t*1.6)*cr.anim.bob+(cr.anim.bob?.15:0)});return cr}
+function placeCreature(v,u,o={}){const cr=o.nocache?makeCreature(u,{look:o.look||0,res:o.res||Q.resOf[v.kind]||Q.res,shells:true,shellMul:o.shellMul||Q.shellOf[v.kind]||1,yaw:o.yaw}):cachedCreature(u,{look:o.look||0,res:o.res||Q.resOf[v.kind]||Q.res,shells:true,shellMul:o.shellMul||Q.shellOf[v.kind]||1,yaw:o.yaw});const g=cr.group;const bb=new THREE.Box3().setFromObject(g);const gy=v.env?v.env.groundY(o.x||0,o.z||0):0;g.position.set(o.x||0,gy-bb.min.y+(cr.water&&v.env&&v.env.water?-cr.sink+.05:0),o.z||0);if(o.scale)g.scale.multiplyScalar(o.scale);v.scene.add(g);v.objs.push(g);v.upd.push(t=>{cr.update(t);if(cr.anim.bob)g.position.y=(gy-bb.min.y)+Math.sin(t*1.6)*cr.anim.bob+(cr.anim.bob?.15:0)});return cr}
 
 /* --- もんだい中の シーン：しげみに UMAが かくれている --- */
-function setupStrip(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;envShadows(env,false);const bush=buildBush();bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);v.upd.push(t=>bush.userData.update(t));v.bush=bush;
+/* かくれ場所は たんけんごとに かわる。出会いの 場面でも 同じ ものを つかう */
+let lastHide={area:'',seed:0};
+function setupStrip(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;envShadows(env,false);const hs=v.p.hide??Math.floor(Math.random()*9973);lastHide={area:v.p.area,seed:hs};const bush=buildHide(v.p.area,hs);bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);v.upd.push(t=>bush.userData.update(t));v.bush=bush;
  if(env.night){const sp=new THREE.SpotLight('#ffe4b8',22,18,Math.PI*.3,.6,1.4);sp.position.set(-2.5,4.5,4);sp.target.position.set(0,.8,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}
- if(v.p.uma){const cr=placeCreature(v,v.p.uma,{res:Q.resOf.strip,z:-1.1,x:-.2,yaw:-.6});setTimeout(()=>setSil(cr,1-(v.p.progress||0)),0);v.cre=cr;v.upd.push(()=>{const want=1-Math.min(1,v.progress??v.p.progress??0);cr._s=(cr._s??want)+(want-(cr._s??want))*.05;setSil(cr,cr._s)})}
+ if(v.p.uma){const cr=placeCreature(v,v.p.uma,{res:Q.resOf.strip,z:-1.1,x:-.2,yaw:-.6});/* 大きな UMAでも かくれられる ように、かくれ場所を UMAの 大きさに 合わせる */{const sz=new THREE.Box3().setFromObject(cr.group).getSize(new THREE.Vector3());bush.scale.setScalar(THREE.MathUtils.clamp(Math.max(sz.y*.62,Math.max(sz.x,sz.z)*.42),1,1.55))}setTimeout(()=>setSil(cr,1-(v.p.progress||0)),0);v.cre=cr;v.upd.push(()=>{const want=1-Math.min(1,v.progress??v.p.progress??0);cr._s=(cr._s??want)+(want-(cr._s??want))*.05;setSil(cr,cr._s)})}
  if(v.p.partner){const pr=placeCreature(v,v.p.partner,{look:v.p.look||0,res:Q.resOf.strip,x:1.0,z:1.9,yaw:1.1,scale:.7});v.upd.push(t=>pr.update(t))}
  v.cam.position.set(-3.2,1.7,5.2);v.cam.lookAt(-.2,.9,0);v.upd.push(t=>{v.cam.position.x=-3.2+Math.sin(t*.3)*.15;v.cam.position.y=1.7+Math.sin(t*.5)*.05;v.cam.lookAt(-.2,.9,0)});
  v.setLevel=lv=>{bush.userData.level=lv};v.setProgress=p=>{v.progress=p};v.setLevel(v.p.level||0)}
 
 /* --- 出会い：しげみから UMAが とび出す --- */
-function setupEncounter(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;envShadows(env,true);const bush=buildBush();bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);bush.userData.level=3;v.upd.push(t=>bush.userData.update(t));
+function setupEncounter(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;envShadows(env,true);const bush=buildHide(v.p.area,v.p.hide??(lastHide.area===v.p.area?lastHide.seed:Math.floor(Math.random()*9973)));bush.position.set(0,env.groundY(0,0),0);v.scene.add(bush);v.objs.push(bush);bush.userData.level=3;v.upd.push(t=>bush.userData.update(t));
  const cr=makeCreature(v.p.uma,{look:v.p.look||0,res:Q.resOf.encounter,shells:true,shellMul:Q.shellOf.encounter,yaw:-.5});const g=cr.group;const bb=new THREE.Box3().setFromObject(g);const gy=env.groundY(0,0);const bsz=THREE.MathUtils.clamp((bb.max.y-bb.min.y)*.5,.9,1.6);bush.scale.setScalar(bsz);const inWater=!!(cr.water&&env.water);if(inWater){bush.visible=false}
- if(env.night){const sp=new THREE.SpotLight('#ffe4b8',26,18,Math.PI*.28,.6,1.4);sp.position.set(2.6,4.5,3.8);sp.target.position.set(0,gy+.7,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}const baseY=gy-bb.min.y+(cr.water&&env.water?-.25:0);g.position.set(0,baseY,0);g.scale.multiplyScalar(.001);v.scene.add(g);v.objs.push(g);const sc0=cr.group.scale.x*1000;
+ if(env.night){const sp=new THREE.SpotLight('#ffe4b8',26,18,Math.PI*.28,.6,1.4);sp.position.set(2.6,4.5,3.8);sp.target.position.set(0,gy+.7,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}const baseY=gy-bb.min.y+(cr.water&&env.water?-cr.sink+.05:0);g.position.set(0,baseY,0);g.scale.multiplyScalar(.001);v.scene.add(g);v.objs.push(g);const sc0=cr.group.scale.x*1000;
  const size=bb.getSize(new THREE.Vector3());const big=Math.max(size.x,size.y,size.z);
  const look=new THREE.Vector3(0,Math.min(1.4,size.y*.45)+gy,0);
  const d0=2.4+big*.9,d1=1.9+big*1.15;const camA=new THREE.Vector3(2.2,1.1+gy,d0),camB=new THREE.Vector3(d1*.75,gy+.9+size.y*.35,d1*.95);
@@ -131,8 +147,8 @@ function setupEncounter(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;en
 /* まっくろな かげ絵：光の 計算を しない 材質に とりかえる（図かんの まだ 会っていない UMA） */
 function silHard(g){g.traverse(n=>{if(n.isSprite||n.isLight||n.isPoints){n.visible=false;return}const m=n.material;if(!m)return;const sm=new THREE.MeshBasicMaterial({color:SILC,side:m.side,alphaMap:m.alphaMap||null,alphaTest:m.alphaMap?.5:0,transparent:false,depthWrite:true,fog:false});if(m.dispose)m.dispose();n.material=sm})}
 function setupViewer(v){const st=studio();v.scene=st.scene;v.ownScene=st;v.env=null;v.scene.background=new THREE.Color('#dfe9f3');const cr=placeCreature(v,v.p.uma,{look:v.p.look||0,nocache:!!v.p.sil});if(v.p.sil){silHard(cr.group);cr.update=()=>{}}
- if(cr.water){cr.group.position.y-=.3;const wd=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.08,transparent:true,opacity:.6,clearcoat:1,normalMap:TEX.waterN(),normalScale:new THREE.Vector2(.2,.2)}));wd.material.normalMap.repeat.set(4,4);wd.rotation.x=-Math.PI/2;wd.position.y=.001;v.scene.add(wd);v.objs.push(wd);v.upd.push(t=>{wd.material.normalMap.offset.set(t*.02,t*.01)})}
- const g=cr.group;const {c,size}=frameCamera(v.cam,g,v.w/v.h,1.12,[1,.35,1.3]);v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.4;v.ctl.maxDistance=size.length()*4;v.ctl.maxPolarAngle=Math.PI*.55;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.0;
+ if(cr.water){cr.group.position.y-=cr.sink;const wd=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.08,transparent:true,opacity:.6,clearcoat:1,normalMap:TEX.waterN(),normalScale:new THREE.Vector2(.2,.2)}));wd.material.normalMap.repeat.set(4,4);wd.rotation.x=-Math.PI/2;wd.position.y=.001;v.scene.add(wd);v.objs.push(wd);v.upd.push(t=>{wd.material.normalMap.offset.set(t*.02,t*.01)})}
+ const g=cr.group;const {c,size}=frameSphere(v.cam,g,v.w/v.h,1.06,[1,.35,1.3]);v.ctl=new OrbitControls(v.cam,R.domElement);v.ctl.target.copy(c);v.ctl.enableDamping=true;v.ctl.enablePan=false;v.ctl.minDistance=size.length()*.4;v.ctl.maxDistance=size.length()*4;v.ctl.maxPolarAngle=Math.PI*.55;v.ctl.autoRotate=true;v.ctl.autoRotateSpeed=1.0;
  R.domElement.addEventListener('pointerdown',()=>{if(v.ctl)v.ctl.autoRotate=false},{once:true});v.cre=cr}
 
 /* --- げんそ の CG --- */
@@ -152,8 +168,8 @@ function setupHome(v){const env=v.env=room(v.p.room||'room');v.scene=env.scene;c
 
 /* ===== エリアの サムネイル ===== */
 const AT={};
-async function areaThumb(area,o={}){if(AT[area])return AT[area];if(!o.nobake){await bakedList();if(BAKED.has('area_'+area))return 'thumbs/area_'+area+'.webp'}const c=await idbGet('area:'+area);if(c){AT[area]=c;return c}
- return new Promise(res=>setTimeout(()=>{try{const r=thumbRenderer();r.setSize(400,240);const env=buildEnv(area,{shadow:1024});env.scene.environment=thScene.environment;const cam=new THREE.PerspectiveCamera(42,400/240,.1,600);cam.position.set(-3.2,1.9,6.2);cam.lookAt(0,1.0,-2);const bush=buildBush();env.scene.add(bush);CLOCK.value=2;env.update(2,.016);r.render(env.scene,cam);const url=r.domElement.toDataURL('image/jpeg',.82);env.dispose();r.setSize(256,256);AT[area]=url;idbPut('area:'+area,url);res(url)}catch(e){console.warn('areaThumb',e);res('')}},0))}
+async function areaThumb(area,o={}){const ak=area+(o.hide?':'+o.hide:'');if(AT[ak])return AT[ak];if(!o.nobake){await bakedList();if(BAKED.has('area_'+area))return 'thumbs/area_'+area+'.webp'}const c=o.hide?null:await idbGet('area2:'+area);if(c){AT[ak]=c;return c}
+ return new Promise(res=>setTimeout(()=>{try{const r=thumbRenderer();r.setSize(520,312);const env=buildEnv(area,{shadow:1024});env.scene.environment=thScene.environment;const cam=new THREE.PerspectiveCamera(42,520/312,.1,600);cam.position.set(-3.2,1.9,6.2);cam.lookAt(0,1.0,-2);const bush=buildHide(area,o.hide||0);bush.position.y=env.groundY(0,0);env.scene.add(bush);CLOCK.value=2;env.update(2,.016);r.render(env.scene,cam);const url=r.domElement.toDataURL('image/jpeg',.82);env.dispose();r.setSize(window.__thsize||256,window.__thsize||256);AT[ak]=url;if(!o.hide)idbPut('area2:'+area,url);res(url)}catch(e){console.warn('areaThumb',e);res('')}},0))}
 
 /* さきに 作っておく（ホーム画面で えらんだ エリアと パートナー） */
 let warmT=null;function warm(o={}){clearTimeout(warmT);warmT=setTimeout(()=>{try{if(!renderer())return;if(o.area&&!envCache[o.area]&&!V)getEnv(o.area);if(o.partner)cachedCreature(o.partner,{look:o.look||0,res:Q.resOf.strip,shells:true,shellMul:Q.shellOf.strip})}catch(e){}},o.delay??600)}
