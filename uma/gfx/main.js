@@ -5,11 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=cb92bde2';
-import { buildCreature } from './creature.js?v=cb92bde2';
-import { buildEnv } from './env.js?v=cb92bde2';
-import { buildHide } from './hide.js?v=cb92bde2';
-import { buildElem } from './elem.js?v=cb92bde2';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=41049653';
+import { buildCreature } from './creature.js?v=41049653';
+import { buildEnv } from './env.js?v=41049653';
+import { buildHide } from './hide.js?v=41049653';
+import { buildElem } from './elem.js?v=41049653';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -22,7 +22,9 @@ function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,
  PM=new THREE.PMREMGenerator(R);envTex=PM.fromScene(new RoomEnvironment(),.04).texture;GFX.ok=true}catch(e){GFX.ok=false;R=null}return R}
 
 /* ===== サムネイル（図かん・カード用） ===== */
-const TH={},thQ=[];let thBusy=false,R2=null,thScene=null,thCam=null;
+const TH={},thQ=[],PEND={};let thBusy=false,R2=null,thScene=null,thCam=null;
+/* その場で 作る サムネイルは 重い（1まい ごとに 少し 画面が 止まる）。もんだい中・ペンで 書いて いる 間・さわって いる 間は 作らず、手が 止まって から 少しずつ 作る */
+let quietMode=false,lastIn=-1e9,pumpT=null;for(const t of['pointerdown','pointermove','touchmove','wheel','scroll'])addEventListener(t,()=>{lastIn=performance.now()},{passive:true,capture:true});
 function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.setPixelRatio(1);R2.setSize(window.__thsize||256,window.__thsize||256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
  thScene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R2);thScene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;thScene.environmentIntensity=.75;
  const key=new THREE.DirectionalLight('#fff4e0',2.4);key.position.set(3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;key.shadow.bias=-.001;thScene.add(key);
@@ -66,10 +68,11 @@ function bakedList(){if(bakedReady)return bakedReady;bakedReady=fetch('thumbs/in
 function packOf(n){if(!packBuf[n]){packBuf[n]=fetch('thumbs/'+PACKS[n]+VQ).then(r=>{if(!r.ok)throw new Error('pack '+n);return r.arrayBuffer()});packBuf[n].catch(()=>{delete packBuf[n]})}return packBuf[n]}
 async function bakedUrl(k){if(bakedUrls[k])return bakedUrls[k];const e=BAKED.get(k);const buf=await packOf(e[0]);if(e[1]+e[2]>buf.byteLength)throw new Error('pack range');return bakedUrls[k]||(bakedUrls[k]=URL.createObjectURL(new Blob([new Uint8Array(buf,e[1],e[2])],{type:'image/webp'})))}
 async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(TH[key])return TH[key];if(!o.nobake){await bakedList();if(!(o.look||0)){const bk=u.id+(o.sil?'_s':'');if(BAKED.has(bk)){try{return await bakedUrl(bk)}catch(e){/* パックが 読めない ときは その場で 作る */}}}}const cached=await idbGet(key);if(cached){TH[key]=cached;return cached}
- return new Promise(res=>{thQ.push({u,o,key,res});pump()})}
-function pump(){if(thBusy||!thQ.length)return;thBusy=true;const job=thQ.shift();setTimeout(()=>{try{const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=yawOf(job.u)-Math.atan2(fd[0],fd[2])+Math.PI/2;
+ /* 同じ 絵を 2回 たのまれても 1回だけ 作る */
+ if(PEND[key])return PEND[key];return PEND[key]=new Promise(res=>{thQ.push({u,o,key,res:url=>{delete PEND[key];res(url)}});pump()})}
+function pump(){if(thBusy||!thQ.length)return;if(!window.__thnow&&(quietMode||inkHold||performance.now()-lastIn<400)){clearTimeout(pumpT);pumpT=setTimeout(pump,quietMode?800:250);return}thBusy=true;const job=thQ.shift();setTimeout(()=>{try{if(TH[job.key]){job.res(TH[job.key]);thBusy=false;pump();return}const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=yawOf(job.u)-Math.atan2(fd[0],fd[2])+Math.PI/2;
   if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22'});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
-  thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?cr.sink:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameTight(thCam,g,1.07,[1,.38,1.25]);CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',String(e&&e.stack||e).slice(0,400));job.res('')}thBusy=false;pump()},0)}
+  thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?cr.sink:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameTight(thCam,g,1.07,[1,.38,1.25]);CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',String(e&&e.stack||e).slice(0,400));job.res('')}thBusy=false;clearTimeout(pumpT);pumpT=setTimeout(pump,window.__thnow?0:40)},0)}
 /* IndexedDB キャッシュ */
 let dbP=null;function db(){if(dbP)return dbP;dbP=new Promise(res=>{try{const rq=indexedDB.open('uma-tanken',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('thumbs');rq.onsuccess=()=>res(rq.result);rq.onerror=()=>res(null)}catch(e){res(null)}});return dbP}
 async function idbGet(k){const d=await db();if(!d)return null;return new Promise(res=>{try{const t=d.transaction('thumbs').objectStore('thumbs').get('v4:'+k);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -101,10 +104,10 @@ function mount(kind,el,p={}){unmount();const r=renderer();if(!r)return null;
 /* 画面を 作りなおした あと、同じ 3Dを 新しい 入れものに つけなおす */
 function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(IO){IO.disconnect();v.visible=true;IO.observe(el)}if(v.size)v.size();return true}
 function unmount(){if(!V)return;const v=V;V=null;v.alive=false;if(v.ro)v.ro.disconnect();if(v.ctl)v.ctl.dispose();if(v.composer)v.composer.dispose();for(const o of v.objs){if(o.parent)o.parent.remove(o);if(!(o.userData&&o.userData.cached))disposeAll(o)}if(v.ownScene)v.ownScene.dispose();if(v.env&&v.env.scene){v.env.scene.fog=v.env.fog0||v.env.scene.fog}if(R&&R.domElement.parentNode)R.domElement.parentNode.removeChild(R.domElement)}
-let paused=false,slowMode=false;
+let paused=false,slowMode=false,inkHold=false;/* inkHold：ペンで 書いて いる 間は 3Dを 止める（ペンの 線を おくらせない） */
 /* 画めんの 外に ある ときは えがかない */
 const IO=('IntersectionObserver'in window)?new IntersectionObserver(es=>{for(const e of es){if(V&&e.target===V.el)V.visible=e.isIntersecting}},{threshold:0}):null;
-function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||document.hidden||v.visible===false)return;const now=performance.now();const fps=slowMode?Math.min(v.fps,8):v.fps;if(now-v.last<1000/fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
+function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||inkHold||document.hidden||v.visible===false)return;const now=performance.now();const fps=slowMode?Math.min(v.fps,8):v.fps;if(now-v.last<1000/fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
  if(v.env)v.env.update(t,dt);for(const f of v.upd)f(t,dt);if(v.ctl)v.ctl.update();
  if(v.composer)v.composer.render();else R.render(v.scene,v.cam);
  /* おもい ときは 自どうで かるく する */
@@ -178,6 +181,6 @@ async function areaThumb(area,o={}){const ak=area+(o.hide?':'+o.hide:'');if(AT[a
 
 /* さきに 作っておく（ホーム画面で えらんだ エリアと パートナー） */
 let warmT=null;function warm(o={}){clearTimeout(warmT);warmT=setTimeout(()=>{try{if(!renderer())return;if(o.area&&!envCache[o.area]&&!V)getEnv(o.area);if(o.partner)cachedCreature(o.partner,{look:o.look||0,res:Q.resOf.strip,shells:true,shellMul:Q.shellOf.strip})}catch(e){}},o.delay??600)}
-Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},slow:(on)=>{slowMode=!!on},Q});
+Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},slow:(on)=>{slowMode=!!on},hold:(on)=>{inkHold=!!on},quiet:(on)=>{quietMode=!!on;if(!on&&thQ.length){clearTimeout(pumpT);pumpT=setTimeout(pump,60)}},Q});
 window.GFX=GFX;window.dispatchEvent(new Event('gfx-ready'));
 export default GFX;

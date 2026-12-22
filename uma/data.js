@@ -25,8 +25,8 @@ const DIFF=[
  {s:'★★★',n:'むずかしい',d:'レアと でんせつに 会える',p:35,odds:[35,40,25],rw:{c:4,cap:8,pf:5,t:'えさ たっぷり'}},
  /* ★★★★：3年生の 先どりも まざる。えさ・おみやげ・けいけんちが いちばん 多く、でんせつ・スーパーでんせつにも いちばん 会いやすい */
  {s:'★★★★',n:'スーパーむずかしい',d:'でんせつに いちばん 会いやすい',p:50,odds:[15,40,45],rw:{c:6,cap:12,pf:8,t:'えさ どっさり',it:1,xp:2,bond:1}}];
-/* 1日に ちょうせんできる 回数：きょうか×むずかしさ ごとに DCAP回 まで（いろいろな きょうかを やって ほしいから） */
-const DCAP=3;
+/* 1日に ちょうせんできる 回数：きょうか ごとに、★ 2回・★★ 3回・★★★ 4回・★★★★ 5回（むずかしい ほど たくさん ちょうせん できる） */
+const DCAPS=[2,3,4,5];const dcapOf=d=>DCAPS[Math.max(0,Math.min(DCAPS.length-1,d|0))];
 const RAR=['ふつう','めずらしい','レア','でんせつ','スーパーでんせつ'];
 const RANKS=[[0,'みならい'],[60,'たんけんたいいん'],[180,'ベテラン たいいん'],[400,'たいちょう'],[800,'UMAはかせ'],[1500,'でんせつの たんけんか']];
 const ITEMS=[
@@ -48,7 +48,15 @@ const BADGES=[
  {id:'u80',cat:'tan',t:3,n:'UMA 80',d:'UMAを 80しゅるい 見つけた',g:80,c:s=>s.foundN},
  {id:'u100',cat:'tan',t:3,n:'UMA 100',d:'UMAを 100しゅるい 見つけた',g:100,c:s=>s.foundN},
  {id:'u150',cat:'tan',t:4,n:'UMA 150',d:'UMAを 150しゅるい 見つけた',g:150,c:s=>s.foundN},
+ {id:'u200',cat:'tan',t:4,n:'UMA 200',d:'UMAを 200しゅるい 見つけた',g:200,c:s=>s.foundN},
  {id:'u60',cat:'tan',t:4,n:'ぜんぶ 見つけた！',d:'219しゅるい ぜんぶ 見つけた',g:219,c:s=>s.foundN},
+ {id:'r0all',cat:'tan',t:3,n:'ふつう コンプリート',d:'ふつうの UMAを 70しゅるい ぜんぶ 見つけた',g:70,c:s=>s.r0N},
+ {id:'r1all',cat:'tan',t:3,n:'めずらしい コンプリート',d:'めずらしい UMAを 58しゅるい ぜんぶ 見つけた',g:58,c:s=>s.r1N},
+ {id:'r2all',cat:'tan',t:4,n:'レア コンプリート',d:'レアな UMAを 48しゅるい ぜんぶ 見つけた',g:48,c:s=>s.rareN},
+ {id:'cap50',cat:'tan',t:1,n:'つかまえ 50回',d:'UMAを ぜんぶで 50回 つかまえた',g:50,c:s=>s.capTot},
+ {id:'cap200',cat:'tan',t:2,n:'つかまえ 200回',d:'UMAを ぜんぶで 200回 つかまえた',g:200,c:s=>s.capTot},
+ {id:'cap500',cat:'tan',t:3,n:'つかまえ めいじん',d:'UMAを ぜんぶで 500回 つかまえた',g:500,c:s=>s.capTot},
+ {id:'area8',cat:'tan',t:1,n:'せかい りょこう',d:'8つの エリア ぜんぶに たんけんに 行った',g:8,c:s=>s.areaV},
  {id:'rare',cat:'tan',t:1,n:'レア ハンター',d:'レアな UMAに 会った',g:1,c:s=>s.rareN},
  {id:'rare5',cat:'tan',t:2,n:'レア コレクター',d:'レアな UMAを 5しゅるい 見つけた',g:5,c:s=>s.rareN},
  {id:'rare15',cat:'tan',t:3,n:'レアの 王さま',d:'レアな UMAを 15しゅるい 見つけた',g:15,c:s=>s.rareN},
@@ -62,9 +70,11 @@ const BADGES=[
  {id:'superall',cat:'tan',t:4,h:1,n:'スーパーでんせつ コンプリート',d:'スーパーでんせつの UMAを 10しゅるい ぜんぶ つかまえた',g:10,c:s=>s.superN},
  {id:'drill10',cat:'sod',t:1,n:'とっくん 10回',d:'パートナーと とっくんを 10回 した',g:10,c:s=>s.drills},
  {id:'drill50',cat:'sod',t:2,n:'とっくん 50回',d:'パートナーと とっくんを 50回 した',g:50,c:s=>s.drills},
+ {id:'drill150',cat:'sod',t:3,n:'とっくんの たつじん',d:'パートナーと とっくんを 150回 した',g:150,c:s=>s.drills},
  {id:'stat10',cat:'sod',t:2,n:'ムキムキ',d:'パートナーの ちからを Lv10 に した',g:10,c:s=>s.statP},
  {id:'wise10',cat:'sod',t:2,n:'はかせ パートナー',d:'パートナーの かしこさを Lv10 に した',g:10,c:s=>s.statW},
  {id:'req10',cat:'sod',t:2,n:'たよれる あいぼう',d:'パートナーの おねがいを 10回 かなえた',g:10,c:s=>s.reqs},
+ {id:'req30',cat:'sod',t:3,n:'いちばんの あいぼう',d:'パートナーの おねがいを 30回 かなえた',g:30,c:s=>s.reqs},
  {id:'a_mori',cat:'tan',t:2,n:'森の ぬし',d:'森の UMAを ぜんぶ 見つけた',g:1,c:s=>s.areaDone.mori?1:0},
  {id:'a_mizu',cat:'tan',t:2,n:'みずうみの ぬし',d:'みずうみと 海の UMAを ぜんぶ 見つけた',g:1,c:s=>s.areaDone.mizu?1:0},
  {id:'a_yuki',cat:'tan',t:2,n:'雪山の ぬし',d:'雪山の UMAを ぜんぶ 見つけた',g:1,c:s=>s.areaDone.yuki?1:0},
@@ -79,7 +89,9 @@ const BADGES=[
  {id:'trip200',cat:'tan',t:3,n:'たんけん 200回',d:'たんけんに 200回 行った',g:200,c:s=>s.trips},
  {id:'hard10',cat:'tan',t:2,n:'ちょうせんしゃ',d:'★★★ いじょうで 10回 たんけん',g:10,c:s=>s.hard},
  {id:'hard50',cat:'tan',t:3,n:'むずかしいの たつじん',d:'★★★ いじょうで 50回 たんけん',g:50,c:s=>s.hard},
+ {id:'sup1',cat:'tan',t:2,n:'はじめての スーパー',d:'★★★★に はじめて ちょうせん した',g:1,c:s=>s.superRuns},
  {id:'sup10',cat:'tan',t:3,n:'スーパー ちょうせんしゃ',d:'★★★★で 10回 たんけん',g:10,c:s=>s.superRuns},
+ {id:'supall',cat:'tan',t:4,n:'スーパー オールラウンド',d:'10の きょうか ぜんぶで ★★★★に ちょうせん した',g:10,c:s=>s.supSub},
  {id:'sup50',cat:'tan',t:4,n:'スーパーの たつじん',d:'★★★★で 50回 たんけん',g:50,c:s=>s.superRuns},
  {id:'esc',cat:'tan',t:2,n:'にがした UMAを つかまえた',d:'一ど にげた UMAを つかまえた',g:1,c:s=>s.recap},
  /* べんきょう */
@@ -90,9 +102,13 @@ const BADGES=[
  {id:'st5',cat:'ben',t:1,n:'れんぞく 5',d:'5もん れんぞくで 正かい',g:5,c:s=>s.bestStreak},
  {id:'st10',cat:'ben',t:2,n:'れんぞく 10',d:'10もん れんぞくで 正かい',g:10,c:s=>s.bestStreak},
  {id:'st20',cat:'ben',t:3,n:'れんぞく 20',d:'20もん れんぞくで 正かい',g:20,c:s=>s.bestStreak},
+ {id:'st30',cat:'ben',t:4,n:'れんぞく 30',d:'30もん れんぞくで 正かい',g:30,c:s=>s.bestStreak},
  {id:'perfect',cat:'ben',t:1,n:'パーフェクト',d:'もんだい ぜんぶ 正かいで たんけん',g:1,c:s=>s.perfects},
  {id:'perfect10',cat:'ben',t:2,n:'パーフェクト 10',d:'パーフェクトを 10回',g:10,c:s=>s.perfects},
  {id:'perfect50',cat:'ben',t:3,n:'パーフェクト 50',d:'パーフェクトを 50回',g:50,c:s=>s.perfects},
+ {id:'perfect100',cat:'ben',t:4,n:'パーフェクト 100',d:'パーフェクトを 100回',g:100,c:s=>s.perfects},
+ {id:'pen50',cat:'ben',t:1,n:'ペンで 書こう',d:'ペンで 書いて 50もん 正かい',g:50,c:s=>s.pen},
+ {id:'pen300',cat:'ben',t:3,n:'ペンの たつじん',d:'ペンで 書いて 300もん 正かい',g:300,c:s=>s.pen},
  {id:'suppf',cat:'ben',t:4,n:'スーパー パーフェクト',d:'★★★★で ぜんもん 正かいを 5回',g:5,c:s=>s.superPf},
  {id:'rev1',cat:'ben',t:1,n:'はじめての リベンジ',d:'にがてノートの もんだいに リベンジ せいこう',g:1,c:s=>s.revOk},
  {id:'rev10',cat:'ben',t:2,n:'リベンジ マスター',d:'リベンジに 10回 せいこう',g:10,c:s=>s.revOk},
@@ -135,7 +151,16 @@ const BADGES=[
  {id:'mis1',cat:'mai',t:1,n:'ミッション クリア',d:'きょうの ミッションを ぜんぶ クリア',g:1,c:s=>s.allDays},
  {id:'mis5',cat:'mai',t:2,n:'ミッション 5日',d:'きょうの ミッションを 5日 ぜんぶ クリア',g:5,c:s=>s.allDays},
  {id:'mis20',cat:'mai',t:3,n:'ミッション 20日',d:'きょうの ミッションを 20日 ぜんぶ クリア',g:20,c:s=>s.allDays},
+ {id:'mis50',cat:'mai',t:4,n:'ミッション 50日',d:'きょうの ミッションを 50日 ぜんぶ クリア',g:50,c:s=>s.allDays},
  {id:'bonus10',cat:'mai',t:2,n:'ボーナス 名人',d:'ボーナス ミッションを 10回 クリア',g:10,c:s=>s.bonus},
+ {id:'bonus30',cat:'mai',t:3,n:'ボーナス はかせ',d:'ボーナス ミッションを 30回 クリア',g:30,c:s=>s.bonus},
+ {id:'msn30',cat:'mai',t:1,n:'ミッション 30こ',d:'ミッションを ぜんぶで 30こ クリア',g:30,c:s=>s.msn},
+ {id:'msn150',cat:'mai',t:3,n:'ミッション 150こ',d:'ミッションを ぜんぶで 150こ クリア',g:150,c:s=>s.msn},
+ {id:'msn500',cat:'mai',t:4,n:'ミッション マスター',d:'ミッションを ぜんぶで 500こ クリア',g:500,c:s=>s.msn},
+ {id:'wk1',cat:'mai',t:2,n:'今週の チャンピオン',d:'今週の チャレンジを ぜんぶ クリア',g:1,c:s=>s.wkAll},
+ {id:'wk4',cat:'mai',t:3,n:'4週 チャンピオン',d:'今週の チャレンジを 4回 ぜんぶ クリア',g:4,c:s=>s.wkAll},
+ {id:'wk12',cat:'mai',t:4,n:'チャレンジ マスター',d:'今週の チャレンジを 12回 ぜんぶ クリア',g:12,c:s=>s.wkAll},
+ {id:'days200',cat:'mai',t:4,n:'スタンプ 200こ',d:'ぜんぶで 200日 たんけんした',g:200,c:s=>s.stampTot},
  /* そだてる */
  {id:'heart1',cat:'sod',t:2,n:'大の なかよし',d:'なつき<ruby>度<rt>ど</rt></ruby>を 10に した UMAが 1しゅるい',g:1,c:s=>s.heartMax},
  {id:'heart5',cat:'sod',t:3,n:'なかよし 5',d:'なつき<ruby>度<rt>ど</rt></ruby>10の UMAが 5しゅるい',g:5,c:s=>s.heartMax},
@@ -166,16 +191,41 @@ const BADGES=[
  {id:'yokai25',cat:'toku',t:4,h:'ようかいに もっと 会うと…',n:'ようかい はかせ',d:'ようかいを 25しゅるい 見つけた',g:25,c:s=>s.yokaiN},
  {id:'items50',cat:'toku',t:2,h:'おみやげを たくさん あつめると…',n:'おみやげ コレクター',d:'おみやげを 50こ 手に 入れた',g:50,c:s=>s.items},
  {id:'bigstreak',cat:'toku',t:4,h:'9もん ぜんぶ れんぞくで…',n:'九九の かみさま',d:'九九（★）で 9もん れんぞく 正かい',g:1,c:s=>s.kuku9},
- {id:'b50',cat:'toku',t:4,h:'バッジを たくさん あつめると…',n:'バッジ コレクター',d:'バッジを 50こ 手に 入れた',g:50,c:s=>s.badgeN}];
+ {id:'day5sub',cat:'toku',t:3,h:'1日に いろいろな きょうかを やると…',n:'なんでも チャレンジ',d:'1日に 5つの きょうかで たんけん した',g:1,c:s=>s.day5},
+ {id:'day10',cat:'toku',t:3,h:'1日に たくさん たんけん すると…',n:'たんけん ざんまい',d:'1日に 10回 たんけん した',g:1,c:s=>s.day10},
+ {id:'b50',cat:'toku',t:4,h:'バッジを たくさん あつめると…',n:'バッジ コレクター',d:'バッジを 50こ 手に 入れた',g:50,c:s=>s.badgeN},
+ {id:'b100',cat:'toku',t:4,h:'バッジを もっと あつめると…',n:'バッジ はかせ',d:'バッジを 100こ 手に 入れた',g:100,c:s=>s.badgeN}];
 for(const b of BADGES)b.v=s=>b.c(s)>=b.g;
 const YOKAI=['kappa','kodama','tengu','tsuchigumo','umibozu','ningyo','amabie','onikuma','yukinko','namahage','yukionna','hitodama','nurikabe','kamaitachi','oni','gashadokuro','wanyudo','nobusuma','furaribi','ittan','karasutengu','raijin','fujin','karakasa','chochin','nopperabo','hitotsume','tanuki','rokurokubi','nekomata','zashiki','nurarihyon','nue','raiju','kyubi','baku'];
 const JPN=['tsuchi','hibagon','kesaran','issie','kussie','tossie','takitaro','yamapika','taifu','ningen','umokka','kabagon','yatagarasu','shisa','orochi','genbu'].concat(YOKAI);
 
-/* ===== きょうの ミッション（3つ、きまっている） ===== */
-const MIS=[
- {t:'たんけんに 2回 行く',n:2,v:d=>d.trips},
- {t:'3もん れんぞくで 正かい',n:3,v:d=>d.best},
- {t:'「ひっ算」で 3もん 正かい',n:3,v:d=>d.hs}];
+/* ===== ミッション =====
+   きょうの ミッション：きほん 2つ（たんけん・ひっ算）＋ 日がわり 3つ（べんきょう・たんけん・そだてる から 1つずつ）＋ ボーナス 1つ
+   今週の チャレンジ：月曜日に かわる 大きめの 目ひょう 3つ
+   set:1 は「ちがう ものを いくつ」（きょうか・エリア）を 数える */
+const MDEF={
+ round:{t:m=>`たんけんに ${m.g}回 行く`},
+ hissan:{t:m=>`「ひっ算」で ${m.g}もん 正かい`},
+ streak:{t:m=>`${m.g}もん れんぞくで 正かい`},
+ cor:{t:m=>`ぜんぶで ${m.g}もん 正かい`},
+ subj:{t:m=>`「${(SUBJ.find(x=>x.id===m.v)||{n:m.v}).n}」で ${m.g}もん 正かい`},
+ perfect:{t:m=>m.g>1?`もんだい ぜんぶ 正かいを ${m.g}回`:'もんだいを ぜんぶ 正かい'},
+ subj2:{set:1,t:m=>`${m.g}つの きょうかで たんけん`},
+ area2:{set:1,t:m=>`${m.g}つの エリアを たんけん`},
+ star:{t:m=>'★★ いじょうで たんけん'},
+ hard:{t:m=>m.g>1?`★★★ いじょうに ${m.g}回 ちょうせん`:'★★★ いじょうに ちょうせん'},
+ sup:{t:m=>m.g>1?`★★★★ に ${m.g}回 ちょうせん`:'★★★★ に ちょうせん'},
+ catch:{t:m=>`UMAを ${m.g}回 つかまえる`},
+ newuma:{t:m=>'新しい UMAを 見つける'},
+ rv:{t:m=>`にがてを ${m.g}つ リベンジ`},
+ feed:{t:m=>'UMAに えさを あげる'},
+ pat:{t:m=>'パートナーを なでる'},
+ drill:{t:m=>'「いっしょに とっくん」を やる'},
+ req:{t:m=>'パートナーの おねがいを かなえる'},
+ stamp:{t:m=>`スタンプを ${m.g}日 あつめる`},
+ msall:{t:m=>`きょうの ミッションを ${m.g}日 ぜんぶ クリア`}};
+/* 今週の チャレンジ：3つの なかまから 1つずつ */
+const WPOOL=[[['round',12],['cor',60],['catch',8]],[['subj2',5],['area2',6],['hard',4],['sup',2]],[['stamp',5],['msall',3],['perfect',3]]];
 
 /* ===== UMA 219しゅるい ===== id,名前,エリア,レア度,すきな おみやげ,ひとこと,ばしょ,いつ,大きさ,まめちしき,本当は？,3Dの かたち */
 const UMA=[
@@ -399,6 +449,12 @@ const UMA=[
 ["bahamut","バハムート","*",4,"star","せかいを せなかで ささえる という 大きな もの。でんせつの UMAを 27しゅるい あつめた 人の 前に あらわれる。","中東の むかしの 話","800年 くらい 前の 本","せかいを のせる ほど","元の 話では とても 大きな 魚。ゲームや 本の 中で ドラゴンの すがたに なった。","名前の 元は「ベヒモス」と 同じ 言ば だという。","quad",{}],
 ["garuda","ガルーダ","*",4,"star","金色に かがやく 鳥の 王。でんせつの UMAを 30しゅるい あつめた 人の 前に あらわれる。","インド・タイ・インドネシア","3000年 くらい 前から","つばさで 空を おおう ほど","生まれた 時から 大きく、はばたくと 山も うごく。ヘビ（ナーガ）と なかが わるい。","インドネシアと タイの 国の しるしに なって いる。日本の からすてんぐの 元 とも いう。","quad",{}]
 ].map(([id,n,a,r,it,ft,pl,yr,sz,mm,sh,tp,o])=>({id,n,a,r,it,ft,pl,yr,sz,mm,sh,tp,o}));
+/* ===== 図かん番ごう（No.001〜）=====
+   エリアの じゅん（森→みずうみと 海→雪山→夜の あれち→ジャングル→空→さばく→夜の まち）→ でんせつ → スーパーでんせつ。
+   番ごうは ここに 書いた ならびで きまる（あとから UMAを ふやしても、前の 番ごうは かわらない。新しい UMAは さいごに つづく） */
+const ZORDER=['tsuchi','jacka','hodag','squonk','fouke','kodama','hidebehind','moa','thylacine','jersey','yamapika','dogman','nandi','momo','sheepsquatch','ozark','bigfoot','yowie','skunkape','tengu','leshy','tsuchigumo','kappa','globster','issie','kussie','tossie','takitaro','bearlake','penguin','umokka','kabagon','umibozu','ogopogo','serpent','champ','caddy','morgawr','bunyip','newnessie','ningyo','trunko','conrit','nessie','kraken','seaape','nahuelito','lagar','megalodon','lusca','amabie','hibagon','kesaran','dzuteh','barmanu','tatzel','onikuma','illie','yukinko','waheela','almas','yeren','migoi','ucumar','namahage','specmoose','mammoth','yeti','ningen','wendigo','chuchuna','greyman','yukionna','akhlut','skyfish','wampus','grassman','hitodama','marfa','muhnochwa','bodmin','popelick','devilmonkey','blackshuck','nurikabe','kamaitachi','enfield','moth','flat','lizardman','oni','gashadokuro','wanyudo','didi','kapre','pygmyele','orangpendek','mandeburung','duende','nittaewo','tapire','buru','mngwa','monogrande','sisemite','mbielu','ndendeki','mahamba','veo','ahuizotl','kasairex','emelantouka','mapinguari','inkanyamba','anaconda','minhocao','yateveo','jbafofi','ngoubou','olitiau','ahool','nobusuma','pouakai','furaribi','skyserpent','ropen','kongamato','snally','ittan','harpy','critter','orangbati','karasutengu','flyhum','batsquatch','owlman','raijin','fujin','bigbird','flysnake','camelspider','mogollon','onza','bennu','thunder','chupa','worm','setbeast','amphisbaena','myrmecoleon','redghost','catoblepas','ammit','ifrit','apep','nemean','fresno','iceman','hopkins','goatman','karakasa','chochin','nopperabo','hitotsume','tanuki','sewergator','brayroad','springheel','vanmeter','taifu','rokurokubi','nekomata','zashiki','dover','monkeyman','nurarihyon','mbembe','ninki','piasa','jevaudan','rokku','phoenix','kirin','nue','raiju','kyubi','unicorn','griffin','pegasus','quetzal','aspido','mishi','carbuncle','baku','kelpie','cerberus','chimera','manticore','hydra','minotaur','sphinx','basilisk','wyvern','salamander','yatagarasu','shisa','tarasque','behemoth','naga','ryuoh','seiryu','byakko','suzaku','genbu','orochi','leviathan','fenrir','bahamut','garuda'];
+{let n=0;const pos={};ZORDER.forEach((id,i)=>pos[id]=i+1);n=ZORDER.length;for(const u of UMA)u.no=pos[u.id]||++n}
+const ZNO=u=>'No.'+String(u.no).padStart(3,'0');
 
 /* ===== UMA 1体ずつの すがた（3D）=====  id:[かたち, {とくちょう}]
    かたちの 関数は gfx/crea〜cred.js。ここを かえると その UMAだけ 見た目が かわる */

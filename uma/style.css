@@ -219,7 +219,7 @@ ruby{ruby-position:over}rt{font-size:.45em;color:var(--pink2);font-weight:800;fo
 .hs .dg{position:relative}.hs .dg.st::after{content:"";position:absolute;left:8px;right:8px;top:50%;border-top:4px solid var(--red);transform:rotate(-20deg)}
 .hhelp{font-size:14px;font-weight:800;color:var(--mute);margin:4px 0 0;text-align:center}
 .wrow{display:flex;gap:12px;align-items:stretch;justify-content:center}
-.wbox{position:relative;width:min(360px,70vw,52vh);aspect-ratio:1;border:4px solid #ffcfe3;box-shadow:0 4px 0 var(--shadow);border-radius:14px;background:#fff;overflow:hidden;flex:none}
+.wbox{position:relative;width:min(420px,72vw,50vh);aspect-ratio:1;border:4px solid #ffcfe3;box-shadow:0 4px 0 var(--shadow);border-radius:14px;background:#fff;overflow:hidden;flex:none}
 .wbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .wside{display:flex;flex-direction:column;justify-content:center;gap:2px;font-weight:800;color:var(--mute);font-size:14px}
 .wside b{font-size:22px;color:var(--ink)}
@@ -461,8 +461,8 @@ canvas,.wbox,.ncv,.btns2 button,.opt,.ch,.sbtn{-webkit-touch-callout:none;-webki
 
 /* 答える ボタンは スクロールしても 下に 見える（ペン・ひっ算・かきとり・キー） */
 .inb .nbtns,.inb .wtools,.inb .keys,.inb .chs{position:sticky;bottom:0;z-index:5}
-.inb .nbtns,.inb .wtools{background:rgba(255,255,255,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:16px;padding:8px;box-shadow:0 -6px 18px rgba(74,52,66,.08)}
-.inb .keys{background:rgba(255,244,250,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:20px;padding:8px}
+.inb .nbtns,.inb .wtools{background:rgba(255,255,255,.97);border-radius:16px;padding:8px;box-shadow:0 -6px 18px rgba(74,52,66,.08)}
+.inb .keys{background:rgba(255,244,250,.97);border-radius:20px;padding:8px}
 .inb .chs{padding-bottom:4px}
 .inb main{padding-bottom:16px}
 
@@ -550,7 +550,8 @@ html,body{overscroll-behavior-y:none}
 .zc.b2:not(.lock){border-color:#ffd77a}
 .zc.b3:not(.lock){border-color:#c9a2ff;box-shadow:0 5px 0 var(--shadow),0 0 0 3px #efe2ff}
 .zc.b4:not(.lock){border-color:#ffc94d;box-shadow:0 5px 0 var(--shadow),0 0 0 3px #fff0b8,0 0 18px #ffe9a0}
-.zc.b4:not(.lock) .art{background-image:var(--th,none),linear-gradient(135deg,#fff3c4,#ffe3f3 55%,#dff2ff)}
+/* スーパーでんせつ：上の ほうの background: で 大きさの してい が きえて、絵が はみ出して いた */
+.zc.b4:not(.lock) .art{background-image:var(--th,none),linear-gradient(135deg,#fff3c4,#ffe3f3 55%,#dff2ff);background-size:contain,cover;background-position:center,center;background-repeat:no-repeat}
 .zc.lock{background:#fbf8f4;border-color:#eadfd6;border-style:dashed}
 .zc.lock .art{background-color:#f1ece4;border-color:#e6dccf;filter:none}
 .zc.lock b{color:#a8989f}
@@ -560,3 +561,36 @@ html,body{overscroll-behavior-y:none}
 .album .th,.mates .th,.res .pic{background-image:var(--th,none)}
 .zc.b4.lock .art{background:#f1ece4 var(--th,none) center/contain no-repeat}
 .chs.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* ---- タップの 反応：さわった しゅん間に へこむ ---- */
+.chs button.pr,.keys button.pr,.sbtn.pr,.wtools button.pr,.nextb.pr,.thinkb.pr,.hintb.pr{transform:translateY(3px);filter:brightness(.95)}
+.chs button,.keys button,.sbtn,.wtools button,.nextb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* ---- ペンで 書いて いる 間：手の ひらで 画面が うごかない ---- */
+.inking,.inking body{overscroll-behavior:none}.inking *{touch-action:none!important}
+/* ---- 筆算：ペンの ときは はこを 大きく して、そのまま 書ける ---- */
+.hswrap.pen{position:relative;text-align:center;margin:8px -4px 0;padding:10px 2px 12px;background:#fffef6;border:2px dashed #ead9b0;border-radius:16px;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hswrap.pen canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:2}
+.hs.pen{--cw:clamp(54px,min(calc((100vw - 150px)/(var(--n) + 1)),calc((100vh - 330px)/4.5)),92px);font-size:calc(var(--cw)*.6);gap:6px 4px;padding:8px 6px 4px}
+.hs.pen>span,.hs.pen>button{width:var(--cw);height:calc(var(--cw)*1.14)}
+.hs.pen .op{width:calc(var(--cw)*.55);font-size:calc(var(--cw)*.5)}
+.hs.pen .memo{height:calc(var(--cw)*.66);font-size:calc(var(--cw)*.34)}
+.hs.pen .ans,.hs.pen .ans.cur{border:3px dashed #9aa3ab;border-radius:14px;background:#fff}
+.hs.pen .memo,.hs.pen .memo.cur{border:2px dashed #c9cfd4;background:#fffbe6}
+.hs.pen .ans.wr{color:transparent}
+.nbtns.hsb .sbtn{min-height:52px}
+
+/* ---- ミッション：数が ふえたので 少し つめる。今週の チャレンジは 色を かえる ---- */
+.mis{gap:10px}.mis li{font-size:16px}.mnote{margin:8px 0 0;font-size:12.5px}
+.wkc{border-color:#cfe0ff}.wkc h2{color:#3567c9}.mc.wk{background:#4f86e8}
+.mis .wkm.done{color:#3567c9}.mis .wkm.done .ck2{background:#4f86e8;border-color:#4f86e8}.mis .wkm .bar i{background:linear-gradient(90deg,#7fb0ff,#4f86e8)}
+/* お知らせ：前は 上と 下の 両方に 位置が ついて いて、たてに 長く のびて いた */
+.toast{top:auto;white-space:pre-line;border-radius:22px}
+/* よこ画面：ボタンを 1れつに して、答えの はこが かくれない ように する */
+@media(min-width:860px){.nbtns{grid-template-columns:1fr 1fr 2.2fr auto}.nbtns .go2{grid-column:auto;min-height:52px}.nbtns .tog{grid-column:auto;min-height:52px;padding:0 12px}.nbtns .sbtn{min-height:52px}.ncv{height:clamp(170px,30vh,240px)}.hswrap.pen{padding:6px 2px 8px;margin-top:4px}.hs.pen{padding:4px 6px 2px;gap:4px}}
+/* ---- 図かん番ごう ---- */
+.zc{position:relative}
+.zc .zno{position:absolute;left:11px;top:11px;z-index:1;font:800 11px/1 "M PLUS Rounded 1c",sans-serif;font-style:normal;letter-spacing:.03em;background:rgba(255,255,255,.9);color:#8a6a7c;border-radius:99px;padding:3px 7px;box-shadow:0 1px 0 rgba(74,52,66,.12)}
+.zc.b3:not(.lock) .zno{color:#7a3ab8}.zc.b4:not(.lock) .zno{color:#b8860b}.zc.lock .zno{color:#a8989f;background:rgba(255,255,255,.8)}
+.zno2{display:inline-block;font-weight:800;font-size:13px;letter-spacing:.03em;color:#8a6a7c;background:#f6eef3;border-radius:99px;padding:3px 10px;margin-right:6px;vertical-align:middle}
+/* 数字キーと ペンの どうぐは、ゆびが 少し すべっても かならず「おした」に なる（スクロールと まちがえない） */
+.inb .keys button,.inb .wtools button,.inb .nbtns .sbtn{touch-action:none}

@@ -75,7 +75,10 @@ function migrate(){const F=fresh();for(const k in F)if(S[k]==null)S[k]=F[k];
  if(S.room==='castle'&&!Object.keys(S.cap).some(k=>heart(k)>=MAXH))S.room='room';
  if(!S.cnt||typeof S.cnt!=='object')S.cnt={};if(!S.el||typeof S.el!=='object')S.el={};if(!S.kdOk||typeof S.kdOk!=='object')S.kdOk={};if(!Array.isArray(S.ng))S.ng=[];if(!S.inp)S.inp=Math.min(screen.width,screen.height)>=700?'pen':'key';
  S.ng=S.ng.filter(x=>x&&x.q&&SUB(x.s));}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(saveT){clearTimeout(saveT);saveT=null}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* 少し あとで 保存（もんだいに 答えた しゅん間の 反応を おそく しない）。画面を はなれる ときは すぐ 保存 */
+let saveT=null;const saveSoon=()=>{if(!saveT)saveT=setTimeout(()=>{saveT=null;save()},400)};
+const saveFlush=()=>{if(saveT)save()};addEventListener('pagehide',saveFlush);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()});
 
 /* ===================== なつき<ruby>度<rt>ど</rt></ruby>・Lv・わざ ===================== */
 /* つかまえる 目ひょう：むずかしさ ごとに「何もん 正かい すれば いいか」で きめる（れんぞく ボーナスが あれば もっと 早く とどく）
@@ -118,30 +121,47 @@ const lvFrac=k=>{const l=lvOf(k);if(l>=LVT.length)return 1;return((S.sc[k]||0)-L
 const rankOf=()=>{const tot=Object.values(S.sc).reduce((a,b)=>a+b,0);let r=RANKS[0],nx=null;for(const x of RANKS){if(tot>=x[0])r=x;else{nx=x;break}}return{r,nx,tot}};
 
 /* ===================== まいにち・ミッション ===================== */
-const BONUS={rv:{t:'にがてを 1つ リベンジ',g:1},perfect:{t:'もんだいを ぜんぶ 正かい',g:1},star:{t:'★★ いじょうで たんけん',g:1},subj:{t:'',g:3}};
 let homeMsg='',noteMsg='';
 function dcSync(){const t=dkey();if(!S.dc||S.dc.d!==t)S.dc={d:t,n:{}}}
-function dcLeft(sj,d){dcSync();return Math.max(0,DCAP-(S.dc.n[sj+d]||0))}
+function dcLeft(sj,d){dcSync();return Math.max(0,dcapOf(d)-(S.dc.n[sj+d]||0))}
 function dcLeftSubj(sj){return DIFF.reduce((a,_,i)=>a+dcLeft(sj,i),0)}
 function dcUse(sj,d){dcSync();S.dc.n[sj+d]=(S.dc.n[sj+d]||0)+1}
-function ensureDay(){const t=dkey();dcSync();if(S.ms&&S.ms.d===t)return;
- const ks=shuf(['perfect','star','subj',...(S.ng.length?['rv','rv']:[])]).filter((k,i,a)=>a.indexOf(k)===i);const bk=ks[0];
- S.ms={d:t,all:false,list:[{k:'round',g:2,n:0,ok:false},{k:'streak',g:3,n:0,ok:false},{k:'hissan',g:3,n:0,ok:false}],bonus:{k:bk,g:BONUS[bk].g,n:0,ok:false,v:bk==='subj'?pick(SUBJ.filter(s=>s.id!=='hissan'&&s.id!=='umaq')).id:undefined}}}
-const mText=m=>m.k==='round'?MIS[0].t:m.k==='streak'?MIS[1].t:m.k==='hissan'?MIS[2].t:m.k==='subj'?`「${SUB(m.v).n}」で 3もん 正かい`:BONUS[m.k].t;
+const mNew=(k,g,v)=>{const m={k,g,n:0,ok:false};if(v!==undefined)m.v=v;return m};
+/* 月曜日 はじまりの 週の 番ごう */
+const wkey=()=>{const d=new Date();return dnum(dkey(d))-(d.getDay()+6)%7};
+function ensureDay(){const t=dkey();dcSync();
+ if(!S.wk||S.wk.w!==wkey()||!Array.isArray(S.wk.list))S.wk={w:wkey(),all:false,list:WPOOL.map(g=>{const c=pick(g);return mNew(c[0],c[1])})};
+ if(S.ms&&S.ms.d===t)return;
+ const sj=()=>pick(SUBJ.filter(s=>s.id!=='hissan'&&s.id!=='umaq')).id,left=UMA.some(u=>u.r<3&&!S.cap[u.id]);
+ /* 日がわり：べんきょう・たんけん・そだてる から 1つずつ */
+ const A=pick([['streak',3],['streak',5],['cor',10],['subj',3,sj()],['perfect',1]]);
+ const Bq=pick([['subj2',2],['area2',2],['star',1],['catch',1],...(left?[['newuma',1]]:[])]);
+ const C=pick([['feed',1],['pat',1],['drill',1],['req',1],...(S.ng.length?[['rv',1],['rv',1]]:[])]);
+ const list=[mNew('round',2),mNew('hissan',3),mNew(...A),mNew(...Bq),mNew(...C)];
+ /* ボーナス：少し むずかしめ。上と 同じ ものは えらばない */
+ const used=new Set(list.map(m=>m.k));const bp=[['perfect',1],['hard',1],['sup',1],['cor',15],['streak',7],['catch',2],['subj2',3],['subj',5,sj()],...(S.ng.length>=2?[['rv',2]]:[])].filter(c=>!used.has(c[0]));
+ S.ms={d:t,all:false,list,bonus:mNew(...pick(bp))}}
+const mText=m=>MDEF[m.k]?MDEF[m.k].t(m):m.k;
 let gains=[];
-function mUp(k,val,max){if(!S.ms)return;const all=[...S.ms.list,S.ms.bonus];
- for(const m of all){if(m.ok)continue;let hit=m.k===k;if(k==='subjok'){hit=(m.k==='hissan'&&S.subj==='hissan')||(m.k==='subj'&&m.v===S.subj)}if(!hit)continue;
-  m.n=max?Math.max(m.n,val):m.n+val;if(m.n>=m.g){m.n=m.g;m.ok=true;S.food+=3;if(m===S.ms.bonus)cnt('bonus');gains.push(['msn',`ミッション クリア！ ${mText(m)}`,'えさ +3']);setTimeout(()=>beep('mission'),500)}}
- if(!S.ms.all&&S.ms.list.every(m=>m.ok)){S.ms.all=true;S.food+=5;S.allDays=(S.allDays||0)+1;gains.push(['msn','きょうの ミッション ぜんぶ クリア！','えさ +5'])}}
+/* ミッションの お知らせ：たんけん中は けっかの 画面に、それ いがいは 小さな お知らせで */
+let mNoteQ=[],mNoteT=null;
+function mNote(t,r){if(typeof B!=='undefined'&&B)gains.push(['msn',t,r]);else{mNoteQ.push(`${t}（${r}）`);clearTimeout(mNoteT);mNoteT=setTimeout(()=>{if(typeof toast==='function')toast(mNoteQ.join('\n'),2400+mNoteQ.length*1100);mNoteQ=[]},60)}setTimeout(()=>beep('mission'),500)}
+function mUp(k,val,max){if(!S.ms)return;
+ const one=(m,kind)=>{if(m.ok)return;let hit=m.k===k;if(k==='subjok')hit=m.k==='cor'||(m.k==='hissan'&&S.subj==='hissan')||(m.k==='subj'&&m.v===S.subj);if(!hit)return;
+  if(MDEF[m.k]&&MDEF[m.k].set){m.s=m.s||[];if(!m.s.includes(val))m.s.push(val);m.n=m.s.length}else m.n=max?Math.max(m.n,val):m.n+val;
+  if(m.n>=m.g){m.n=m.g;m.ok=true;const fd=kind==='w'?8:3;S.food+=fd;cnt('msn');if(kind==='b')cnt('bonus');mNote(`${kind==='w'?'今週の チャレンジ':'ミッション'} クリア！ ${mText(m)}`,`えさ +${fd}`)}};
+ S.ms.list.forEach(m=>one(m,'d'));one(S.ms.bonus,'b');if(S.wk)S.wk.list.forEach(m=>one(m,'w'));
+ if(!S.ms.all&&S.ms.list.every(m=>m.ok)){S.ms.all=true;S.food+=5;S.allDays=(S.allDays||0)+1;mNote('きょうの ミッション ぜんぶ クリア！','えさ +5');mUp('msall',1)}
+ if(S.wk&&!S.wk.all&&S.wk.list.every(m=>m.ok)){S.wk.all=true;S.food+=15;cnt('wkall');const it=pick(Object.keys(ITN));S.items[it]=(S.items[it]||0)+1;mNote('今週の チャレンジ ぜんぶ クリア！',`えさ +15・${ITN[it]}`)}}
 function stampToday(){const t=dkey();if(S.st.days.includes(t))return;const last=S.st.days[S.st.days.length-1];
- S.st.run=last&&dnum(t)-dnum(last)===1?S.st.run+1:1;S.st.days.push(t);S.st.days=S.st.days.slice(-60);S.st.tot=(S.st.tot||0)+1;
+ S.st.run=last&&dnum(t)-dnum(last)===1?S.st.run+1:1;S.st.days.push(t);S.st.days=S.st.days.slice(-60);S.st.tot=(S.st.tot||0)+1;mUp('stamp',1);
  S.food+=3;gains.unshift(['stp',`きょうの スタンプ ゲット！${S.st.run>=2?` ${S.st.run}日 れんぞく！`:''}`,'えさ +3']);
  if([3,7,14,21,30,50,100].includes(S.st.tot)){S.food+=10;gains.push(['stp',`スタンプ ${S.st.tot}こ きねん！`,'えさ +10'])}}
 function runNow(){const d=S.st.days,last=d[d.length-1];if(!last)return 0;const g=dnum(dkey())-dnum(last);return g<=1?S.st.run:0}
 /* バッジ */
 function badgeStats(){const foundN=Object.keys(S.cap).filter(k=>byId(k)).length;const areaDone={};for(const a of AREAS){const L=UMA.filter(u=>u.a===a.id);areaDone[a.id]=L.every(u=>S.cap[u.id])}
  const okBy=Object.assign({},S.sc);const okAll=Object.values(S.sc).reduce((a,b)=>a+b,0);const c=S.cnt||{};const caps=Object.keys(S.cap).filter(k=>byId(k));
- return{foundN,cap:S.cap,rareN:UMA.filter(u=>u.r===2&&S.cap[u.id]).length,legendN:UMA.filter(u=>u.r===3&&S.cap[u.id]).length,superN:UMA.filter(u=>u.r===4&&S.cap[u.id]).length,drills:(S.drl&&S.drl.tot)||0,statP:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.p||0))),statW:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.w||0))),reqs:S.reqN||0,areaDone,areaDoneN:Object.values(areaDone).filter(Boolean).length,trips:S.runs||0,hard:c.hard||0,superRuns:c.sup||0,superPf:c.suppf||0,recap:c.recap||0,
+ return{foundN,cap:S.cap,rareN:UMA.filter(u=>u.r===2&&S.cap[u.id]).length,legendN:UMA.filter(u=>u.r===3&&S.cap[u.id]).length,superN:UMA.filter(u=>u.r===4&&S.cap[u.id]).length,drills:(S.drl&&S.drl.tot)||0,statP:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.p||0))),statW:Math.max(0,...Object.values(S.st2||{}).map(o=>statLv(o.w||0))),reqs:S.reqN||0,areaDone,areaDoneN:Object.values(areaDone).filter(Boolean).length,trips:S.runs||0,hard:c.hard||0,superRuns:c.sup||0,superPf:c.suppf||0,r0N:UMA.filter(u=>u.r===0&&S.cap[u.id]).length,r1N:UMA.filter(u=>u.r===1&&S.cap[u.id]).length,capTot:caps.reduce((a,id)=>a+(+S.cap[id]||0),0),areaV:Object.keys(S.av||{}).filter(k=>AREAS.some(a=>a.id===k)).length,supSub:Object.keys(S.supSub||{}).filter(k=>SUBJ.some(x=>x.id===k)).length,pen:c.pen||0,msn:c.msn||0,wkAll:c.wkall||0,day5:c.day5||0,day10:c.day10||0,recap:c.recap||0,
   bestStreak:S.bestStreak||0,perfects:S.perfects||0,revOk:S.revOk||0,okBy,okAll,kukuDan:Object.keys(S.kdOk||{}).length,subj10:SUBJ.filter(x=>(S.sc[x.id]||0)>=10).length,think:c.think||0,say:c.say||0,
   stampRun:Math.max(S.st.run||0,S.bestRun||0),stampTot:S.st.tot||0,allDays:S.allDays||0,bonus:c.bonus||0,
   heartMax:caps.filter(id=>heart(id)>=MAXH).length,lv5:caps.filter(id=>plv(id)>=5).length,lv10:caps.filter(id=>plv(id)>=10).length,feed:c.feed||0,pat:c.pat||0,give:c.give||0,nickN:Object.keys(S.nick||{}).filter(k=>S.nick[k]).length,castle:caps.some(id=>heart(id)>=MAXH)?1:0,lookN:c.look||0,det:c.det||0,
@@ -767,7 +787,9 @@ function sync3D(){const el=document.querySelector('.over [data-g3]')||document.q
   else if(kind==='viewer'){window.GFX.mount('viewer',el,{uma:byId(el.dataset.uma),look:+el.dataset.look||0,sil:el.dataset.sil==='1'})}
   else if(kind==='home'){window.GFX.mount('home',el,{uma:byId(S.partner),look:lookOf(S.partner),room:S.room||'room'})}
  }catch(e){console.warn('3D',e)}}
-function fillThumbs(){if(!want3D())return;document.querySelectorAll('[data-thumb]').forEach(el=>{const id=el.dataset.thumb,look=+el.dataset.look||0,sil=el.dataset.sil==='1';const key=id+'|'+look+'|'+(sil?1:0);if(el.dataset.done===key)return;el.dataset.done=key;const u=byId(id);if(!u)return;window.GFX.thumb(u,{look,sil}).then(url=>{if(url&&el.isConnected&&el.dataset.done===key){el.style.setProperty('--th',`url(${url})`);el.classList.add('ok')}})});
+function fillThumbs(){if(!want3D())return;document.querySelectorAll('[data-thumb]').forEach(el=>{const id=el.dataset.thumb,look=+el.dataset.look||0,sil=el.dataset.sil==='1';const key=id+'|'+look+'|'+(sil?1:0);if(el.dataset.done===key)return;el.dataset.done=key;const u=byId(id);if(!u)return;const set=url=>{if(url&&el.isConnected&&el.dataset.done===key){el.style.setProperty('--th',`url(${url})`);el.classList.add('ok')}};
+  /* きがえた すがたは その場で 作るので 少し かかる。できる までは ふつうの すがたを 見せて おく */
+  if(look&&!sil){let got=false;window.GFX.thumb(u,{look:0}).then(url=>{if(!got)set(url)});window.GFX.thumb(u,{look}).then(url=>{got=true;set(url)})}else window.GFX.thumb(u,{look,sil}).then(set)});
  document.querySelectorAll('[data-athumb]').forEach(el=>{const a=el.dataset.athumb;if(el.dataset.done)return;el.dataset.done=1;window.GFX.areaThumb(a).then(url=>{if(url&&el.isConnected){el.style.backgroundImage=`url(${url})`;el.classList.add('ok')}})})}
 window.addEventListener('gfx-lost',()=>{S.q3d='off';render()});
 
@@ -775,9 +797,11 @@ window.addEventListener('gfx-lost',()=>{S.q3d='off';render()});
 function vDaily(){ensureDay();const t=dkey(),tn=dnum(t),now=new Date(),wd=(now.getDay()+6)%7,done=S.st.days.includes(t),rn=runNow();
  const cells=WD.map((w,i)=>{const dn=tn-wd+i,on=S.st.days.some(k=>dnum(k)===dn);return`<li class="${on?'on':''}${i===wd?' today':''}"><span class="dot">${on?IC.stamp:''}</span>${w}</li>`}).join('');
  const ms=S.ms.list,nd=ms.filter(m=>m.ok).length,bn=S.ms.bonus;
+ const li=(m,ex='',tag='')=>`<li class="${ex}${m.ok?' done':''}"><span class="ck2">${m.ok?IC.check:''}</span><span>${tag}${mText(m)}</span><b class="cnt pop">${m.n}/${m.g}</b><span class="bar"><i style="width:${m.n/m.g*100}%"></i></span></li>`;
+ const wk=S.wk,wl=wk?wk.list:[],wn=wl.filter(m=>m.ok).length,dleft=7-wd;
  return`<section class="card"><h2>まいにち スタンプ <span class="got${done?'':' no'}">${done?(rn>=2?`${rn}日 れんぞく！`:'きょうは ゲット！'):(rn>=1?`きょうで ${rn+1}日 れんぞく！`:'たんけん 1回で ゲット')}</span></h2><ol class="week">${cells}</ol></section>
- <section class="card"><h2>きょうの ミッション <span class="mc pop">${nd}/3${S.ms.all?' クリア！':''}</span></h2><ul class="mis">${ms.map(m=>`<li class="${m.ok?'done':''}"><span class="ck2">${m.ok?IC.check:''}</span><span>${mText(m)}</span><b class="cnt pop">${m.n}/${m.g}</b><span class="bar"><i style="width:${m.n/m.g*100}%"></i></span></li>`).join('')}
- <li class="bonus ${bn.ok?'done':''}"><span class="ck2">${bn.ok?IC.check:''}</span><span><small class="bl">ボーナス</small>${mText(bn)}</span><b class="cnt pop">${bn.n}/${bn.g}</b><span class="bar"><i style="width:${bn.n/bn.g*100}%"></i></span></li></ul></section>`}
+ <section class="card"><h2>きょうの ミッション <span class="mc pop">${nd}/${ms.length}${S.ms.all?' クリア！':''}</span></h2><ul class="mis">${ms.map(m=>li(m)).join('')}${li(bn,'bonus','<small class="bl">ボーナス</small>')}</ul><p class="note mnote">1つ クリアで えさ +3。${ms.length}つ ぜんぶで さらに +5！</p></section>
+ ${wl.length?`<section class="card wkc"><h2>今週の チャレンジ <span class="mc pop wk">${wn}/${wl.length}${wk.all?' クリア！':''}</span></h2><ul class="mis">${wl.map(m=>li(m,'wkm')).join('')}</ul><p class="note mnote">1つ クリアで えさ +8。ぜんぶで えさ +15と おみやげ！ ${dleft<=1?'きょうまで':`あと ${dleft}日`}（月曜日に 新しく なるよ）</p></section>`:''}`}
 function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left=S.ms.list.filter(m=>!m.ok).length,ngAll=S.ng.length;
  const lines=['きょうは どこへ 行く？','いっしょに さがそう！','まだ 見たことない UMAに 会いたいな','★★★だと レアに 会えるかも！','きみと いると 楽しい！'];
  const say=homeMsg?homeMsg:S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]?`${AR(S.area).n}に この前 にげた UMAが いるよ！`:ngAll&&R(0,1)?`にがてノートに ${ngAll}もん。リベンジで なつき<ruby>度<rt>ど</rt></ruby>が 上がるよ！`:left?`きょうの ミッション あと ${left}こ！ いっしょに やろう`:lines[Math.min(4,h-1+(S.runs%2))];
@@ -789,11 +813,11 @@ function vGo(){const p=byId(S.partner),h=heart(S.partner);ensureDay();const left
  ${(()=>{const nb=nextBadges(2);if(!nb.length)return'';return`<section class="card nbc"><h2>もうすぐ もらえる バッジ</h2>${nb.map(({b,p})=>`<button class="nb" data-a="bdet" data-v="${b.id}"><span class="bi">${badgeSVG(b,false)}</span><span class="nbt"><b>${b.n}</b><small>${b.d}</small><span class="bp"><b style="width:${Math.round(p.r*100)}%"></b></span></span><i>あと ${p.g-p.c}</i></button>`).join('')}</section>`})()}
  </div><div class="mainCol">
  <section class="step"><h2><i class="pop">1</i>どこを たんけんする？</h2><div class="areas">${AREAS.map(a=>{const all=UMA.filter(u=>u.a===a.id),n=all.filter(u=>S.cap[u.id]).length;const escH=S.esc&&S.esc.area===a.id&&!S.cap[S.esc.id];return`<button class="opt area" data-a="area" data-v="${a.id}" aria-pressed="${S.area===a.id}"><div class="pic" data-athumb="${a.id}"></div>${escH?'<span class="escb">にげた UMA</span>':''}<div class="nm">${a.n}<small>${n===all.length?'コンプリート！':`見つけた ${n}/${all.length}`}</small><span class="abar"><b style="width:${Math.round(n/all.length*100)}%"></b></span></div></button>`}).join('')}</div></section>
- <section class="step"><h2><i class="pop">2</i>何で しょうぶ？</h2><div class="subs">${SUBJ.map(s=>{const ng=S.ng.filter(x=>x.s===s.id).length;const hsLeft=s.id==='hissan'&&!S.ms.list[2].ok;const bonusHit=S.ms.bonus.k==='subj'&&S.ms.bonus.v===s.id&&!S.ms.bonus.ok;const dl=dcLeftSubj(s.id);const rq0=reqSync();return`<button class="opt sub ${dl?'':'used'}" data-a="subj" data-v="${s.id}" aria-pressed="${S.subj===s.id}">${ng?`<span class="pkn pop" aria-label="にがて ${ng}こ">${ng}</span>`:''}${!rq0.done&&rq0.subj===s.id?`<span class="reqm pop">おねがい</span>`:favOf(S.partner)===s.id?`<span class="favm pop">♥ すき</span>`:''}<span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span><span><b>${s.n}</b><small>${s.g}・はかせ Lv${lvOf(s.id)}</small><span class="dcl ${dl?'':'zero'}">${dl?`きょう あと ${dl}回`:'きょうは おわり'}</span><span class="lvb"><b style="width:${Math.round(lvFrac(s.id)*100)}%"></b></span>${hsLeft||bonusHit?'<span class="flag">ミッション</span>':''}</span></button>`}).join('')}</div>
+ <section class="step"><h2><i class="pop">2</i>何で しょうぶ？</h2><div class="subs">${SUBJ.map(s=>{const ng=S.ng.filter(x=>x.s===s.id).length;const hsLeft=false,bonusHit=[...S.ms.list,S.ms.bonus].some(m=>!m.ok&&((m.k==='hissan'&&s.id==='hissan')||(m.k==='subj'&&m.v===s.id)));const dl=dcLeftSubj(s.id);const rq0=reqSync();return`<button class="opt sub ${dl?'':'used'}" data-a="subj" data-v="${s.id}" aria-pressed="${S.subj===s.id}">${ng?`<span class="pkn pop" aria-label="にがて ${ng}こ">${ng}</span>`:''}${!rq0.done&&rq0.subj===s.id?`<span class="reqm pop">おねがい</span>`:favOf(S.partner)===s.id?`<span class="favm pop">♥ すき</span>`:''}<span class="ic pop" style="background:${s.c}">${IC[s.ic]||s.ic}</span><span><b>${s.n}</b><small>${s.g}・はかせ Lv${lvOf(s.id)}</small><span class="dcl ${dl?'':'zero'}">${dl?`きょう あと ${dl}回`:'きょうは おわり'}</span><span class="lvb"><b style="width:${Math.round(lvFrac(s.id)*100)}%"></b></span>${hsLeft||bonusHit?'<span class="flag">ミッション</span>':''}</span></button>`}).join('')}</div>
  ${S.subj==='kuku'&&S.diff===0?`<p class="note">九九 ★は 1の だんから じゅんばんに 9もん 出るよ。つぎは <b>${kukuNext()}</b> から！</p>`:''}
  ${S.subj==='umaq'?'<p class="note qz">UMAクイズは <b>あそびモード</b>。もらえる ポイント・えさ・けいけんちは ほんの 少しだけ。UMAを つかまえたり そだてたり したい ときは、べんきょうの もんだいに ちょうせん しよう！</p>':''}
  <p class="note"><span class="pk">ピンクの 数字</span>は にがてノート。もう一ど 出てきたら リベンジの チャンス！</p></section>
- <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>{const dl=dcLeft(S.subj,i);return`<button class="opt dif d${i} ${dl?'':'used'}" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}">${i===3?'<span class="dtag pop">でんせつ チャンス</span>':''}<span class="st">${x.s}</span><b>${x.n.replace('スーパー','スーパー<wbr>')}</b><small class="dd">${x.d}</small><span class="dchips"><i class="dch f">えさ ×${x.rw.c}</i><i class="dch r">レア ${x.odds[2]}%</i></span><span class="dcl ${dl?'':'zero'}">${dl?`あと ${dl}回`:'きょうは おわり'}</span></button>`}).join('')}</div><p class="note">むずかしい ほど えさが たくさん もらえるよ。きょうかと むずかしさの くみあわせ ごとに、1日 ${DCAP}回まで。いろいろな きょうかに ちょうせん しよう！</p>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る ／ ★★★★ 画数の 多い 字を、お手本 なし・書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
+ <section class="step"><h2><i class="pop">3</i>むずかしさ</h2><div class="diffs">${DIFF.map((x,i)=>{const dl=dcLeft(S.subj,i);return`<button class="opt dif d${i} ${dl?'':'used'}" data-a="diff" data-v="${i}" aria-pressed="${S.diff===i}">${i===3?'<span class="dtag pop">でんせつ チャンス</span>':''}<span class="st">${x.s}</span><b>${x.n.replace('スーパー','スーパー<wbr>')}</b><small class="dd">${x.d}</small><span class="dchips"><i class="dch f">えさ ×${x.rw.c}</i><i class="dch r">レア ${x.odds[2]}%</i></span><span class="dcl ${dl?'':'zero'}">${dl?`あと ${dl}回`:'きょうは おわり'}</span></button>`}).join('')}</div><p class="note">むずかしい ほど えさが たくさん もらえるよ。1日に ちょうせん できるのは、きょうか ごとに ★ 2回・★★ 3回・★★★ 4回・★★★★ 5回まで。いろいろな きょうかに ちょうせん しよう！</p>${S.subj==='kaki'?`<p class="note">かきとり：★ お手本を 見ながら ／ ★★ お手本 なし ／ ★★★ お手本 なしで 書きじゅんも 見る ／ ★★★★ 画数の 多い 字を、お手本 なし・書きじゅんも 見る</p>`:''}${(()=>{const e=S.esc&&S.esc.area===S.area&&!S.cap[S.esc.id]&&byId(S.esc.id);if(!e)return'';const mx=5*(DIFF[S.diff].p+pBonus())+30+effOf().start,nd=e.r>=2?2:1;return mx<need(e)&&S.diff<nd?`<p class="note" style="color:var(--pink2)">にげた UMAは つかまえるのに ${need(e)}pt いるよ。${DIFF[nd].s} に すると つかまえやすい！</p>`:''})()}</section>
  ${(()=>{const dl=dcLeft(S.subj,S.diff);return dl?`<button class="go pop" data-a="start">たんけんに 出ぱつ！<small>${AR(S.area).n} ・ ${SUB(S.subj).n} ・ ${DIFF[S.diff].s} ・ きょう あと ${dl}回</small></button>`:`<button class="go pop off" data-a="start">きょうの ${SUB(S.subj).n} ${DIFF[S.diff].s} は おわり<small>ほかの きょうかや むずかしさを えらんでね</small></button>`})()}
  <div class="gobar" id="gobar"><div class="gsel"><b>${AR(S.area).n}</b><b>${SUB(S.subj).n}</b><b style="color:var(--gold)">${DIFF[S.diff].s}</b></div>${dcLeft(S.subj,S.diff)?`<button class="go pop" data-a="start">出ぱつ！ ▶</button>`:`<button class="go pop off" data-a="start">きょうは おわり</button>`}</div>
  </div></div>`}
@@ -804,12 +828,13 @@ function vHs(q){const h=B.h,n=q.n,A=String(q.a).padStart(n,' '),Bs=String(q.b).p
  g+=`<span class="op"></span>`+[...A].map((c,i)=>c===' '?'<span></span>':`<button class="dg${h.st[i]?' st':''}" data-a="hst" data-c="${i}">${c}</button>`).join('');
  g+=`<span class="op">${q.add?'＋':'−'}</span>`+[...Bs].map(c=>`<span>${c===' '?'':c}</span>`).join('');
  g+=`<div class="ln"></div><span class="op"></span>`+Array.from({length:n},(_,i)=>`<button class="ans${cur('a',i)}" data-a="hc" data-r="a" data-c="${i}" aria-label="答え">${h.ans[i]}</button>`).join('');
+ if(S.inp==='pen')return`<div class="hswrap pen"><div class="hs pop pen" style="grid-template-columns:auto repeat(${n},auto);--n:${n}">${g}</div><canvas id="hc"></canvas></div><p class="hhelp">答えの <b>はこの 中に、ペンで そのまま 数字を 書こう</b>。書きなおす ときは 上から もう一ど 書けば OK。くり上がり・くり下がりの メモは、はこの まわりに すきに 書けるよ。</p>`;
  return`<div class="hs pop" style="grid-template-columns:auto repeat(${n},auto)">${g}</div><p class="hhelp">答えは <b>右の はこ（一のくらい）</b>から 入れよう。<b>左の はこ</b>を タップすれば 左から 入れても OK。てんせんの はこは メモに つかえるよ。上の 数字を タップすると、くり下がりの しるしが つくよ。</p>`}
 function vNpad(q){return`<div class="npad"><div class="nrow"><span class="nread" id="nread">${B.n.read==null?'ここに 数字を 書いてね（2けた・3けたは ならべて 書いて OK）。書けたら「答える」':`「${B.n.read}」かな？`}</span><button class="sbtn" data-a="nundo">1本 もどす</button><button class="sbtn" data-a="nclr">けす</button></div><div class="ncv"><canvas id="nc"></canvas></div><div class="nbtns"><button class="sbtn" data-a="ndel">1文字 けす</button><button class="sbtn ok pop" data-a="nok">この 数字で</button><button class="sbtn go2 pop" data-a="ok">答える</button><button class="sbtn tog" data-a="nkey">⌨ キーで 答える</button></div></div>`}
 function vBattle(){const q=B.qs[B.i],u=B.uma,nd=B.qz||B.drill?1:need(u),max=Math.max(nd*1.35,B.pts+10);let body,ans='';
  const keys=`<div class="keys pop">${[7,8,9,4,5,6,1,2,3].map(n=>`<button data-a="k" data-v="${n}">${n}</button>`).join('')}<button class="del" data-a="del">けす</button><button data-a="k" data-v="0">0</button><button class="ok" data-a="ok">答える</button><button class="tog" data-a="npen">✎ ペンで 書いて 答える</button></div>`;
  const pad=S.inp==='pen'?vNpad(q):keys;
- if(q.type==='hs'){body=vHs(q);ans=pad}
+ if(q.type==='hs'){body=vHs(q);ans=S.inp==='pen'?`<div class="nbtns hsb"><button class="sbtn" data-a="hundo">1つ もどす</button><button class="sbtn" data-a="hclr">ぜんぶ けす</button><button class="sbtn go2 pop" data-a="ok">答える</button><button class="sbtn tog" data-a="nkey">⌨ キーで 答える</button></div>`:keys}
  else if(q.type==='num'){body=(q.fig&&pad!==keys?q.fig:'')+q.html;ans=pad}
  else if(q.type==='wr'){const n=q.n;body=`${q.html}<div class="wrow"><div class="wbox"><canvas id="wc"></canvas></div><div class="wside">${S.diff===0?`<span>お手本</span><b class="wsample kl">${q.ch}</b>`:''}${S.diff<2?`<span>ぜんぶで</span><b>${n}かく</b>`:''}<span>今</span><b><span id="wcount">${B.w.strokes.length}</span>かく</b></div></div><p class="hhelp" id="whint" aria-live="polite"></p>`;
   ans=`<div class="wtools"><button data-a="wundo">もどす</button><button data-a="wclr">ぜんぶ けす</button><button data-a="word" ${S.diff>=2&&!B.thk?'disabled':''}>書きじゅん</button><button class="ok pop" data-a="wok">できた！</button></div>`}
@@ -866,11 +891,11 @@ function vElem(){const got=ELEM.filter(e=>S.el[e[1]]).length;const cells=ELEM.ma
  <div class="elwrap"><div class="elgrid">${cells}<span class="el-note" style="grid-row:8;grid-column:3/19">↓ 57〜71（ランタノイド）と 89〜103（アクチノイド）は 下に ならべて あるよ</span></div></div>
  <div class="el-legend">${legend}</div></div>`}
 function vZk(){if(zkMode==='elem')return vElem();const n=UMA.filter(u=>S.cap[u.id]).length;const rs=[0,1,2,3].map(r=>{const a=UMA.filter(u=>u.r===r);return`<span class="rare r${r}">${RAR[r]} ${a.filter(u=>S.cap[u.id]).length}/${a.length}</span>`}).join(' ');
- const list=UMA.filter(u=>zkF==='all'||u.a===zkF);
+ const list=UMA.filter(u=>zkF==='all'||u.a===zkF).sort((a,b)=>a.no-b.no);
  return`<div class="wrap"><div class="zh"><h2 class="pop">UMA 図かん</h2><b class="pop" style="font-size:24px;color:var(--lime2)">${n} <span style="font-size:15px;color:var(--mute)">/ ${UMA.length}</span></b></div><div class="zbar"><b style="width:${n/UMA.length*100}%"></b></div><div class="tabs"><button class="tab" data-a="zkm" data-v="uma" aria-pressed="true">UMA 図かん</button><button class="tab" data-a="zkm" data-v="elem">げんそ ずかん <small>${ELEM.filter(e=>S.el[e[1]]).length}/${ELEM.length}</small></button></div><div class="rares">${rs}</div>
- <p class="note">つかまえた UMAを タッチすると、3Dで くるくる 回して 見られるよ。くわしい ひみつも 読めるよ。</p>
+ <p class="note">つかまえた UMAを タッチすると、3Dで くるくる 回して 見られるよ。くわしい ひみつも 読めるよ。UMAには 1ぴきずつ 図かんの 番ごう（No.）が ついて いるよ。</p>
  <div class="tabs">${[['all','ぜんぶ'],...AREAS.map(a=>[a.id,a.n]),['*','でんせつ']].map(([k,nm])=>{const L=k==='all'?UMA:UMA.filter(u=>u.a===k);return`<button class="tab" data-a="zkf" data-v="${k}" aria-pressed="${zkF===k}">${nm} <small>${L.filter(u=>S.cap[u.id]).length}/${L.length}</small></button>`}).join('')}</div>
- <div class="zg">${list.map(u=>{const g=S.cap[u.id];return`<button class="zc b${u.r}${g?'':' lock'}" data-a="det" data-v="${u.id}"><div class="art" data-thumb="${u.id}" data-look="${g?lookOf(u.id):0}" data-sil="${g?0:1}"></div><b>${g?esc(nameOf(u.id)):'？？？'}</b><div class="rs">${'★'.repeat(u.r+1)} ${RAR[u.r]}</div>${g?hearts(heart(u.id)):`<small class="note">${u.a==='*'?'★★★から':AR(u.a).n.replace('みずうみと ','')}</small>`}</button>`}).join('')}</div></div>`}
+ <div class="zg">${list.map(u=>{const g=S.cap[u.id];return`<button class="zc b${u.r}${g?'':' lock'}" data-a="det" data-v="${u.id}"><i class="zno">${ZNO(u)}</i><div class="art" data-thumb="${u.id}" data-look="${g?lookOf(u.id):0}" data-sil="${g?0:1}"></div><b>${g?esc(nameOf(u.id)):'？？？'}</b><div class="rs">${'★'.repeat(u.r+1)} ${RAR[u.r]}</div>${g?hearts(heart(u.id)):`<small class="note">${u.a==='*'?'★★★から':AR(u.a).n.replace('みずうみと ','')}</small>`}</button>`}).join('')}</div></div>`}
 
 /* ===================== 画めん：にがてノート ===================== */
 function vNote(){const tot=S.ng.length;const subs=SUBJ.filter(s=>S.ng.some(n=>n.s===s.id));
@@ -936,7 +961,7 @@ function vOver(){const o=over;
    :o.mode==='in'?`<input class="pinin" id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4けた"><button class="go pop" data-a="pinin" style="width:100%">ひらく</button><button class="sm" data-a="pinforgot">番号を 忘れたとき</button>`
    :`<p class="note">次の 計算の 答えを 入れると、暗証番号を きめ直せます。</p><p class="pmsg" style="font-size:26px">${o.a} × ${o.b} ＝ ?</p><input class="pinin" id="pin1" inputmode="numeric" maxlength="5" autocomplete="off"><button class="go pop" data-a="pinfq" style="width:100%">確認</button>`;
   return`<div class="over"><div class="res"><h3 class="pop" style="font-size:24px">${T}</h3>${body}${o.msg?`<p class="adv">${o.msg}</p>`:''}<button class="sub" data-a="close" style="width:100%">やめる</button></div></div>`}
- if(o.k==='det'){const u=byId(o.id),g=S.cap[u.id],h=heart(u.id);return`<div class="over"><div class="res det two"><div class="rL"><div class="v3d" data-g3="viewer|${u.id}|${g?lookOf(u.id):0}|${g?0:1}" data-kind="viewer" data-uma="${u.id}" data-look="${g?lookOf(u.id):0}" data-sil="${g?0:1}"></div><h3 class="pop" style="font-size:24px">${g?esc(nameOf(u.id)):'？？？'}</h3><div>${rareTag(u.r)} ${g?hearts(h):''}</div>${g?'<p class="note">ゆびで 回したり、ひろげたり できるよ</p>':'<p class="note">まだ 会っていない UMA。すがたは ひみつ</p>'+(u.r===4?`<p class="note" style="color:#8a5a00;font-weight:800">でんせつの UMAを ${SUPN(UMA.filter(x=>x.r===4).indexOf(u))}しゅるい つかまえると、★★★ いじょうの たんけんで あらわれる らしい…（★★★★だと 会いやすい）（今 ${UMA.filter(x=>x.r===3&&S.cap[x.id]).length}しゅるい）</p>`:u.r===3?'<p class="note" style="color:#7a3ab8;font-weight:800">★★★ いじょうの たんけんで 会える らしい…（★★★★だと 会いやすい）</p>':'')}</div><div class="rR">${g?`${u.id!==S.partner?`<div class="btns2 pop" style="margin-bottom:8px"><button data-a="feedz" data-v="${u.id}" ${S.food<feedCost(u.id)||feedLeft(u.id)<feedCost(u.id)?'disabled':''}>${IC.food}えさを あげる（${feedCost(u.id)}こ）</button><button class="b2" data-a="mate" data-v="${u.id}">パートナーに する</button></div>`:''}${o.msg?`<div class="note" style="color:var(--pink2)">${o.msg}</div>`:''}<div class="facts">${FACT('どんな UMA？','#2f6b4f',u.ft)}${FACT('どこに いる？','#2a95c4',u.pl)}${FACT('いつから？','#d9681f',u.yr)}${FACT('大きさ','#7a4ad0',u.sz)}${FACT('まめちしき','#c98f00',u.mm)}${FACT('本当は？','#d6428a',u.sh)}</div>`:`<div class="facts">${FACT('どこに いる？','#2a95c4',u.a==='*'?'★★★ いじょうの たんけんで、ときどき（★★★★だと 会いやすい）':AR(u.a).n+'の たんけんで 会えるかも')}${FACT('ヒント','#c98f00',u.ft)}</div>`}<button class="sub" data-a="close" style="width:100%;margin-top:10px">とじる</button></div></div></div>`}
+ if(o.k==='det'){const u=byId(o.id),g=S.cap[u.id],h=heart(u.id);return`<div class="over"><div class="res det two"><div class="rL"><div class="v3d" data-g3="viewer|${u.id}|${g?lookOf(u.id):0}|${g?0:1}" data-kind="viewer" data-uma="${u.id}" data-look="${g?lookOf(u.id):0}" data-sil="${g?0:1}"></div><h3 class="pop" style="font-size:24px">${g?esc(nameOf(u.id)):'？？？'}</h3><div><span class="zno2">${ZNO(u)}</span>${rareTag(u.r)} ${g?hearts(h):''}</div>${g?'<p class="note">ゆびで 回したり、ひろげたり できるよ</p>':'<p class="note">まだ 会っていない UMA。すがたは ひみつ</p>'+(u.r===4?`<p class="note" style="color:#8a5a00;font-weight:800">でんせつの UMAを ${SUPN(UMA.filter(x=>x.r===4).indexOf(u))}しゅるい つかまえると、★★★ いじょうの たんけんで あらわれる らしい…（★★★★だと 会いやすい）（今 ${UMA.filter(x=>x.r===3&&S.cap[x.id]).length}しゅるい）</p>`:u.r===3?'<p class="note" style="color:#7a3ab8;font-weight:800">★★★ いじょうの たんけんで 会える らしい…（★★★★だと 会いやすい）</p>':'')}</div><div class="rR">${g?`${u.id!==S.partner?`<div class="btns2 pop" style="margin-bottom:8px"><button data-a="feedz" data-v="${u.id}" ${S.food<feedCost(u.id)||feedLeft(u.id)<feedCost(u.id)?'disabled':''}>${IC.food}えさを あげる（${feedCost(u.id)}こ）</button><button class="b2" data-a="mate" data-v="${u.id}">パートナーに する</button></div>`:''}${o.msg?`<div class="note" style="color:var(--pink2)">${o.msg}</div>`:''}<div class="facts">${FACT('どんな UMA？','#2f6b4f',u.ft)}${FACT('どこに いる？','#2a95c4',u.pl)}${FACT('いつから？','#d9681f',u.yr)}${FACT('大きさ','#7a4ad0',u.sz)}${FACT('まめちしき','#c98f00',u.mm)}${FACT('本当は？','#d6428a',u.sh)}</div>`:`<div class="facts">${FACT('どこに いる？','#2a95c4',u.a==='*'?'★★★ いじょうの たんけんで、ときどき（★★★★だと 会いやすい）':AR(u.a).n+'の たんけんで 会えるかも')}${FACT('ヒント','#c98f00',u.ft)}</div>`}<button class="sub" data-a="close" style="width:100%;margin-top:10px">とじる</button></div></div></div>`}
  if(o.k==='unlock'){const u=byId(o.id);return`<div class="over">${confetti()}<div class="res"><span class="new pop">新しい すがた！</span><div class="v3d sm" data-g3="viewer|${u.id}|${o.v}|0" data-kind="viewer" data-uma="${u.id}" data-look="${o.v}"></div><h3 class="pop" style="font-size:26px">${LOOK[o.v]}</h3><p class="note">${esc(nameOf(u.id))}が もっと なつき<ruby>度<rt>ど</rt></ruby>に なった！（なつき<ruby>度<rt>ど</rt></ruby> ${o.v+1}/${MAXH}）</p><button class="go pop" data-a="close" style="width:100%">やったー！</button></div></div>`}
  if(o.k==='badge'&&o.list){const L=o.list;return`<div class="over">${confetti()}<div class="res"><span class="new pop" style="background:#ffb03a">バッジ ${L.length>1?L.length+'こ ':''}ゲット！</span><div class="blist">${L.map(b=>{const t=BTIER[b.t]||BTIER[1];return`<div class="bl"><div class="bigbadge sm">${badgeSVG(b,true)}</div><div><b class="pop">${b.n}</b><small>${t[0]}・${b.d}</small>${b.reward?`<em>ごほうび：${b.reward}</em>`:''}</div></div>`}).join('')}</div><button class="go pop" data-a="close" style="width:100%">やったー！</button></div></div>`}
  if(o.k==='resume'){const o2=o.o;const u=byId(o2.umaId);return`<div class="over"><div class="res"><span class="new pop" style="background:#59c8f5">とちゅうの たんけん</span><h3 class="pop" style="font-size:24px">つづきから やる？</h3><p class="note">${AR(o2.area).n}で ${SUB(o2.subj).n} ${DIFF[o2.diff].s}の たんけんが、もんだい ${o2.i+1}/${o2.qs.length} の ところで とまっているよ。</p><div class="row"><button class="go pop" data-a="resume">つづきから</button><button class="sub" data-a="noresume">やめる</button></div></div></div>`}
@@ -956,7 +981,7 @@ function vOver(){const o=over;
  const left=UMA.filter(u=>!S.cap[u.id]).length,u=o.u;
  const pm=o.cor===o.nq?`${o.nq}もん ぜんぶ 正かい！ ていねいに 考えたね。`:o.cor>=o.nq*.6?'よく がんばったね！ まちがえた もんだいは リベンジで とりかえそう。':o.cor>=1?'さいごまで やりきったのが すごい！ まちがいは のびる たね だよ。':'むずかしかったね。でも ちょうせんした きみは えらい！';
  const sug=o.sug>=0?`<button class="sub w" data-a="setd" data-v="${o.sug}">${o.sug>S.diff?`ずっと 正かい！ つぎは ${DIFF[o.sug].s} に ちょうせん？`:`${DIFF[o.sug].s} で れんしゅう して みる？`}</button>`:'';
- return`<div class="over"><div class="res two enc"><div class="rL"><div class="enc3d" data-g3="enc|${u.id}|${o.got?1:0}|${o.t}" data-kind="enc"><div class="pet2d" data-thumb="${u.id}" data-look="0" data-sil="${o.got?0:1}"></div></div><h3 class="pop" style="color:${o.got?'var(--good)':'var(--sky2)'}">${o.got?`${u.n}を つかまえた！`:`${S.cap[u.id]?u.n:'UMA'}に にげられた…`}</h3>${o.got&&!o.dup?'<span class="new pop">図かんに とうろく！</span>':''}<div>${rareTag(u.r)}${o.got?hearts(heart(u.id)):''}</div></div><div class="rR">
+ return`<div class="over"><div class="res two enc"><div class="rL"><div class="enc3d" data-g3="enc|${u.id}|${o.got?1:0}|${o.t}" data-kind="enc"><div class="pet2d" data-thumb="${u.id}" data-look="0" data-sil="${o.got?0:1}"></div></div><h3 class="pop" style="color:${o.got?'var(--good)':'var(--sky2)'}">${o.got?`${u.n}を つかまえた！`:`${S.cap[u.id]?u.n:'UMA'}に にげられた…`}</h3>${o.got&&!o.dup?`<span class="new pop">図かんに とうろく！ ${ZNO(u)}</span>`:''}<div>${o.got||S.cap[u.id]?`<span class="zno2">${ZNO(u)}</span>`:''}${rareTag(u.r)}${o.got?hearts(heart(u.id)):''}</div></div><div class="rR">
  <p class="pmsg">${pm}</p>
  <p class="note">${o.got?(o.dup?`また 会えた！ なつき<ruby>度<rt>ど</rt></ruby>が 上がったよ。${o.unlock>=0?'新しい すがたが 見られるように なった！':''}`:u.ft):`あと ${o.short}pt だった！ この UMAは また ${AR(S.area).n}に 来るよ。`}</p>
  ${o.got?`<div class="mame"><i class="pop">まめちしき</i> ${u.mm}</div>`:`<div class="mame"><i class="pop">ヒント</i> ${u.pl.split('（')[0]}の 話が ある UMAみたい。</div>`}
@@ -968,13 +993,21 @@ function vOver(){const o=over;
 function confetti(){return`<div class="confetti">${Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%100}%;background:${['#e5484d','#ffd23f','#59c8f5','#8fd14f','#ff8fc0','#b88cff'][i%6]};animation-delay:${(i%7)*.15}s;animation-duration:${2.4+(i%5)*.3}s"></i>`).join('')}</div>`}
 
 /* ===================== ぜんぶを 書く ===================== */
+/* たんけん中は 画面を ぜんぶ 作りなおさず、もんだいの カードと ゲージだけ 入れかえる（3Dの 画面は そのまま＝答えた ときの 反応が 早い） */
+function patchBattle(app,html){const main=app.querySelector('main');if(!main||app.dataset.mode!=='b')return false;const t=document.createElement('template');t.innerHTML=html;const nL=t.content.querySelector('.bL'),nR=t.content.querySelector('.bR'),oL=main.querySelector(':scope>.bL'),oR=main.querySelector(':scope>.bR');if(!nL||!nR||!oL||!oR)return false;
+ const oS=oL.querySelector(':scope>.scene'),nS=nL.querySelector(':scope>.scene');if(!oS||!nS||oS.dataset.g3!==nS.dataset.g3)return false;
+ oS.className=nS.className;oS.querySelectorAll(':scope>.qnum,:scope>.tag,:scope>.cheer,:scope>.plus').forEach(e=>e.remove());while(nS.firstChild)oS.appendChild(nS.firstChild);
+ while(oS.nextSibling)oS.nextSibling.remove();while(nS.nextSibling)oL.appendChild(nS.nextSibling);oR.replaceWith(nR);return true}
+function afterRender(){if(B){const q=B.qs[B.i];if(q.type==='wr')bindW();if((q.type==='num'||q.type==='hs')&&S.inp==='pen'){bindN();if(q.type==='hs')bindH()}}}
 function render(){const app=document.getElementById('app');
+ if(window.GFX&&window.GFX.quiet)window.GFX.quiet(!!B&&!over);
  const body=B?vBattle():tab==='go'?vGo():tab==='care'?vCare():tab==='zk'?vZk():tab==='note'?vNote():tab==='badge'?vBadge():vAdmin();
+ if(B&&!over&&patchBattle(app,body)){const sb=app.querySelector('.chip.snd');if(sb)sb.innerHTML=S.snd?IC.on:IC.off;afterRender();document.querySelectorAll('.qart[data-uma]').forEach(el=>{el.dataset.thumb=el.dataset.uma;el.dataset.look=0});sync3D();fillThumbs();return}
  app.className=(B?'inb':'t-'+tab)+(over?' hasover':'');
  app.innerHTML=`<header class="top"><div class="topIn"><div class="brand">${IC.logo}<h1 class="pop">UMAたんけんたい</h1></div><div class="chips"><button class="chip snd" data-a="snd" aria-label="音">${S.snd?IC.on:IC.off}</button><div class="chip" aria-label="えさ">${IC.food}<b class="pop">${S.food}</b><small>えさ</small></div><div class="chip" aria-label="見つけた UMA">${IC.paw}<b class="pop">${Object.keys(S.cap).filter(k=>byId(k)).length}</b><small>/${UMA.length}<br>UMA</small></div></div></div></header>
  ${B?'':`<nav class="nav"><div>${[['go','たんけん',IC.home],['care','そだてる',IC.food],['zk','図かん',IC.book],['note','にがて',IC.note],['badge','バッジ',IC.badge],['admin','おうちの人',IC.lock]].map(([k,n,ic])=>`<button class="${tab===k?'on':''}" data-a="tab" data-v="${k}">${ic}<span>${n}</span>${k==='note'&&S.ng.length?`<i class="nb">${S.ng.length}</i>`:''}</button>`).join('')}</div></nav>`}
  <main>${body}</main>${over?vOver():''}`;
- if(B){const q=B.qs[B.i];if(q.type==='wr')bindW();if((q.type==='num'||q.type==='hs')&&S.inp==='pen')bindN()}
+ app.dataset.mode=B&&!over?'b':'';afterRender();
  document.querySelectorAll('.qart[data-uma]').forEach(el=>{el.dataset.thumb=el.dataset.uma;el.dataset.look=0});
  sync3D();fillThumbs();if(!B&&tab==='go'&&window.GFX&&window.GFX.warm&&want3D())window.GFX.warm({area:S.area,partner:byId(S.partner),look:lookOf(S.partner)})}
 
@@ -999,22 +1032,22 @@ function loadRound(){try{const o=JSON.parse(localStorage.getItem(RKEY)||'null');
 function resumeRound(o){S.subj=o.subj;S.diff=o.diff;S.area=o.area;gains=o.gains||[];B={uma:byId(o.umaId),re:o.re,dan:o.dan,qs:o.qs,rvMode:o.rvMode,i:o.i,pts:o.pts,streak:o.streak,res:o.res,lv0:o.lv0,fixed:o.fixed,lv0p:o.lv0p,lvup:o.lvup,hintLeft:o.hintLeft,E:o.E||effOf(),retryUsed:o.retryUsed,shieldUsed:o.shieldUsed,dbl:o.dbl,t0:o.t0,hide:o.hide||0};if(o.qz)B.qz=1;if(o.drill)B.drill=1;over=null;save();newQ();render();topQ();beep('start')}
 function newQ(){const q=B.qs[B.i];B.input='';B.fb=null;B.qAt=performance.now();B.chosen=null;B.msg='';B.last=0;B.n={strokes:[],read:null};B.rm=[];B.rtq=0;B.thk=0;B.tip='';
  B.cheer=B.i===0?(B.re?'この前 にげた UMAだ！':'がんばろう！'):q.rv?'にがてに リベンジ！':'';
- if(q.type==='hs')B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1}};
+ if(q.type==='hs'){clearTimeout(hTimer);B.h={ans:Array(q.n).fill(''),memo:Array(q.n).fill(''),st:Array(q.n).fill(false),cur:{r:'a',c:q.n-1},ink:[],pend:null,last:null}}
  if(q.type==='wr'){B.w={strokes:[],guide:S.diff===0,reveal:false,bad:-1,anim:null,tries:0}}saveRound()}
 /* とっくん：パートナーと べんきょう（UMAは 出ない・1日の 回数に 入らない） */
 function startDrill(subj){clearTimeout(timer);ensureDay();if(drillLeft()<=0){careMsg=`とっくんは 1日 ${DRILLCAP}回まで。また あした いっしょに やろう！`;beep('ng');render();return}S.subj=subj;tab='care';drillSync();S.drl.n++;S.drl.tot=(S.drl.tot||0)+1;careMsg='';gains=[];const u=byId(S.partner);
  B={uma:u,re:false,dan:null,qs:makeRound(false).slice(0,5),rvMode:false,drill:1,i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now(),hide:Math.floor(Math.random()*9973)};B.hintLeft=B.E.hint;if(S.subj==='kuku'&&S.diff===0){B.dan=((S.kd||0)+8)%9;B.qs=B.qs.slice(0,5)}save();newQ();render();topQ();beep('start')}
-function start(rvMode){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${DCAP}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;tab='go';beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
+function start(rvMode){clearTimeout(timer);ensureDay();if(dcLeft(S.subj,S.diff)<=0){homeMsg=`${SUB(S.subj).n}の ${DIFF[S.diff].s}は きょう もう ${dcapOf(S.diff)}回 やったよ。ほかの きょうかや むずかしさに ちょうせん しよう！`;over=null;B=null;tab='go';beep('ng');render();return}dcUse(S.subj,S.diff);homeMsg='';gains=[];const qz=S.subj==='umaq',u=qz?pick(UMA.filter(x=>x.r<3)):pickUma(S.area,S.diff);
  B={uma:u,re:!qz&&!!(S.esc&&S.esc.id===u.id),dan:null,qs:makeRound(!!rvMode),rvMode:!!rvMode,i:0,pts:0,streak:0,res:[],lv0:lvOf(S.subj),fixed:0,lv0p:plv(S.partner),lvup:0,hintLeft:0,E:effOf(),retryUsed:0,shieldUsed:0,dbl:0,t0:Date.now(),hide:Math.floor(Math.random()*9973)};B.hintLeft=B.E.hint;B.pts=B.E.start;if(qz){B.qz=1;B.pts=0}if(S.subj==='kuku'&&S.diff===0)B.dan=((S.kd||0)+8)%9;save();newQ();render();topQ();beep('start')}
 function next(){clearTimeout(timer);if(!B)return;B.i++;if(B.i>=B.qs.length)finish();else{newQ();render();topQ()}}
 function topQ(){const q=B&&B.qs[B.i];const penny=q&&(q.type==='wr'||((q.type==='num'||q.type==='hs')&&S.inp==='pen'));if(penny&&matchMedia('(orientation:portrait)').matches){const el=document.querySelector('.qcard');if(el){const y=el.getBoundingClientRect().top+scrollY-8;scrollTo(0,Math.max(0,y));return}}scrollTo(0,0)}
 function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
- if(!ok&&E.retry>B.retryUsed&&!B.rtq){B.retryUsed++;B.rtq=1;B.cheer='わざ！ もう一回 チャンス！';if(q.type==='ch'&&chosen)B.rm.push(chosen);B.input='';if(B.h){B.h.ans=B.h.ans.map(()=>'');B.h.cur={r:'a',c:q.n-1}}if(B.w)B.w.strokes=[];if(B.n){B.n.strokes=[];B.n.read=null}beep('retry');render();return}
+ if(!ok&&E.retry>B.retryUsed&&!B.rtq){B.retryUsed++;B.rtq=1;B.cheer='わざ！ もう一回 チャンス！';if(q.type==='ch'&&chosen)B.rm.push(chosen);B.input='';if(B.h){clearTimeout(hTimer);B.h.ans=B.h.ans.map(()=>'');B.h.cur={r:'a',c:q.n-1};B.h.pend=null;B.h.last=null}if(B.w){B.w.strokes=[];B.w.redo=0}if(B.n){B.n.strokes=[];B.n.read=null}beep('retry');render();return}
  B.chosen=chosen;B.msg=msg||'';const same=x=>x.s===S.subj&&x.q.key===q.key;let sk='';
  if(ok&&q.m&&q.m.op==='genso'&&EBY[q.m.sym]){const e=EBY[q.m.sym];if(!S.el[e[1]]){S.el[e[1]]=1;if(!B.msg)B.msg=`げんそカード「${e[1]} ${e[2]}」を ゲット！ 図かんの「げんそ ずかん」で 見られるよ`;setTimeout(()=>beep('coin'),500)}else S.el[e[1]]++}
  if(B.qz){if(ok){B.streak++;B.last=Math.max(1,Math.round(DIFF[S.diff].p*.2));S.sc.umaq=(S.sc.umaq||0)+1;B.praise=pick(PRAISE);B.cheer=pick(['ナイス！','くわしいね！','UMAはかせだ！']);B.pts+=B.last}else{B.streak=0;B.praise=pick(OSHII);B.cheer='ドンマイ！'}}
  else{
-  if(ok){B.streak++;B.last=DIFF[S.diff].p+pBonus()+(E.stat||0)+(B.streak>=3?(B.streak-2)*5+E.streak:0);S.sc[S.subj]=(S.sc[S.subj]||0)+1;S.bestStreak=Math.max(S.bestStreak||0,B.streak);
+  if(ok){if(q.type==='wr'||((q.type==='num'||q.type==='hs')&&S.inp==='pen'))cnt('pen');B.streak++;B.last=DIFF[S.diff].p+pBonus()+(E.stat||0)+(B.streak>=3?(B.streak-2)*5+E.streak:0);S.sc[S.subj]=(S.sc[S.subj]||0)+1;S.bestStreak=Math.max(S.bestStreak||0,B.streak);
    if(E.home&&S.area===E.home){B.last+=5;sk='すみかの 力 +5'}if(E.night&&(S.area==='are'||S.area==='sora'||S.area==='machi')){B.last+=4;sk='夜の 力 +4'}if(E.double&&!B.dbl){B.dbl=1;B.last*=2;sk='わざ！ 点が 2ばい'}
    if(B.thk&&!E.wise)B.last=Math.ceil(B.last/2);
    {const lu=giveX(S.partner,(q.rv?2:1)*(E.xp?2:1)*(DIFF[S.diff].rw.xp||1));if(lu)B.lvup=lu}
@@ -1026,23 +1059,26 @@ function judge(ok,chosen,msg){if(!B||B.fb)return;const q=B.qs[B.i],E=B.E;
  B.res.push(ok);logA(q,ok,chosen);B.fb=ok?'o':'x';beep(ok?(B.streak>=5?'streak':B.streak>=3?'ok3':B.streak===2?'ok2':'ok'):'ng');if(sk==='shield')setTimeout(()=>beep('shield'),250);else if(sk)setTimeout(()=>beep('power'),200);
  if(B.w){B.w.reveal=true;B.w.anim=null}
  const v=window.GFX&&window.GFX.current();if(v&&v.kind==='strip'){if(v.setLevel)v.setLevel(Math.min(3,B.streak));if(v.setProgress&&!B.qz)v.setProgress(B.pts/need(B.uma))}
- save();render();if(ok)timer=setTimeout(next,B.msg?2000:1000)}
+ /* 保存は 少し あとで まとめて（タップの 反応を 先に する）。正かいの あとは すぐ つぎへ（タップすれば もっと 早く すすめる） */
+ saveSoon();render();if(ok)timer=setTimeout(next,B.msg?1500:650)}
 function logA(q,ok,a){S.log=S.log||[];const m=q.m&&q.m.op==='x'?q.m.a:undefined;S.log.push({t:Date.now(),s:S.subj,d:S.diff,o:ok?1:0,k:String(q.key||'').slice(0,40),sh:String(q.show||'').replace(/<[^>]+>/g,'').slice(0,40),a:a==null?'':String(a).slice(0,16),ad:q.type==='hs'?(q.add?1:0):undefined,m});if(S.log.length>900)S.log=S.log.slice(-900)}
 function finish(){
  if(B.drill){const cor=B.res.filter(Boolean).length,nq=B.qs.length,id=S.partner,u=byId(id);const math=MATHS.includes(S.subj);const k=math?'p':'w';const stUp=addStat(id,k,cor);const eUp=cor===nq?addStat(id,'e',3):0;const food=cor;S.food+=food;let bond=0;if(cor>=nq-1){bond=1;const un=giveF(id,1);if(un>=0)B.unl=un}
   const fav=favOf(id)===S.subj;if(fav&&cor>=3){addStat(id,k,2);giveF(id,1);bond++}
-  S.rl=(S.rl||[]).concat({t:Date.now(),s:S.subj,d:S.diff,c:cor,n:nq,g:0,u:'',dr:1}).slice(-150);stampToday();const bd=checkBadges();save();clearRound();
+  S.rl=(S.rl||[]).concat({t:Date.now(),s:S.subj,d:S.diff,c:cor,n:nq,g:0,u:'',dr:1}).slice(-150);stampToday();mUp('drill',1);const bd=checkBadges();save();clearRound();
   over={k:'drill',cor,nq,food,bond,sk:k,stUp,eUp,fav,gains:gains.slice(),badges:bd,unl:B.unl};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);return}
- if(B.qz){const cor=B.res.filter(Boolean).length,nq=B.qs.length,food=cor>=1?1:0,xp=cor>=Math.ceil(nq/2)?1:0;S.food+=food;S.runs++;if(xp)giveX(S.partner,1);S.rl=(S.rl||[]).concat({t:Date.now(),s:'umaq',d:S.diff,c:cor,n:nq,g:0,u:''}).slice(-150);stampToday();mUp('round',1);const bd=checkBadges();save();clearRound();over={k:'quiz',cor,nq,food,xp,gains:gains.slice(),badges:bd};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);return}
+ if(B.qz){const cor=B.res.filter(Boolean).length,nq=B.qs.length,food=cor>=1?1:0,xp=cor>=Math.ceil(nq/2)?1:0;S.food+=food;S.runs++;if(xp)giveX(S.partner,1);S.rl=(S.rl||[]).concat({t:Date.now(),s:'umaq',d:S.diff,c:cor,n:nq,g:0,u:''}).slice(-150);stampToday();mUp('round',1);mUp('subj2',S.subj);const bd=checkBadges();save();clearRound();over={k:'quiz',cor,nq,food,xp,gains:gains.slice(),badges:bd};gains=[];B=null;render();setTimeout(()=>beep(cor===nq?'win':'ok'),150);return}
  const rank0=rankOf();const u=B.uma,got=B.pts>=need(u),cor=B.res.filter(Boolean).length,rw=DIFF[S.diff].rw,food=Math.round((cor*rw.c+(got?rw.cap:0)+(cor===B.qs.length?rw.pf:0))*(B.E.food?1.5:1))+(B.E.food2||0),hk=S.subj+S.diff;
  S.food+=food;S.runs++;let unlock=-1,dup=false;
  if(got){dup=!!S.cap[u.id];S.cap[u.id]=(S.cap[u.id]||0)+1;if(dup)unlock=giveF(u.id,3);else S.f[u.id]=0;if(S.esc&&S.esc.id===u.id)S.esc=null}
  else if(!S.cap[u.id]){const n=S.esc&&S.esc.id===u.id?(S.esc.n||0)+1:0;S.esc=n>=2?null:{id:u.id,area:S.area,n}}
- stampToday();mUp('round',1);
+ stampToday();mUp('round',1);mUp('subj2',S.subj);mUp('area2',S.area);if(S.diff>=2)mUp('hard',1);if(S.diff>=3)mUp('sup',1);if(got){mUp('catch',1);if(!dup)mUp('newuma',1)}
+ /* バッジ用の きろく：行った エリア・★★★★を やった きょうか・1日の 回数と きょうかの 数 */
+ {S.av=S.av||{};S.av[S.area]=1;if(S.diff>=3){S.supSub=S.supSub||{};S.supSub[S.subj]=1}dcSync();const ks=Object.keys(S.dc.n).filter(k=>S.dc.n[k]>0);if(new Set(ks.map(k=>k.slice(0,-1))).size>=5&&!(S.cnt&&S.cnt.day5))cnt('day5');if(ks.reduce((a,k)=>a+S.dc.n[k],0)>=10&&!(S.cnt&&S.cnt.day10))cnt('day10')}
  /* そだてる：ステータス・すきな きょうか・おねがい */
  {const id=S.partner,k=MATHS.includes(S.subj)?'p':'w';const up=addStat(id,k,cor);if(cor===B.qs.length)addStat(id,'e',3);const stn=STN.find(x=>x[0]===k);if(up)gains.push(['lv',`${nameOf(id)}の ${stn[1]}が Lv${up} に なった！`,stn[2]]);
   if(favOf(id)===S.subj&&cor>=3){const un=giveF(id,1);addStat(id,k,2);gains.push(['rv',`${nameOf(id)}の すきな「${SUB(S.subj).n}」！ なつき<ruby>度<rt>ど</rt></ruby> +1 ボーナス${un>=0?'・新しい すがたに なったよ':''}`,'♥ +1']);if(un>=0&&!B.unl)B.unl=un}
-  const rq=reqSync();if(!rq.done&&rq.subj===S.subj&&cor>=3){rq.done=1;S.reqN=(S.reqN||0)+1;const it=byId(id).it;S.items[it]=(S.items[it]||0)+1;const un=giveF(id,1);addStat(id,'e',3);gains.push(['rv',`おねがい クリア！ ${nameOf(id)}が よろこんで ${ITN[it]}を くれた${un>=0?'・新しい すがたに なったよ':''}`,'♥ +1']);if(un>=0&&!B.unl)B.unl=un}}
+  const rq=reqSync();if(!rq.done&&rq.subj===S.subj&&cor>=3){rq.done=1;S.reqN=(S.reqN||0)+1;mUp('req',1);const it=byId(id).it;S.items[it]=(S.items[it]||0)+1;const un=giveF(id,1);addStat(id,'e',3);gains.push(['rv',`おねがい クリア！ ${nameOf(id)}が よろこんで ${ITN[it]}を くれた${un>=0?'・新しい すがたに なったよ':''}`,'♥ +1']);if(un>=0&&!B.unl)B.unl=un}}
  {const now=new Date(),h=now.getHours(),wd=now.getDay();if(S.diff>=2)cnt('hard');if(S.diff>=3){cnt('sup');if(cor===B.qs.length)cnt('suppf')}if(h<9)cnt('morning');if(h>=19)cnt('night');if(wd===0||wd===6)cnt('weekend');if(S.area==='are'||S.area==='machi')cnt('nightArea');if(got&&B.re)cnt('recap');if(B.dan!=null&&cor===B.qs.length){S.kdOk[B.dan]=1;cnt('kuku9')}}
  {const ks=Object.keys(ITN),drop=[pick(ks)];for(let i=0;i<B.E.item+(rw.it||0);i++)drop.push(pick(ks));if(cor===B.qs.length)drop.push(pick(ks));if(got)drop.push(u.it);drop.forEach(k=>S.items[k]=(S.items[k]||0)+1);cnt('items',drop.length);gains.push(['itm',`おみやげ：${drop.map(k=>ITN[k]).join('・')}`,''])}
  if(B.lvup){const sk=SK.filter(s=>s[0]<=B.lvup&&s[0]>B.lv0p),pn=nameOf(S.partner);gains.push(['lv',`${pn}が Lv${B.lvup} に なった！${sk.length?` わざ「${sk.map(s=>s[1]).join('・')}」を おぼえた！`:''}`,''])}
@@ -1060,7 +1096,43 @@ function finish(){
  save();clearRound();over={k:'res',u,got,food,cor,nq,short:need(u)-B.pts,dup,unlock,re:B.re,gains:gains.slice(),sug,ng,t:Date.now(),badges:bd,hide:B.hide||0};gains=[];B=null;render()}
 
 /* ===================== 手書き：かん字 ===================== */
-let penAt=-1e9;
+/* ===================== ペンで 書く：共通の しくみ =====================
+   ・線は「ふえた ぶんだけ」かきたす（1本 かく たびに ぜんぶ かきなおすと、画数が ふえるほど ペンが おくれる）
+   ・ペンを つかって いる ときは、手の ひらが さわっても 線に しない／画面を うごかさない／ボタンを おさない
+   ・書いて いる 間は 3Dを 止めて、ペンの うごきを さいゆうせんに する */
+let penAt=-1e9,penDown=false,penSeen=false,inkOffT=null;
+const bigTouch=e=>e.pointerType==='touch'&&penSeen&&(e.width>46||e.height>46);
+/* 手の ひら かも しれない タッチ（ペンが 下りて いる・はなして すぐ・ペンを つかう 子の 大きな せっしょく） */
+const palmish=e=>e.pointerType==='touch'&&(penDown||performance.now()-penAt<450||(bigTouch(e)&&performance.now()-penAt<4000));
+/* ペンが 画面に ふれて いるかを どこでも おぼえる（ボタンを ペンで おして いる ときの 手の ひらも むしする ため） */
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){penSeen=true;penDown=true;penAt=performance.now()}},true);
+for(const t of['pointerup','pointercancel'])document.addEventListener(t,e=>{if(e.pointerType==='pen'){penDown=false;penAt=performance.now()}},true);
+function inkBusy(on){clearTimeout(inkOffT);const H=document.documentElement;
+ if(on){if(!H.classList.contains('inking'))H.classList.add('inking');if(window.GFX&&GFX.hold)GFX.hold(true)}
+ else inkOffT=setTimeout(()=>{H.classList.remove("inking");if(window.GFX&&GFX.hold)GFX.hold(false)},1200)}
+/* 書いて いる 間（と その すぐ あと）は、手の ひらで 画面が スクロール しない ように する */
+document.addEventListener('touchmove',e=>{if(e.cancelable&&document.documentElement.classList.contains('inking'))e.preventDefault()},{passive:false});
+/* o: can()＝今 書いて よいか / list()＝線の ならび / map(x,y,rect)＝画面の 点→きろくする 点 / px(p,W,H)＝きろく→画面 / style(ctx,W,H) / start(p,e)＝線を 作って かえす / end(s)＝1本 書きおわり / full()＝ぜんぶ かきなおす / changed()＝線が へった とき */
+function inkPad(cv,o){if(!cv||cv.dataset.b)return;cv.dataset.b=1;let cur=null,pid=null,ptype='',rect=null,drawn=0,raf=0,usedPen=false;
+ const P=e=>o.map(e.clientX-rect.left,e.clientY-rect.top,rect);
+ const flush=()=>{raf=0;if(!cur||!rect)return;const x=cv.getContext('2d'),dpr=window.devicePixelRatio||1,W=rect.width,H=rect.height;x.setTransform(dpr,0,0,dpr,0,0);o.style(x,W,H);x.lineCap=x.lineJoin='round';x.beginPath();const a=Math.max(0,drawn-1),p0=o.px(cur[a],W,H);x.moveTo(p0[0],p0[1]);for(let i=a+1;i<cur.length;i++){const q=o.px(cur[i],W,H);x.lineTo(q[0],q[1])}if(cur.length===1)x.lineTo(p0[0]+.1,p0[1]);x.stroke();drawn=cur.length};
+ const later=()=>{if(!raf)raf=requestAnimationFrame(flush)};
+ /* 手の ひらで ついた 線を とりのぞく */
+ const dropPalm=()=>{const L=o.list(),now=performance.now();let n=0;for(let i=L.length-1;i>=0;i--)if(L[i]._palm||(L[i]._touch&&now-L[i]._touch<1500)){L.splice(i,1);n++}if(n){if(o.changed)o.changed();else o.full()}};
+ cv.addEventListener('pointerdown',e=>{if(!o.can())return;const pen=e.pointerType==='pen',now=performance.now();
+  if(pen){if(cur&&ptype!=='pen'){cur._palm=1;cur=null;pid=null}/* ペンより 先に ついた 手の ひら */dropPalm();penSeen=true;usedPen=true;penDown=true;penAt=now}
+  else if(e.pointerType==='touch'){if(palmish(e)||(usedPen&&now-penAt<8000))return}
+  if(cur)return;/* もう 1本 書いて いる とちゅう（2本目の ゆびは つかわない） */
+  e.preventDefault();rect=cv.getBoundingClientRect();pid=e.pointerId;ptype=e.pointerType;try{cv.setPointerCapture(pid)}catch(_){}
+  const s=o.start(P(e),e);if(!s){pid=null;if(pen)penDown=false;return}
+  /* ペンを つかう 子の ゆびの 線は「手の ひら かも」と おぼえて おき、つぎに ペンが 下りたら けす */
+  if(e.pointerType==='touch'){s._touch=now;if(penSeen)s._palm=1}
+  cur=s;drawn=0;inkBusy(true);later()});
+ cv.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==pid)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():null;if(evs&&evs.length)for(const ev of evs)cur.push(P(ev));else cur.push(P(e));if(e.pointerType==='pen')penAt=performance.now();later()});
+ const end=e=>{if(!cur||e.pointerId!==pid)return;const s=cur;cur=null;pid=null;if(e.pointerType==='pen'){penDown=false;penAt=performance.now()}if(raf){cancelAnimationFrame(raf);raf=0}inkBusy(false);o.end(s,e)};
+ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+ requestAnimationFrame(o.full);new ResizeObserver(()=>o.full()).observe(cv)}
 function drawW(){const cv=document.getElementById('wc');if(!cv||!B||!B.w)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.strokeStyle='#e2d6b8';x.lineWidth=1.5;x.setLineDash([6,6]);x.beginPath();x.moveTo(W/2,0);x.lineTo(W/2,H);x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();x.setLineDash([]);
  const q=B.qs[B.i],ref=REF[q.ch];
@@ -1071,36 +1143,81 @@ function drawW(){const cv=document.getElementById('wc');if(!cv||!B||!B.w)return;
  if(B.w.reveal){ref.forEach((r,i)=>line(r.p,i===B.w.bad?'#e5484d':'#b7e3c3',W*.07))}
  B.w.strokes.forEach(s=>line(s,'#24323b',W*.065));
  const c=document.getElementById('wcount');if(c)c.textContent=B.w.strokes.length}
-function bindW(){const cv=document.getElementById('wc');if(!cv||cv.dataset.b)return;cv.dataset.b=1;let cur=null;const P=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100,performance.now()]};
- cv.addEventListener('pointerdown',e=>{if(!B||!B.w||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}cur=[P(e)];B.w.strokes.push(cur);if(window.GFX&&GFX.slow)GFX.slow(true);drawW();beep('write')});
- cv.addEventListener('pointermove',e=>{if(!cur)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of(evs.length?evs:[e]))cur.push(P(ev));drawW()});
- const end=()=>{cur=null;if(window.GFX&&GFX.slow)GFX.slow(false)};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
- cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});requestAnimationFrame(drawW);new ResizeObserver(drawW).observe(cv)}
+function bindW(){inkPad(document.getElementById('wc'),{can:()=>!!(B&&B.w&&!B.fb),list:()=>B.w.strokes,
+ map:(x,y,r)=>[x/r.width*100,y/r.height*100,performance.now()],px:(p,W,H)=>[p[0]/100*W,p[1]/100*H],
+ style:(x,W)=>{x.strokeStyle='#24323b';x.lineWidth=W*.065},
+ start:pt=>{/* まちがえた あとの 書きなおし：書きはじめたら 前の 字は 自どうで きえる */if(B.w.redo){B.w.redo=0;B.w.strokes=[];drawW()}const s=[pt];B.w.strokes.push(s);const c=document.getElementById('wcount');if(c)c.textContent=B.w.strokes.length;beep('write');return s},
+ end:()=>drawW(),full:drawW})}
 /* ===================== 手書き：数字 ===================== */
 function drawN(){const cv=document.getElementById('nc');if(!cv||!B||!B.n)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
  x.strokeStyle='#e2d6b8';x.setLineDash([6,6]);x.lineWidth=1.5;x.beginPath();x.moveTo(0,H*.5);x.lineTo(W,H*.5);x.stroke();x.setLineDash([]);
  x.strokeStyle='#2f7fd8';x.lineWidth=Math.max(5,W*.03);x.lineCap=x.lineJoin='round';B.n.strokes.forEach(s=>{x.beginPath();s.forEach((p,i)=>{i?x.lineTo(p[0]/100*H,p[1]/100*H):x.moveTo(p[0]/100*H,p[1]/100*H)});if(s.length===1)x.lineTo(s[0][0]/100*H+.1,s[0][1]/100*H);x.stroke()})}
 let nTimer=null;
-function bindN(){const cv=document.getElementById('nc');if(!cv||cv.dataset.b)return;cv.dataset.b=1;let cur=null;/* たても よこも 同じ ものさし（高さ=100）で はかる。形が ゆがまない */const P=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.height*100,(e.clientY-r.top)/r.height*100]};
- cv.addEventListener('pointerdown',e=>{if(!B||!B.n||B.fb)return;if(e.pointerType==='pen')penAt=performance.now();if(e.pointerType==='touch'&&performance.now()-penAt<1500)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(nTimer);cur=[P(e)];B.n.strokes.push(cur);if(window.GFX&&GFX.slow)GFX.slow(true);drawN()});
- cv.addEventListener('pointermove',e=>{if(!cur)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of(evs.length?evs:[e]))cur.push(P(ev));drawN()});
- const end=()=>{if(!cur)return;cur=null;if(window.GFX&&GFX.slow)GFX.slow(false);clearTimeout(nTimer);nTimer=setTimeout(()=>{if(!B||!B.n)return;const d=readNumber(B.n.strokes);B.n.read=d;const el=document.getElementById('nread');if(el)el.textContent=d==null?'もう一ど 書いてね':`「${d}」かな？ よければ「答える」、ちがったら「けす」で 書きなおしてね`;syncSlot()},380)};
- cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});requestAnimationFrame(drawN);new ResizeObserver(drawN).observe(cv)}
+/* 書きおわって 少し したら 読む */
+function nRead(){clearTimeout(nTimer);nTimer=setTimeout(()=>{if(!B||!B.n)return;const d=B.n.strokes.length?readNumber(B.n.strokes):null;B.n.read=d;const el=document.getElementById('nread');if(el)el.textContent=!B.n.strokes.length?'ここに 数字を 書いてね':d==null?'もう一ど 書いてね':`「${d}」かな？ よければ「答える」、ちがったら「けす」で 書きなおしてね`;syncSlot()},380)}
+function bindN(){/* たても よこも 同じ ものさし（高さ=100）で はかる。形が ゆがまない */
+ inkPad(document.getElementById('nc'),{can:()=>!!(B&&B.n&&!B.fb),list:()=>B.n.strokes,
+ map:(x,y,r)=>[x/r.height*100,y/r.height*100],px:(p,W,H)=>[p[0]/100*H,p[1]/100*H],
+ style:(x,W)=>{x.strokeStyle='#2f7fd8';x.lineWidth=Math.max(5,W*.03)},
+ start:pt=>{clearTimeout(nTimer);const s=[pt];B.n.strokes.push(s);return s},
+ end:()=>{drawN();nRead()},changed:()=>{drawN();nRead()},full:drawN})}
 /* 書いた ものを いますぐ 読んで スロットに 入れる（答えるボタンを すぐ おしても、さいごの 数字が おちない ように） */
 function nFlush(){if(!B||!B.n)return;clearTimeout(nTimer);if(B.n.strokes.length){B.n.read=readNumber(B.n.strokes)}if(B.n.read!=null)nCommit()}
 function nCommit(){if(!B||!B.n||B.n.read==null)return;const q=B.qs[B.i],str=String(B.n.read);if(q.type==='hs'){B.h.cur={r:'a',c:q.n-1};B.h.dir=-1;for(let i=str.length-1;i>=0;i--)typeDigit(str[i])}else{for(const ch of str)typeDigit(ch)}B.n.strokes=[];B.n.read=null;drawN();const el=document.getElementById('nread');if(el)el.textContent='つづきを 書くか、「答える」を おしてね';beep('stroke')}
+/* ===================== 筆算：答えの はこに ペンで そのまま 書く =====================
+   紙と 同じ ように、はこの 中に 数字を 書くと その はこに 入る。はこの 外（まわり・上の メモの はこ）に 書いた 線は メモと して のこる */
+let hTimer=null;
+function hGeo(){const cv=document.getElementById('hc');if(!cv)return null;const r=cv.getBoundingClientRect();return{W:r.width,H:r.height,cells:[...document.querySelectorAll('.hs .ans')].map((b,i)=>{const q=b.getBoundingClientRect();return{c:i,x:q.left-r.left,y:q.top-r.top,w:q.width,h:q.height}})}}
+function drawH(){const cv=document.getElementById('hc');if(!cv||!B||!B.h)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.lineCap=x.lineJoin='round';
+ const ln=(s,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();s.forEach((p,i)=>{i?x.lineTo(p[0]*W,p[1]*H):x.moveTo(p[0]*W,p[1]*H)});if(s.length===1)x.lineTo(s[0][0]*W+.1,s[0][1]*H);x.stroke()};
+ (B.h.ink||[]).forEach(s=>ln(s,'#2f7fd8',3.6));if(B.h.pend)B.h.pend.s.forEach(s=>ln(s,'#24323b',5.5))}
+function hFinal(){clearTimeout(hTimer);if(!B||!B.h||!B.h.pend)return;const h=B.h,p=h.pend;h.pend=null;const cv=document.getElementById('hc'),W=cv?cv.clientWidth:1,H=cv?cv.clientHeight:1,g=p.geo;
+ const bt=document.querySelectorAll('.hs .ans')[p.c];if(bt)bt.classList.remove('wr');
+ if(p.s.length&&g){const d=readDigit(p.s.map(s=>s.map(q=>[(q[0]*W-g.x)/g.h*100,(q[1]*H-g.y)/g.h*100])));
+  if(d==null){toast('うまく 読めなかったよ。はこの 中に もう一ど 書いてね');beep('ng')}else{h.ans[p.c]=String(d);h.last={c:p.c,s:p.s,t:performance.now()};beep('stroke')}}
+ syncHs();drawH()}
+function hFlush(){if(B&&B.h&&B.h.pend)hFinal()}
+function bindH(){const cv=document.getElementById('hc');let geo=null,ansS=false,t0=0,p0=[0,0];
+ inkPad(cv,{can:()=>!!(B&&B.h&&!B.fb&&S.inp==='pen'),list:()=>B.h.ink,
+ map:(x,y,r)=>[x/r.width,y/r.height],px:(p,W,H)=>[p[0]*W,p[1]*H],
+ style:x=>{x.strokeStyle=ansS?'#24323b':'#2f7fd8';x.lineWidth=ansS?5.5:3.6},
+ start:(pt,e)=>{geo=hGeo();const h=B.h,X=pt[0]*geo.W,Y=pt[1]*geo.H,m=5;t0=performance.now();p0=[e.clientX,e.clientY];const s=[pt];
+  const cell=geo.cells.find(c=>X>=c.x-m&&X<=c.x+c.w+m&&Y>=c.y-m&&Y<=c.y+c.h+m);
+  if(!cell){ansS=false;h.ink.push(s);return s}
+  ansS=true;clearTimeout(hTimer);if(h.pend&&h.pend.c!==cell.c)hFinal();
+  if(!h.pend){/* 読んだ すぐ あとに 同じ はこへ もう 1本 → 前の 線と いっしょに 読みなおす（5 や 7 の 2画目） */const L=h.last;h.pend=L&&L.c===cell.c&&performance.now()-L.t<1400?{c:cell.c,s:L.s.slice()}:{c:cell.c,s:[]};h.last=null;const bt=document.querySelectorAll('.hs .ans')[cell.c];if(bt)bt.classList.add('wr');if(h.pend.s.length)drawH()}
+  h.pend.geo=cell;h.pend.s.push(s);return s},
+ end:(s,e)=>{const h=B.h;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;s.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+  const tap=performance.now()-t0<350&&Math.hypot(e.clientX-p0[0],e.clientY-p0[1])<8&&(x1-x0)*geo.W<8&&(y1-y0)*geo.H<8;
+  if(tap){/* ちょんと さわった だけ：線に しないで、下の ボタン（上の 数字の しるし）へ わたす */
+   if(ansS){h.pend.s.pop();if(!h.pend.s.length){const bt=document.querySelectorAll('.hs .ans')[h.pend.c];if(bt)bt.classList.remove('wr');h.pend=null}else hTimer=setTimeout(hFinal,650)}else{const i=h.ink.indexOf(s);if(i>=0)h.ink.splice(i,1)}
+   drawH();cv.style.pointerEvents='none';const el=document.elementFromPoint(e.clientX,e.clientY);cv.style.pointerEvents='';const b=el&&el.closest&&el.closest('[data-a="hst"]');if(b)doAct(b);return}
+  if(ansS)hTimer=setTimeout(hFinal,650);drawH()},
+ changed:drawH,full:drawH})}
 function typeDigit(v){const q=B.qs[B.i];if(q.type==='hs'){const h=B.h,c=h.cur;if(c.r==='a'){h.ans[c.c]=v;const d=h.dir||-1;const nc=c.c+d;if(nc>=0&&nc<q.n)h.cur={r:'a',c:nc}}else{h.memo[c.c]=v;h.cur={r:'a',c:q.n-1}}syncHs()}else{if(B.input.length<6)B.input=(B.input==='0'?'':B.input)+v;syncSlot()}}
 function delDigit(){const q=B.qs[B.i];if(q.type==='hs'){const h=B.h;let i=h.ans.findIndex(v=>v!=='');if(i<0){h.cur={r:'a',c:q.n-1};return}h.ans[i]='';h.cur={r:'a',c:i};syncHs()}else{B.input=B.input.slice(0,-1);syncSlot()}}
 function syncSlot(){const s=document.getElementById('slot');if(s){const pend=B.n&&B.n.read!=null&&S.inp==='pen'?String(B.n.read):'';s.innerHTML=(esc(B.input)||(pend?'':'？'))+(pend?`<span class="pend">${esc(pend)}</span>`:'');s.className='box'+(B.input||pend?' full':'')}}
 function syncHs(){document.querySelectorAll('.hs .ans').forEach((b,i)=>{b.textContent=B.h.ans[i];b.classList.toggle('cur',B.h.cur.r==='a'&&B.h.cur.c===i)});document.querySelectorAll('.hs .memo').forEach((b,i)=>{b.textContent=B.h.memo[i];b.classList.toggle('cur',B.h.cur.r==='m'&&B.h.cur.c===i)})}
 /* 小さな お知らせ（下に 出て すぐ きえる） */
-let toastT=null;function toast(msg){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';document.body.appendChild(el)}el.textContent=msg;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),1800)}
-function submit(){const q=B.qs[B.i];if(q.type==='hs'){const v=B.h.ans.join('');if(!v){toast(S.inp==='pen'&&B.n&&B.n.strokes.length?'うまく 読めなかったよ。「けす」を おして、もう一ど ていねいに 書いてね':'答えの はこに 数字を 入れてね');beep('ng');return}judge(parseInt(v,10)===q.ans,v)}else{if(B.input===''){toast(S.inp==='pen'&&B.n&&B.n.strokes.length?'うまく 読めなかったよ。「けす」を おして、もう一ど ていねいに 書いてね':'数字を 入れてから「答える」を おしてね');beep('ng');return}judge(parseInt(B.input,10)===q.ans,B.input)}}
+let toastT=null;function toast(msg,ms=1800){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';document.body.appendChild(el)}el.textContent=msg;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),ms)}
+function submit(){const q=B.qs[B.i];if(q.type==='hs'){const v=B.h.ans.join('');if(!v){toast(S.inp==='pen'?'答えの はこの 中に、ペンで 数字を 書いてね':'答えの はこに 数字を 入れてね');beep('ng');return}judge(parseInt(v,10)===q.ans,v)}else{if(B.input===''){toast(S.inp==='pen'&&B.n&&B.n.strokes.length?'うまく 読めなかったよ。「けす」を おして、もう一ど ていねいに 書いてね':'数字を 入れてから「答える」を おしてね');beep('ng');return}judge(parseInt(B.input,10)===q.ans,B.input)}}
 
 /* ===================== さわった とき ===================== */
 /* オーバーレイの そとを タップしたら とじる（けっか・図かん・バッジ など） */
 document.addEventListener('click',e=>{if(!over||!e.target.classList||!e.target.classList.contains('over'))return;if(['det','edet','bdet','badge','res','quiz','pin','drill'].includes(over.k)){const bl=(over.k==='res'||over.k==='quiz'||over.k==='drill')&&over.badges&&over.badges.length?over.badges:null;over=bl?{k:'badge',list:bl,back:null}:(over.back||null);beep(bl?'badge':'close');render()}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+/* ===================== タップの 反応を 早く =====================
+   たんけん中の ボタンは、ゆびや ペンを「はなした しゅん間」に うごかす（click を まつと 少し おくれる／ペン先が すべると きかない ことが ある）。
+   その あとに とどく click は すてる（同じ タップで 2回 うごかない ように）。ペンで 書いて いる 手の ひらの タッチは むしする */
+const FAST=new Set(['ch','k','del','ok','next','nok','ndel','nundo','nclr','wundo','wclr','word','wok','hc','hst','think','hint','hundo','hclr']);
+let tapP=null,swallowT=0,swX=0,swY=0;
+document.addEventListener('pointerdown',e=>{if(!B||over||!e.target.closest)return;const b=e.target.closest('[data-a]');if(!b||b.disabled||!FAST.has(b.dataset.a))return;if(e.pointerType==='mouse'&&e.button!==0)return;if(tapP&&tapP.el)tapP.el.classList.remove('pr');tapP={id:e.pointerId,el:b,x:e.clientX,y:e.clientY,type:e.pointerType,palm:palmish(e)};if(!tapP.palm)b.classList.add('pr')},true);
+const tapEnd=(e,ok)=>{const p=tapP;if(!p||p.id!==e.pointerId)return;tapP=null;p.el.classList.remove('pr');if(!ok)return;swallowT=performance.now()+450;swX=e.clientX;swY=e.clientY;if(p.palm||!document.contains(p.el)||p.el.disabled)return;const r=p.el.getBoundingClientRect(),m=p.type==='pen'?14:8;if(e.clientX<r.left-m||e.clientX>r.right+m||e.clientY<r.top-m||e.clientY>r.bottom+m)return;doAct(p.el)};
+document.addEventListener('pointerup',e=>tapEnd(e,true),true);document.addEventListener('pointercancel',e=>tapEnd(e,false),true);
+/* 同じ タップから とどく click だけを すてる（場所が 近い もの）。べつの ボタンを すぐ おした ときは すてない */
+document.addEventListener('click',e=>{if(performance.now()<swallowT&&Math.hypot(e.clientX-swX,e.clientY-swY)<40){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)doAct(b)});
+function doAct(b){const a=b.dataset.a,v=b.dataset.v;
  if(a==='tab'){if(v==='admin'&&!adminOK){tab='admin'}else tab=v;careMsg='';noteMsg='';beep('tab');render();scrollTo(0,0);return}
  if(a==='snd'){S.snd=!S.snd;save();render();beep('tap');return}
  if(a==='area'||a==='subj'){S[a]=v;homeMsg='';save();beep(a==='area'?'page':'pop');render();return}
@@ -1108,7 +1225,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='start'||a==='again'){over=null;start();return}
  if(a==='revgo'){/* にがてタブから：その きょうかで、きょう まだ できる むずかしさを えらぶ（いまの むずかしさ → にがてを 出した むずかしさ → ほか） */
   const mine=S.ng.filter(x=>x.s===v);if(!mine.length)return;const cands=[S.diff,...mine.map(x=>x.d),0,1,2,3].filter((d,i,a)=>d!=null&&a.indexOf(d)===i);const d=cands.find(d=>dcLeft(v,d)>0);
-  if(d==null){noteMsg=`${SUB(v).n}は きょう ぜんぶの むずかしさを ${DCAP}回ずつ やったよ。リベンジは また あした！`;beep('ng');render();return}
+  if(d==null){noteMsg=`${SUB(v).n}は きょう ぜんぶの むずかしさを やりきったよ。リベンジは また あした！`;beep('ng');render();return}
   S.subj=v;S.diff=d;noteMsg='';save();over=null;tab='go';start(true);return}
  if(a==='setd'){S.diff=+v;save();over=null;render();return}
  if(a==='close'){if(over&&(over.k==='res'||over.k==='quiz'||over.k==='drill')&&over.badges&&over.badges.length){const list=over.badges;over={k:'badge',list,back:null};beep('badge');render();return}if(over&&over.k==='badge'&&badgeQ.length){over={k:'badge',b:badgeQ.shift(),back:over.back||null};beep('badge');render();return}over=over&&over.back?over.back:null;beep('close');render();return}
@@ -1127,11 +1244,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='det'){over={k:'det',id:v};if(S.cap[v])cnt('det');beep('pop');render();return}
  if(a==='say'){cnt('say');if(B){const q=B.qs[B.i];const t=(q.ask||'').replace(/<[^>]+>/g,'')+' '+(q.html||'').replace(/<rt>[^<]*<\/rt>/g,'').replace(/<[^>]+>/g,' ').replace(/[？]/g,'？');speak(t+(q.type==='ch'&&!q.svg?' '+q.ch.join('、'):''))}return}
  /* そだてる */
- if(a==='pat'){if(B)return;const id=S.partner,t0=dkey();if(S.pat.d!==t0)S.pat={d:t0,n:0};let un=-1;if(S.pat.n<3){addStat(id,'e',2);S.pat.n++;cnt('pat');un=giveF(id,1);giveX(id,1);careMsg=pick(['くすぐったいよ〜','うれしい！ ありがとう','もっと なでて！','ふわふわ でしょ？']);beep('pat');setTimeout(()=>cry(id),300)}else{careMsg='もう まんぞく みたい。また あした なでてね';beep('full')}const v3=window.GFX&&window.GFX.current();if(v3&&v3.pat)v3.pat();save();if(un>=0){over={k:'unlock',id,v:un};setTimeout(()=>beep('unlock'),300)}render();if(un<0)badgeTick();return}
+ if(a==='pat'){if(B)return;const id=S.partner,t0=dkey();if(S.pat.d!==t0)S.pat={d:t0,n:0};let un=-1;if(S.pat.n<3){addStat(id,'e',2);S.pat.n++;cnt('pat');mUp('pat',1);un=giveF(id,1);giveX(id,1);careMsg=pick(['くすぐったいよ〜','うれしい！ ありがとう','もっと なでて！','ふわふわ でしょ？']);beep('pat');setTimeout(()=>cry(id),300)}else{careMsg='もう まんぞく みたい。また あした なでてね';beep('full')}const v3=window.GFX&&window.GFX.current();if(v3&&v3.pat)v3.pat();save();if(un>=0){over={k:'unlock',id,v:un};setTimeout(()=>beep('unlock'),300)}render();if(un<0)badgeTick();return}
  if(a==='feed'||a==='feedz'){const id=a==='feedz'?v:S.partner,mode=a==='feedz'?'1':v,cost=feedCost(id),left=feedLeft(id);const setMsg=t=>{if(a==='feedz'){over.msg=t}else careMsg=t};
   if(left<cost){setMsg('おなか いっぱい！ また あしたね');beep('tap');render();return}
-  if(heart(id)>=MAXH){const want=mode==='1'?cost:Math.min(cost*FEEDTIMES,Math.floor(S.food/cost)*cost),n=Math.min(want,Math.floor(left/cost)*cost);if(n<cost||S.food<n){setMsg(S.food<cost?`えさが たりないよ（${cost}こ ひつよう）`:'きょうは もう おなか いっぱい');render();return}S.food-=n;addFed(id,n);cnt('feed');addStat(id,'e',n/cost);const lu=giveX(id,n/cost);S.fed[id]=dkey();setMsg(lu?`Lv${lu} に なった！ 力が みなぎる！`:pick(['もぐもぐ… 力が ついてきた！','おなか いっぱい！ もっと つよく なるぞ']));beep(lu?'lvup':'feed');save();render();badgeTick();return}
-  if(S.food<cost){setMsg(`えさが たりないよ（ハート1つ分に ${cost}こ ひつよう）`);beep('tap');render();return}const hh=heart(id),units=Math.max(1,Math.min(Math.floor(left/cost),mode==='1'?1:Math.min(Math.floor(S.food/cost),TH[hh]-(S.f[id]||0)))),n=units*cost;S.food-=n;addFed(id,n);cnt('feed');addStat(id,'e',units);const un=giveF(id,units);S.fed[id]=dkey();setMsg(un>=0?'':pick(['もぐもぐ… おいしそう！','うれしそうに とびはねた！','元気が 出てきた！','もっと ほしそうに こっちを 見てる']));beep('feed');const v3=window.GFX&&window.GFX.current();if(v3&&v3.pat)v3.pat();if(un>=0){over={k:'unlock',id,v:un,back:a==='feedz'?{k:'det',id}:null};setTimeout(()=>beep('unlock'),200);setTimeout(()=>cry(id),900)}save();render();if(un<0)badgeTick();return}
+  if(heart(id)>=MAXH){const want=mode==='1'?cost:Math.min(cost*FEEDTIMES,Math.floor(S.food/cost)*cost),n=Math.min(want,Math.floor(left/cost)*cost);if(n<cost||S.food<n){setMsg(S.food<cost?`えさが たりないよ（${cost}こ ひつよう）`:'きょうは もう おなか いっぱい');render();return}S.food-=n;addFed(id,n);cnt('feed');mUp('feed',1);addStat(id,'e',n/cost);const lu=giveX(id,n/cost);S.fed[id]=dkey();setMsg(lu?`Lv${lu} に なった！ 力が みなぎる！`:pick(['もぐもぐ… 力が ついてきた！','おなか いっぱい！ もっと つよく なるぞ']));beep(lu?'lvup':'feed');save();render();badgeTick();return}
+  if(S.food<cost){setMsg(`えさが たりないよ（ハート1つ分に ${cost}こ ひつよう）`);beep('tap');render();return}const hh=heart(id),units=Math.max(1,Math.min(Math.floor(left/cost),mode==='1'?1:Math.min(Math.floor(S.food/cost),TH[hh]-(S.f[id]||0)))),n=units*cost;S.food-=n;addFed(id,n);cnt('feed');mUp('feed',1);addStat(id,'e',units);const un=giveF(id,units);S.fed[id]=dkey();setMsg(un>=0?'':pick(['もぐもぐ… おいしそう！','うれしそうに とびはねた！','元気が 出てきた！','もっと ほしそうに こっちを 見てる']));beep('feed');const v3=window.GFX&&window.GFX.current();if(v3&&v3.pat)v3.pat();if(un>=0){over={k:'unlock',id,v:un,back:a==='feedz'?{k:'det',id}:null};setTimeout(()=>beep('unlock'),200);setTimeout(()=>cry(id),900)}save();render();if(un<0)badgeTick();return}
  if(a==='give'){const id=S.partner,u=byId(id);if(!(S.items[v]>0))return;S.items[v]--;cnt('give');addStat(id,'e',2);const fav=v===u.it,un=giveF(id,fav?4:1),lu=giveX(id,fav?3:1);S.fed[id]=dkey();careMsg=(fav?`${ITN[v]}は 大すき！ なつき<ruby>度<rt>ど</rt></ruby>が ぐんと 上がった！`:`${ITN[v]}を 食べた。おいしそう！`)+(lu?` Lv${lu} に なった！`:'');beep('give');if(fav)setTimeout(()=>cry(id),350);if(lu)setTimeout(()=>beep('lvup'),600);if(un>=0){over={k:'unlock',id,v:un};setTimeout(()=>beep('unlock'),300)}save();render();if(un<0)badgeTick();return}
  if(a==='room'){S.room=v;beep('room');save();render();return}
  if(a==='look'){if(S.look[S.partner]!==+v)cnt('look');S.look[S.partner]=+v;beep('tap');save();render();badgeTick();return}
@@ -1151,10 +1268,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='reset'){if(confirm('ほんとうに さいしょから やりなおしますか？ UMAや きろくは ぜんぶ きえます。')&&confirm('もう一度 かくにん：ぜんぶ けして よいですか？')){S=fresh();save();adminOK=false;tab='go';render()}return}
  /* たんけん中 */
  if(!B)return;const q=B.qs[B.i];
- if(a==='ch'){if(B.fb)return;if(B.qAt&&performance.now()-B.qAt<400)return;/* 前の もんだいの 2どおしを ふせぐ */const ok=v===q.ans;const choice=q.ch.find(c=>c===v);if(choice==null)return;judge(ok,v);return}
+ if(a==='ch'){if(B.fb)return;if(B.qAt&&performance.now()-B.qAt<220)return;/* 前の もんだいの 2どおしを ふせぐ */const ok=v===q.ans;const choice=q.ch.find(c=>c===v);if(choice==null)return;judge(ok,v);return}
  if(a==='k'){if(B.fb)return;typeDigit(v);beep('tap');return}
  if(a==='del'){if(B.fb)return;delDigit();return}
- if(a==='ok'){if(B.fb)return;if(B.n&&S.inp==='pen')nFlush();submit();return}
+ if(a==='ok'){if(B.fb)return;if(q.type==='hs'&&S.inp==='pen'&&B.h.pend)hFlush();else if(B.n&&S.inp==='pen')nFlush();submit();return}
  if(a==='hc'){if(B.fb)return;const c=+b.dataset.c;B.h.cur={r:b.dataset.r,c};if(b.dataset.r==='a')B.h.dir=c===0?1:(c===q.n-1?-1:B.h.dir||-1);/* 左はしを タップしたら 左から 右へ、右はしなら 右から 左へ */syncHs();return}
  if(a==='hst'){if(B.fb)return;const c=+b.dataset.c;B.h.st[c]=!B.h.st[c];b.classList.toggle('st',B.h.st[c]);return}
  if(a==='npen'){S.inp='pen';save();render();return}
@@ -1166,17 +1283,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='next'){next();return}
  if(a==='hint'){if(!B.fb&&B.hintLeft>0){const w=(q.ch||[]).filter(c=>c!==q.ans&&!B.rm.includes(c));if(w.length>0){B.rm.push(pick(w));B.hintLeft--;B.cheer='わざ！ まちがいを 1つ けしたよ';beep('hint');render()}}return}
  if(a==='think'){if(!B.fb){B.thk=1;cnt('think');B.tip=thinkOf(q);if(q.type==='wr'&&B.w){B.w.guide=true;const qi=B.i;setTimeout(()=>{if(B&&B.i===qi&&B.w&&!B.fb&&S.diff>0){B.w.guide=false;drawW()}},3000)}beep('think');render()}return}
- if(a==='wundo'){B.w.strokes.pop();drawW();return}
- if(a==='wclr'){B.w.strokes=[];beep('erase');drawW();return}
+ if(a==='wundo'){B.w.redo=0;B.w.strokes.pop();drawW();return}
+ if(a==='hundo'){if(B.fb)return;const h=B.h;clearTimeout(hTimer);if(h.pend){h.pend.s.pop();if(h.pend.s.length)hTimer=setTimeout(hFinal,650);else{const bt=document.querySelectorAll('.hs .ans')[h.pend.c];if(bt)bt.classList.remove('wr');h.pend=null}}else if(h.ink.length)h.ink.pop();else delDigit();drawH();return}
+ if(a==='hclr'){if(B.fb)return;const h=B.h;clearTimeout(hTimer);h.pend=null;h.last=null;h.ink=[];h.ans=h.ans.map(()=>'');h.memo=h.memo.map(()=>'');h.st=h.st.map(()=>false);h.cur={r:'a',c:q.n-1};beep('erase');render();return}
+ if(a==='wclr'){B.w.redo=0;B.w.strokes=[];beep('erase');drawW();return}
  if(a==='word'){if(B.fb)return;B.w.anim=performance.now();drawW();beep('stroke');return}
  if(a==='wok'){if(B.fb)return;if(!B.w.strokes.length){const h=document.getElementById('whint');if(h)h.textContent='ペンで 字を 書いてね';return}
   const r=checkW(q.ch,B.w.strokes,S.diff);
   if(r.ok){judge(true,'',r.msg);return}
-  if(B.w.tries<1){B.w.tries++;B.w.bad=r.bad;const h=document.getElementById('whint');if(h)h.innerHTML=r.msg+'<br>もう一ど 書きなおして みよう（ぜんぶ けして）';beep('ng');B.w.guide=true;drawW();setTimeout(()=>{if(B&&B.w&&!B.fb&&S.diff>0){B.w.guide=false;drawW()}},2500);return}
+  if(B.w.tries<1){B.w.tries++;B.w.bad=r.bad;const h=document.getElementById('whint');if(h)h.innerHTML=r.msg+'<br>もう一ど 書いて みよう（書きはじめると 前の 字は きえるよ）';beep('ng');B.w.guide=true;B.w.redo=1;drawW();setTimeout(()=>{if(B&&B.w&&!B.fb&&S.diff>0){B.w.guide=false;drawW()}},2500);return}
   judge(false,'',r.msg);return}
-});
+}
 document.addEventListener('keydown',e=>{if(!B||over)return;if(/^[0-9]$/.test(e.key)){const q=B.qs[B.i];if(q.type==='num'||q.type==='hs'){typeDigit(e.key)}}else if(e.key==='Backspace'){delDigit()}else if(e.key==='Enter'){if(B.fb==='x')next();else submit()}});
-function alertBox(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function alertBox(t){toast(t,2600)}
 document.addEventListener('visibilitychange',()=>{if(window.GFX){if(document.hidden)window.GFX.pause();else window.GFX.resume()}});
 /* 3D の 画めんを タップ → なでる */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('.home3d,.pet3d');if(h&&!B&&tab!=='go'){const btn=document.querySelector('[data-a=pat]');if(btn)btn.click()}});
