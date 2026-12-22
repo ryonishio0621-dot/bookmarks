@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mulberry } from './core.js?v=70da868f';
+import { mulberry } from './core.js?v=af2e4ad9';
 
 /* 向き：顔は +x、上は +y、右は +z。地面は y=0
    E=だ円体, C=カプセル（先ぼそり）, Bx=かどの まるい はこ。m:1 で 左右に うつす、sub:1 で けずる、k=なめらかさ */

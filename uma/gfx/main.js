@@ -5,17 +5,19 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=70da868f';
-import { buildCreature } from './creature.js?v=70da868f';
-import { buildEnv } from './env.js?v=70da868f';
-import { buildHide } from './hide.js?v=70da868f';
-import { buildElem } from './elem.js?v=70da868f';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=af2e4ad9';
+import { buildCreature } from './creature.js?v=af2e4ad9';
+import { buildEnv } from './env.js?v=af2e4ad9';
+import { buildHide } from './hide.js?v=af2e4ad9';
+import { buildElem } from './elem.js?v=af2e4ad9';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
 /* 画面ごとの 重さの せってい：strip（もんだい中）と home は かるく、encounter（出会い）と viewer（図かん）は きれいに */
 const Q={pr:DPR,shadow:1024,bloom:true,res:48,thumbRes:30,prOf:{strip:Math.min(DPR,1.25),home:Math.min(DPR,1.5),encounter:DPR,viewer:DPR,elem:DPR},shellOf:{strip:.5,home:.6,encounter:.8,viewer:.8},resOf:{strip:36,home:40,encounter:48,viewer:48}};
-const lowEnd=/iPhone|iPod/.test(navigator.userAgent)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+/* iPadの Safariは コアが 8こ 未満だと いつも「4」と 答える（6コアの iPad mini なども 4）。iPadは コア数では きめず、おそい ときだけ 下の しくみ（コマ落ちで 画質を 下げる）に まかせる */
+const isPad=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const lowEnd=window.__lowEnd!=null?!!window.__lowEnd:(/iPhone|iPod/.test(navigator.userAgent)||(!isPad&&navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4));
 if(lowEnd){Q.shadow=768;Q.bloom=false;Q.prOf={strip:1,home:1,encounter:Math.min(DPR,1.5),viewer:Math.min(DPR,1.5),elem:Math.min(DPR,1.5)};Q.shellOf={strip:.4,home:.5,encounter:.6,viewer:.6};Q.resOf={strip:32,home:36,encounter:40,viewer:40}}
 function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Q.pr);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
  R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();GFX.ok=false;window.dispatchEvent(new Event('gfx-lost'))});
