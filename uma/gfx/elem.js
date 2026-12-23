@@ -1,6 +1,6 @@
 /* げんそ の CG：すがた（金ぞくの かたまり・気体の ガラスかん・えき体・けっしょう）と、原子の 中（ようし・でんし） */
 import * as THREE from 'three';
-import { TEX, mulberry, canvasTex } from './core.js?v=900eee88';
+import { TEX, mulberry, canvasTex } from './core.js?v=73d0f6c7';
 
 const C=c=>new THREE.Color(c);
 /* でこぼこの かたまり */
@@ -53,14 +53,14 @@ function sample(spec,upd){const G0=new THREE.Group();const G=new THREE.Group();G
 
 /* 原子の 中：まん中に ようし（赤）と ちゅうせいし（はい色）。まわりを でんし（青）が かいそうごとに まわる */
 function atom(spec,upd){const G=new THREE.Group();const R=mulberry(spec.z*13+1);const sh=spec.sh;const Z=spec.z;const N=Math.max(0,spec.mass-Z);
- const show=Math.min(Z+N,64);const nr=.11;const rad=nr*Math.cbrt(show)*1.05+.02;
+ const show=Math.min(Z+N,spec.nmax||64);/* かく つぶの 数（多い ときは へらす。へらした ことは 画めんの 文で 知らせる） */const nr=.11;const rad=nr*Math.cbrt(show)*1.05+.02;
  const pm=new THREE.MeshStandardMaterial({color:'#ff6b8a',roughness:.45,emissive:'#5a1020',emissiveIntensity:.3}),nm=new THREE.MeshStandardMaterial({color:'#aab6cc',roughness:.5});
  const sg=new THREE.SphereGeometry(nr,14,10);const ip=new THREE.InstancedMesh(sg,pm,Math.max(1,Math.round(show*Z/(Z+N||1)))),inn=new THREE.InstancedMesh(sg,nm,Math.max(1,show-ip.count));
  const M=new THREE.Matrix4();const pts=[];for(let i=0;i<show;i++){let v;do{v=new THREE.Vector3(R()*2-1,R()*2-1,R()*2-1)}while(v.length()>1);pts.push(v.multiplyScalar(rad-nr*.5))}pts.sort((a,b)=>a.length()-b.length());
  let a=0,b=0;pts.forEach((v,i)=>{M.makeTranslation(v.x,v.y,v.z);if(i%2===0&&a<ip.count)ip.setMatrixAt(a++,M);else if(b<inn.count)inn.setMatrixAt(b++,M);else ip.setMatrixAt(a++,M)});ip.count=a;inn.count=b;ip.instanceMatrix.needsUpdate=true;inn.instanceMatrix.needsUpdate=true;
  const nuc=new THREE.Group();nuc.add(ip);if(b>0)nuc.add(inn);G.add(nuc);const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.glow(),color:'#ff9ab0',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.setScalar(rad*5+.6);G.add(glow);
  const r0=rad+.6,step=.5;const SHC=['#6fd3ff','#8ef0a0','#ffe66d','#ffb070','#ff8fb8','#c9a3ff','#7ff0e8'];const eg=new THREE.SphereGeometry(.095,12,8);const rings=[];
- sh.forEach((n,i)=>{const r=r0+i*step;const grp=new THREE.Group();grp.rotation.set((R()-.5)*1.1,R()*6.3,(R()-.5)*.6);const tor=new THREE.Mesh(new THREE.TorusGeometry(r,.018,6,96),new THREE.MeshBasicMaterial({color:SHC[i%7],transparent:true,opacity:.6}));grp.add(tor);
+ sh.forEach((n,i)=>{const r=r0+i*step;const grp=new THREE.Group();grp.rotation.set((R()-.5)*1.1,R()*6.3,(R()-.5)*.6);const tor=new THREE.Mesh(new THREE.TorusGeometry(r,.018,6,96),new THREE.MeshBasicMaterial({color:SHC[i%7],transparent:true,opacity:.6}));tor.rotation.x=Math.PI/2;/* 輪を 電子の 回る 面（x-z）に そろえる */grp.add(tor);
   const em=new THREE.MeshStandardMaterial({color:SHC[i%7],emissive:SHC[i%7],emissiveIntensity:.55,roughness:.35});const im=new THREE.InstancedMesh(eg,em,n);grp.add(im);G.add(grp);rings.push({grp,im,n,r,sp:(1.6-i*.17)*(i%2?-1:1),ph:R()*6.3})});
  upd.push(t=>{for(const q of rings){for(let j=0;j<q.n;j++){const a=q.ph+t*q.sp+j/q.n*Math.PI*2;M.makeTranslation(Math.cos(a)*q.r,0,Math.sin(a)*q.r);q.im.setMatrixAt(j,M)}q.im.instanceMatrix.needsUpdate=true}nuc.rotation.y=t*.3;nuc.rotation.x=Math.sin(t*.5)*.2});
  const rmax=r0+(sh.length-1)*step+.2;const s=1.7/rmax;G.scale.setScalar(s);G.position.y=1.0;G.userData.radius=rmax*s;return G}

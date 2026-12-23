@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=900eee88';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=900eee88';
-import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=900eee88';
-import { REG, regReset, shade, sstep } from './creutil.js?v=900eee88';
-import { quad, biped, ape } from './crea.js?v=900eee88';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=900eee88';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=900eee88';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=900eee88';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=73d0f6c7';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=73d0f6c7';
+import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=73d0f6c7';
+import { REG, regReset, shade, sstep } from './creutil.js?v=73d0f6c7';
+import { quad, biped, ape } from './crea.js?v=73d0f6c7';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=73d0f6c7';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=73d0f6c7';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=73d0f6c7';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
