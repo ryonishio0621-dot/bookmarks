@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=0b7454c9';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=0b7454c9';
-import { apeH, bipedH, quadH } from './creh.js?v=0b7454c9';
-import { quad, biped, ape } from './crea.js?v=0b7454c9';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=0b7454c9';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=0b7454c9';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=0b7454c9';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=1e74a07f';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=1e74a07f';
+import { apeH, bipedH, quadH } from './creh.js?v=1e74a07f';
+import { REG, regReset, shade, sstep } from './creutil.js?v=1e74a07f';
+import { quad, biped, ape } from './crea.js?v=1e74a07f';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=1e74a07f';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=1e74a07f';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=1e74a07f';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
@@ -24,21 +25,53 @@ function polyGeo(pts,order){const P=order?order.map(i=>pts[i]):pts;const c=[0,0,
 /* 点の 列に そった おび（ひれ・ぬの） dir=はばの 向き */
 function stripGeo(A2,B2){const pos=[],idx=[];for(let i=0;i<A2.length;i++){pos.push(...A2[i],...B2[i]);if(i<A2.length-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
 function featherShape(len,w){const f=new THREE.Shape();f.moveTo(0,w*.25);f.quadraticCurveTo(len*.5,w*.75,len,0);f.quadraticCurveTo(len*.55,-w*.75,0,-w*.3);f.closePath();return f}
+/* つばさ：平らな 板に しない。先へ 行くほど 後ろへ そらせ、後ろの ふちは まるく まく。
+   うでの 骨（かた→ひじ→手首）と 指の 骨を つけ、羽は 3れつ（風切り羽・おおい羽・小さい 羽）に かさねる */
+const wingZ=(x,y)=>{const c=Math.max(0,Math.min(1.5,(.36-y)/.55));return-(.15*x*x+.17*c*c*(.4+.6*Math.min(1,x*1.4)))};
+const wpt=(L,x,y,dz=0)=>[L*(wingZ(x,y)+dz),y*L,-x*L];
+const boneLine=(L,a,b,n=4,dz=0)=>{const o=[];for(let i=0;i<=n;i++){const t=i/n;o.push(wpt(L,a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,dz))}return o};
+const mergeCol=list=>{const pos=[],col=[];for(const g of list){pos.push(...g.attributes.position.array);col.push(...g.attributes.color.array)}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('color',new THREE.Float32BufferAttribute(col,3));o.computeVertexNormals();return o};
 function wingMesh(kind,span,col,col2){const s=new THREE.Shape();const L=span;
- if(kind==='bat'){s.moveTo(0,0);s.lineTo(L*.25,L*.3);s.lineTo(L*.6,L*.36);s.lineTo(L*1.0,L*.3);s.quadraticCurveTo(L*.82,L*.1,L*.78,-L*.02);s.quadraticCurveTo(L*.6,L*.06,L*.52,-L*.1);s.quadraticCurveTo(L*.38,0,L*.27,-L*.16);s.quadraticCurveTo(L*.14,-L*.08,0,-L*.18);s.closePath()}
+ if(kind==='bat'){/* まく：前の ふち（うで）と 後ろの ふち（指の 間の たるみ）の 間を あみ目で はる */
+  const lead=[[0,0],[.25,.3],[.6,.36],[1,.3]],trP=[[0,-.18],[.14,-.08],[.27,-.16],[.38,0],[.52,-.1],[.6,.06],[.78,-.02],[.82,.1],[1,.3]],tr=[];
+  for(let k=0;k+2<trP.length;k+=2){const a=trP[k],c=trP[k+1],b=trP[k+2];for(let q=0;q<8;q++){const t=q/8,u=1-t;tr.push([u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]])}}tr.push([1,.3]);
+  const yAt=(pl,x)=>{for(let i=0;i<pl.length-1;i++)if(x<=pl[i+1][0]||i===pl.length-2){const a=pl[i],b=pl[i+1],t=Math.max(0,Math.min(1,(x-a[0])/((b[0]-a[0])||1e-6)));return a[1]+(b[1]-a[1])*t}return 0};
+  const NU=32,NV=5,pos=[],cl=[],idx=[],cc=new THREE.Color(col),cL=cc.clone().lerp(new THREE.Color('#ffffff'),.14),cD=cc.clone().multiplyScalar(.6);
+  /* 指の 骨の そばは こく（まくの あつみ） */
+  const fing=[[1,.3],[.78,-.02],[.52,-.1]],dF=(x,y)=>{let m=9;for(const e of fing){const ax=e[0]-.6,ay=e[1]-.36,l=ax*ax+ay*ay,t=Math.max(0,Math.min(1,((x-.6)*ax+(y-.36)*ay)/l));m=Math.min(m,Math.hypot(x-.6-ax*t,y-.36-ay*t))}return m};
+  for(let i=0;i<=NU;i++){const x=i/NU,yl=yAt(lead,x),yt=yAt(tr,x);for(let q=0;q<=NV;q++){const v=q/NV,y=yl+(yt-yl)*v;pos.push(x*L,y*L,L*wingZ(x,y));const k=cD.clone().lerp(cL,Math.min(1,.12+v*.95)).multiplyScalar(.82+.18*Math.min(1,dF(x,y)/.07));cl.push(k.r,k.g,k.b)}}
+  for(let i=0;i<NU;i++)for(let q=0;q<NV;q++){const a=i*(NV+1)+q,b=a+NV+1;idx.push(a,a+1,b,b,a+1,b+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.setIndex(idx);g.computeVertexNormals();g.rotateY(Math.PI/2);
+  const mesh=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.62,side:DS,transparent:true,opacity:.96,sheen:.5,sheenColor:new THREE.Color('#fff')}));mesh.castShadow=true;
+  const bm=new THREE.MeshStandardMaterial({color:cc.clone().multiplyScalar(.5),roughness:.7});const addB=(pts,r0,r1,seg=6)=>{const t=new THREE.Mesh(taperTube(pts,r0,r1,seg,7),bm);t.castShadow=true;mesh.add(t)};
+  addB([...boneLine(L,[0,0],[.25,.3],2),...boneLine(L,[.25,.3],[.6,.36],2).slice(1)],L*.05,L*.024,8);
+  for(const e of fing)addB(boneLine(L,[.6,.36],e,4),L*.02,L*.006);addB(boneLine(L,[.25,.3],[.27,-.16],3),L*.016,L*.006);
+  for(const[q,r]of[[[.25,.3],.036],[[.6,.36],.03]]){const sp=new THREE.Mesh(new THREE.SphereGeometry(L*r,10,8),bm);sp.position.set(...wpt(L,q[0],q[1]));mesh.add(sp)}
+  const cw=new THREE.Mesh(new THREE.ConeGeometry(L*.022,L*.11,7),new THREE.MeshStandardMaterial({color:'#efe6d2',roughness:.4}));const wp=wpt(L,.6,.36);cw.position.set(wp[0],wp[1]+L*.06,wp[2]);mesh.add(cw);
+  return mesh}
  else if(kind==='moth'){s.moveTo(0,0);s.quadraticCurveTo(L*.5,L*.55,L*1.0,L*.25);s.quadraticCurveTo(L*.9,-L*.1,L*.55,-L*.2);s.quadraticCurveTo(L*.7,-L*.5,L*.45,-L*.6);s.quadraticCurveTo(L*.1,-L*.45,0,-L*.15);s.closePath()}
  else if(kind==='insect'){s.moveTo(0,0);s.quadraticCurveTo(L*.4,L*.3,L*1.0,L*.16);s.quadraticCurveTo(L*1.08,0,L*.9,-L*.1);s.quadraticCurveTo(L*.4,-L*.16,0,-L*.04);s.closePath()}
- else{ /* 羽：1まい ずつの 羽を かさねる */
-  const geos=[];const base=new THREE.Shape();base.moveTo(0,0);base.quadraticCurveTo(L*.35,L*.34,L*.8,L*.26);base.quadraticCurveTo(L*.6,L*.06,L*.42,-L*.1);base.quadraticCurveTo(L*.15,-L*.14,0,-L*.16);base.closePath();const bg=new THREE.ShapeGeometry(base,6);bg.translate(0,0,.012);geos.push(bg);
-  const n=9;for(let i=0;i<n;i++){const t=i/(n-1);const ang=.22-t*.72;const rootX=L*(.14+.6*t),rootY=L*(.1-.02*t);const len=L*(.4+.3*t);const w=L*(.14-.03*t);const g=new THREE.ShapeGeometry(featherShape(len,w),5);g.rotateZ(ang);g.translate(rootX,rootY,-.005*i);geos.push(g)}
-  /* 小さい 羽の 列（かたの 近く） */
-  for(let i=0;i<6;i++){const t=i/5;const g=new THREE.ShapeGeometry(featherShape(L*.22,L*.1),4);g.rotateZ(-.5-t*.3);g.translate(L*(.12+.5*t),L*(.16+.04*t),.02);geos.push(g)}
-  const cc=new THREE.Color(col),cd=col2?new THREE.Color(col2):cc.clone().multiplyScalar(.72);const cols=geos.map((g,gi)=>gi===0?cc.clone().multiplyScalar(.8):gi<=n?cc.clone().lerp(cd,.25+(gi-1)/(n-1)*.6):cc.clone());const merged=mergeGeos(geos,cols);
-  const m2=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.8,side:DS,sheen:.3,sheenColor:new THREE.Color('#fff')});merged.rotateY(Math.PI/2);const mesh2=new THREE.Mesh(merged,m2);mesh2.castShadow=true;return mesh2}
+ else{ /* 羽の つばさ */
+  const geos=[],cc=new THREE.Color(col),cd=col2?new THREE.Color(col2):cc.clone().multiplyScalar(.62),cl=cc.clone().lerp(new THREE.Color('#ffffff'),.2);
+  const fe=(len,w,ang,rx,ry,z,c0,c1,tilt=.3)=>{const g=new THREE.ShapeGeometry(featherShape(len,w),6).toNonIndexed();const P=g.attributes.position,C=new Float32Array(P.count*3);
+   for(let i=0;i<P.count;i++){const u=Math.max(0,Math.min(1,P.getX(i)/len)),v=P.getY(i)/w,k=c0.clone().lerp(c1,u*u),sh=1-.22*Math.max(0,-v)-.1*(1-u);C[i*3]=k.r*sh;C[i*3+1]=k.g*sh;C[i*3+2]=k.b*sh;P.setZ(i,v*w*tilt)}
+   g.setAttribute('color',new THREE.BufferAttribute(C,3));g.rotateZ(ang);g.translate(rx*L,ry*L,z*L);const Q=g.attributes.position;for(let i=0;i<Q.count;i++)Q.setZ(i,Q.getZ(i)+L*wingZ(Q.getX(i)/L,Q.getY(i)/L));geos.push(g)};
+  const armY=x=>x<.28?x/.28*.2:.2+(Math.min(x,.72)-.28)/.44*.045;
+  /* 風切り羽：手の 先（外がわ）は 長く 外へ、うでの 下は 後ろへ */
+  const NP=9;for(let i=0;i<NP;i++){const t=i/(NP-1);fe(L*(.44+.2*t)*(1-.1*Math.max(0,t-.78)/.22),L*.1,-1.02+.76*t,.56+.14*t,.215,-.004*i,cc,cd)}
+  const NS=9;for(let i=0;i<NS;i++){const t=i/(NS-1),x=.05+.5*t;fe(L*(.3+.12*t),L*.115,-1.5+.42*t,x,armY(x)-.015,-.004*(NS-i)-.04,cc,cd.clone().lerp(cc,.3))}
+  /* おおい羽（2れつ）と かたの 小さい 羽 */
+  for(let i=0;i<11;i++){const t=i/10,x=.05+.66*t;fe(L*(.17+.05*t),L*.095,-1.42+.95*t*t,x,armY(x)-.005,.012+.001*i,cl.clone().lerp(cc,.5),cc)}
+  for(let i=0;i<9;i++){const t=i/8,x=.04+.6*t;fe(L*.105,L*.075,-1.3+.7*t*t,x,armY(x)+.012,.026+.001*i,cl,cl.clone().lerp(cc,.6),.2)}
+  for(let i=0;i<2;i++)fe(L*(.15-.03*i),L*.06,.1-.25*i,.6,.25-.02*i,.03,cc,cd,.2);
+  const merged=mergeCol(geos);
+  const m2=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.8,side:DS,sheen:.3,sheenColor:new THREE.Color('#fff')});merged.rotateY(Math.PI/2);const mesh2=new THREE.Mesh(merged,m2);mesh2.castShadow=true;
+  /* うで（羽の つけ根の あつみ） */
+  const arm=new THREE.Mesh(taperTube([wpt(L,0,0,.01),wpt(L,.14,.105,.012),wpt(L,.28,.2,.012),wpt(L,.45,.226,.01),wpt(L,.6,.242,.008),wpt(L,.74,.225,.004)],L*.062,L*.022,10,8),new THREE.MeshStandardMaterial({color:cl.clone().lerp(cc,.35),roughness:.9}));arm.castShadow=true;mesh2.add(arm);
+  return mesh2}
  const g=new THREE.ShapeGeometry(s,8);g.rotateY(Math.PI/2);
  const m=new THREE.MeshPhysicalMaterial({color:new THREE.Color(col),roughness:kind==='insect'?.2:.7,side:DS,transparent:true,opacity:kind==='insect'?.5:.92,sheen:.4,sheenColor:new THREE.Color('#fff')});
  const mesh=new THREE.Mesh(g,m);mesh.castShadow=kind!=='insect';
- if(kind==='bat'){const bones=new THREE.Group();for(const [ex,ey] of [[.25,.3],[.6,.36],[1,.3]]){const t=taperTube([[0,0,0],[0,ey*L*.5,-ex*L*.5],[0,ey*L,-ex*L]],.022,.008,6,6);bones.add(new THREE.Mesh(t,new THREE.MeshStandardMaterial({color:new THREE.Color(col).multiplyScalar(.6),roughness:.8})))}mesh.add(bones)}
  if(kind==='moth'&&col2){for(const[u,v,r]of[[.6,.18,.11],[.42,-.34,.08]]){const c=new THREE.Mesh(new THREE.CircleGeometry(L*r,16),new THREE.MeshBasicMaterial({color:col2,side:DS}));c.rotation.y=Math.PI/2;c.position.set(.012,L*v,-L*u);const c2=new THREE.Mesh(new THREE.CircleGeometry(L*r*.45,12),new THREE.MeshBasicMaterial({color:'#15111a',side:DS}));c2.rotation.y=Math.PI/2;c2.position.set(.02,L*v,-L*u);mesh.add(c,c2);const c3=c.clone();c3.position.x=-.012;mesh.add(c3)}}
  return mesh}
 function cone(len,r,col,o={}){const g=new THREE.ConeGeometry(r,len,8);g.translate(0,len/2,0);const mt=mkMat(o.kind||'bone',col);mt.vertexColors=false;const m=new THREE.Mesh(g,mt);m.castShadow=true;return m}
@@ -57,7 +90,7 @@ function eyeTexHQ(e){const ir=e.ir||52,pr=e.pr||.4,key='eyeh_'+[e.iris,e.sclera|
   /* 下がわを 少し 明るく（光が 入った 感じ） */
   gr=g.createRadialGradient(0,ry*.45,0,0,ry*.45,ry*.7);gr.addColorStop(0,'rgba(255,255,255,.28)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,ry*.95,0,6.2832);g.fill();
   /* どう孔 */
-  g.fillStyle='#070506';g.beginPath();if(e.pupil==='slit')g.ellipse(0,0,ry*pr*.34,ry*.8,0,0,6.2832);else if(e.pupil==='oval')g.ellipse(0,0,ry*pr*.7,ry*pr*1.15,0,0,6.2832);else g.arc(0,0,ry*pr,0,6.2832);g.fill();g.restore()},{srgb:true})}
+  g.fillStyle='#070506';g.beginPath();if(e.pupil==='slit')g.ellipse(0,0,ry*pr*.34,ry*.8,0,0,6.2832);else if(e.pupil==='oval')g.ellipse(0,0,ry*pr*.7,ry*pr*1.15,0,0,6.2832);else if(e.pupil==='bar')g.ellipse(0,0,ry*pr*1.5,ry*pr*.55,0,0,6.2832);else g.arc(0,0,ry*pr,0,6.2832);g.fill();g.restore()},{srgb:true})}
 const HLMAT=new THREE.MeshBasicMaterial({color:'#ffffff'});
 function mergeClaws(list){let nv=0,ni=0;for(const g of list){nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),I=new(nv>65535?Uint32Array:Uint16Array)(ni);let vo=0,io=0;
@@ -65,53 +98,80 @@ function mergeClaws(list){let nv=0,ni=0;for(const g of list){nv+=g.attributes.po
   if(g.index){const a=g.index.array;for(let k=0;k<a.length;k++)I[io+k]=a[k]+vo;io+=a.length}else{for(let k=0;k<p.count;k++)I[io+k]=vo+k;io+=p.count}vo+=p.count;g.dispose()}
  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setIndex(new THREE.BufferAttribute(I,1));return out}
 export function buildCreature(uma,opt={}){
- const build=(uma.o&&uma.o.hq&&AH[uma.tp])||A[uma.tp]||A.quad;let hsh=0;for(const ch of String(uma.id||''))hsh=(hsh*31+ch.charCodeAt(0))>>>0;const rnd=(i)=>{let x=(hsh^(i*0x9e3779b9))>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};const o=Object.assign({rnd},uma.o||{});const spec=build(o);
+ const build=(uma.tp==='ape'&&apeH)||(uma.o&&uma.o.hq&&AH[uma.tp])||A[uma.tp]||A.quad;let hsh=0;for(const ch of String(uma.id||''))hsh=(hsh*31+ch.charCodeAt(0))>>>0;const rnd=(i)=>{let x=(hsh^(i*0x9e3779b9))>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};const o=Object.assign({rnd},uma.o||{});regReset();const spec=build(o);const AZ=spec.noZones?[]:REG.zones.slice(),AHD=REG.heads.slice(),AJ=REG.joints.slice(),APT=REG.paints.slice();
+ /* 頭の 登ろくが ない 形（魚・鳥・ようかい など）は、目の まわりを 自動で 細かく する */
+ if(!spec.noZones&&!AZ.some(z=>z.head)&&!spec.groups.some(G=>G.hq)){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];let rs=0,n=0;for(const e of spec.eyes){if(e.hq||e.old)continue;for(const sg of(e.m?[1,-1]:[1])){const q=[e.p[0],e.p[1],e.p[2]*sg],pad=e.r*3.4;for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],q[k]-pad);mx[k]=Math.max(mx[k],q[k]+pad)}rs+=e.r;n++}}
+  if(n){const r=rs/n,h=Math.max(.0125,Math.min(.024,r*.32));if((mx[0]-mn[0])*(mx[1]-mn[1])*(mx[2]-mn[2])/h**3<8e5)AZ.push({min:mn,max:mx,h,head:1})}}
  /* UMAごとの ついか部品（道具・かざり）。at=きじゅんに する 場所 */
  const AN=spec.anchors;const rel=q=>{const a=q.at&&AN[q.at];if(!a)return q;const r={...q};for(const k of['p','a','b','root'])if(r[k])r[k]=[r[k][0]+a[0],r[k][1]+a[1],r[k][2]+(a[2]||0)];if(r.pts)r.pts=r.pts.map(p=>[p[0]+a[0],p[1]+a[1],p[2]+(a[2]||0)]);return r};
  if(o.xtra)for(const x of o.xtra)spec.extras.push(rel(x));if(o.xeyes)for(const e of o.xeyes)spec.eyes.push(rel(e));
  const look=opt.look||0,res=opt.res||52,withShells=opt.shells!==false,shellMul=opt.shellMul||1;
  const root=new THREE.Group();const upd=[];const sc=spec.scale||1;
  const palette=look===4?.11:0;const hc=c=>palette&&c?hue(c,palette):c;
- const isHQ=spec.groups.some(G=>G.hq),hqBr=isHQ?((spec.anim||{}).breathe??.012):0;
+ const isHQ=true,hqBr=((spec.anim||{}).breathe??.012);
  const matsAnim=isHQ?{...(spec.anim||{}),breathe:0}:(spec.anim||{});const clawBins=new Map();
+ /* 体の ゆれ（シェーダーと 同じ 式）：目を 同じだけ 動かして、体から ずれない ように する。止め絵でも 合う ように 描く 直前に 合わせる */
+ const dispAt=(p,t)=>{const core=matsAnim.core??.4,sw=matsAnim.sway??.04,wv=matsAnim.wave??0,wx=sstep(core,core+1.2,Math.abs(p[0]))+sstep(core,core+1.2,p[1]-.9)*.6;return[sw*wx*Math.sin(t*1.7+p[0]*1.3+p[1])+wv*.3*Math.sin(t*2.2+p[0]*2+1.57),sw*.7*wx*Math.sin(t*1.1+p[0]*.9+1)+wv*Math.sin(t*2.2+p[0]*2)*.5]};
+ const follow=(grp,p0)=>{let last=NaN;const sync=()=>{const t=CLOCK.value;if(t===last)return;last=t;const d=dispAt(p0,t);grp.position.set(p0[0],p0[1]+d[0],p0[2]+d[1]);grp.updateMatrixWorld(true)};grp.traverse(n=>{if(n.isMesh)n.onBeforeRender=sync})};
  /* 本体 */
- for(const G of spec.groups){
-  const _t0=performance.now();const geo=G.hq?sdfGeometryHQ(G.prims,{res,zones:G.zones,thrK:globalThis.__thrK,thrS:globalThis.__thrS,uvScale:G.mat.uvS||1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0}):sdfGeometry(G.prims,{res:G.res?Math.min(res,G.res):res,uvScale:1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0});
+ const dSegP=(x,y,z,a,b)=>{const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],L=ax*ax+ay*ay+az*az||1,t=Math.max(0,Math.min(1,((x-a[0])*ax+(y-a[1])*ay+(z-a[2])*az)/L));return Math.hypot(x-a[0]-ax*t,y-a[1]-ay*t,z-a[2]-az*t)};
+ for(const G of spec.groups){const gi=spec.groups.indexOf(G);
+  /* 細かい はこ：作り手が 指定（G.zones）／頭などの 自動登ろく（体の グループだけ）。数が 多い ときは 少し あらく */
+  let ZN=G.zones||(gi===0&&AZ.length?AZ:null);if(ZN&&!G.zones){const nh=ZN.filter(z=>z.head).length;if(nh>1){const f=1+.28*(nh-1);ZN=ZN.map(z=>z.head?{...z,h:z.h*f}:z)}}
+  const useHQ=!!(G.hq||ZN);let FUR=G.fur,FZ=G.furZones;
+  if(useHQ&&!G.hq&&G.fur&&!G.fur.lenAt){/* 毛：顔は 短く、目・はなの 上は なし。体に そって 後ろへ ながす */
+   const HS=gi===0?AHD:[];FUR={...G.fur,under:.62,comb:G.fur.comb??.55,flow:G.fur.flow||(()=>[-1,-.35,0]),thin:.66,
+    lenAt:(x,y,z)=>{let m=1;for(const H of HS){const d=(H.snout?dSegP(x,y,z,H.c,H.snout):Math.hypot(x-H.c[0],y-H.c[1],z-H.c[2]))/H.R;if(d>2.1)continue;m=Math.min(m,(H.human?.5:.4)+.6*sstep(1.0,2.0,d));
+      for(const e of H.eyes){m*=sstep(e.r*1.2,e.r*2.1,Math.hypot(x-e.p[0],y-e.p[1],z-e.p[2]));if(e.m)m*=sstep(e.r*1.2,e.r*2.1,Math.hypot(x-e.p[0],y-e.p[1],z+e.p[2]))}
+      if(H.nose)m*=sstep(H.noseR*1.1,H.noseR*2.4,Math.hypot(x-H.nose[0],y-H.nose[1],z-H.nose[2]))}return m}};
+   FZ=ZN?ZN.map(z=>({...z,h:z.h*2.4})):null}
+  const _t0=performance.now();const geo=useHQ?sdfGeometryHQ(G.prims,{res,zones:ZN,thrK:globalThis.__thrK,thrS:globalThis.__thrS,uvScale:G.mat.uvS||1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0}):sdfGeometry(G.prims,{res:G.res?Math.min(res,G.res):res,uvScale:1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0});
   let kind=G.mat.kind||'skin';const vcol=!['bark','rock','bone'].includes(kind),furry=!!(G.fur&&withShells);
   /* 色は 頂点に ぬる（材質の 色は 白）。毛の ない はだは 少し こく して ふかみを 出す */
   const hk=c=>{if(!c)return c;const h2=hc(c);if(!vcol||furry||kind==='fur'||kind==='feather'||kind==='ghost')return h2;const k=new THREE.Color(h2);k.r=Math.pow(k.r,1.4);k.g=Math.pow(k.g,1.4);k.b=Math.pow(k.b,1.4);return '#'+k.getHexString()};
   const col=hk(G.mat.col||'#888'),belly=hk(G.mat.belly||G.mat.col||'#888');
-  const CZ={spots:G.mat.spots,stripes:G.mat.stripes,spotColor:hk(G.mat.spotColor),scale:G.mat.scale,b0:G.mat.b0,b1:G.mat.b1,front:G.mat.front,pat:G.mat.pat,pc:hk(G.mat.pc),pc2:hk(G.mat.pc2),ps:G.mat.ps,pk:G.mat.pk,paint:(G.mat.paint||[]).map(q=>({...q,c:hk(q.c)}))};
+  /* 濃淡（自動）：せなかを 少し こく、目の まわりと 関節を こく。作り手の ぬり分け（paint）は その 上に 重ねる */
+  const autoP=[];if(gi===0&&!G.hq&&!G.mat.noShade&&vcol&&kind!=='ghost'){const c0=G.mat.col||'#888';autoP.push({c:shade(c0,.8),top:1,n0:.3,n1:.95,k:.42});
+   for(const H of AHD)for(const e of H.eyes)autoP.push({c:shade(c0,H.human?.82:.6),p:e.p,r:e.r*2.3,f:.6,k:H.human?.35:.5,m:e.m?1:0});
+   for(const j of AJ)autoP.push({c:shade(c0,.74),p:j.p,r:j.r,f:.7,k:.5});for(const q of APT)autoP.push({...q,c:q.c||shade(c0,q.sh??.5)})}
+  const CZ={spots:G.mat.spots,stripes:G.mat.stripes,spotColor:hk(G.mat.spotColor),scale:G.mat.scale,b0:G.mat.b0,b1:G.mat.b1,front:G.mat.front,pat:G.mat.pat,pc:hk(G.mat.pc),pc2:hk(G.mat.pc2),ps:G.mat.ps,pk:G.mat.pk,paint:[...autoP,...(G.mat.paint||[])].map(q=>({...q,c:hk(q.c)}))};
   const _t1=performance.now();colorize(geo,col,belly,CZ);const _t2=performance.now();
   if(look===9)kind='metal';
-  const hqFur=!!(G.hq&&G.fur&&withShells&&look!==9);
+  const hqFur=!!(useHQ&&G.fur&&withShells&&look!==9);
   const baseCol=look===9?'#ffd34d':!vcol?col:hqFur?'#ffffff':furry?'#'+new THREE.Color(col).lerp(new THREE.Color('#ffffff'),.5).multiplyScalar(.6).getHexString():'#ffffff';
-  const base=animate(mkMat(kind,baseCol),matsAnim);base.userData.isSdf=1;if(G.hq&&base.normalScale&&G.mat.bump!=null)base.normalScale.set(G.mat.bump,G.mat.bump);if(hqFur){/* 色は 頂点に ぬって あるので、つやは 毛の 色で ひかえめに（白い つやで 顔が 白っぽく ならない ように） */base.sheen=.22;base.sheenColor=new THREE.Color(col).lerp(new THREE.Color('#ffffff'),.25);base.roughness=.82}if(kind==='ghost')base.emissive=new THREE.Color(col).multiplyScalar(.25);
+  const base=animate(mkMat(kind,baseCol),matsAnim);base.userData.isSdf=1;if(useHQ&&base.normalScale&&(G.mat.bump!=null||kind==='scale'||kind==='skin')){const bq=G.mat.bump??(kind==='skin'&&gi===0&&AHD.some(H=>H.human)?.15:.34);base.normalScale.set(bq,bq)}if(hqFur){/* 色は 頂点に ぬって あるので、つやは 毛の 色で ひかえめに（白い つやで 顔が 白っぽく ならない ように） */base.sheen=.22;base.sheenColor=new THREE.Color(col).lerp(new THREE.Color('#ffffff'),.25);base.roughness=.82}if(kind==='ghost')base.emissive=new THREE.Color(col).multiplyScalar(.25);
   if(G.mat.emit&&look!==9){base.emissive=new THREE.Color(col);base.emissiveIntensity=.55}
   if(look===9)base.vertexColors=false;
   const mesh=new THREE.Mesh(geo,base);mesh.castShadow=kind!=='ghost';mesh.receiveShadow=true;root.add(mesh);
   if(G.fur&&withShells&&look!==9){const L=Math.max(G.fur.minL||3,Math.round(G.fur.layers*shellMul)),len=G.fur.len,grav=G.fur.gravity||0;const tex=kind==='feather'?TEX.featherA():TEX.furA();
-   let sg;if(G.hq){/* 毛は あらめの メッシュ（furZones）から 作る：顔・手足の 細かい 目を 毛の だん数ぶん ふやさない */
-    let fg=geo;const _t3=performance.now();if(G.furZones){fg=sdfGeometryHQ(G.prims,{res:Math.round(res*(G.furRes||1)),zones:G.furZones,uvScale:1.8,noAO:1});const _t4=performance.now();colorize(fg,col,belly,CZ);if(globalThis.__hqlog)console.log('[hq] furMesh',(_t4-_t3).toFixed(0),'furColor',(performance.now()-_t4).toFixed(0))}const _t5=performance.now();sg=shellGeometryHQ(fg,G.fur,L,G.fur.tint||[1,.973,.933]);if(globalThis.__hqlog)console.log('[hq] mesh',(_t1-_t0).toFixed(0),'color',(_t2-_t1).toFixed(0),'shells',(performance.now()-_t5).toFixed(0));if(fg!==geo)fg.dispose();
+   let sg;if(useHQ){/* 毛は あらめの メッシュ（furZones）から 作る：顔・手足の 細かい 目を 毛の だん数ぶん ふやさない */
+    let fg=geo;const _t3=performance.now();if(FZ){fg=sdfGeometryHQ(G.prims,{res:Math.round(res*(G.furRes||(G.hq?1:.82))),zones:FZ,uvScale:1.8,noAO:1});const _t4=performance.now();colorize(fg,col,belly,CZ);if(globalThis.__hqlog)console.log('[hq] furMesh',(_t4-_t3).toFixed(0),'furColor',(performance.now()-_t4).toFixed(0))}const _t5=performance.now();sg=shellGeometryHQ(fg,FUR,L,FUR.tint||[1,.973,.933]);if(globalThis.__hqlog)console.log('[hq] mesh',(_t1-_t0).toFixed(0),'color',(_t2-_t1).toFixed(0),'shells',(performance.now()-_t5).toFixed(0));if(fg!==geo)fg.dispose();
     /* 毛の 下の はだは こく（毛の かげ）。毛の ない 顔・手の ひらは そのままの 色 */
-    const Pp=geo.attributes.position,Nn=geo.attributes.normal,Cc=geo.attributes.color,under=G.fur.under??.5;for(let i=0;i<Cc.count;i++){const fl=G.fur.lenAt?Math.max(0,G.fur.lenAt(Pp.getX(i),Pp.getY(i),Pp.getZ(i),Nn.getX(i),Nn.getY(i),Nn.getZ(i))):1,k=1-(1-under)*Math.min(1,fl*1.6);Cc.setXYZ(i,Cc.getX(i)*k,Cc.getY(i)*k,Cc.getZ(i)*k)}Cc.needsUpdate=true}
+    const Pp=geo.attributes.position,Nn=geo.attributes.normal,Cc=geo.attributes.color,under=FUR.under??.5;for(let i=0;i<Cc.count;i++){const fl=FUR.lenAt?Math.max(0,FUR.lenAt(Pp.getX(i),Pp.getY(i),Pp.getZ(i),Nn.getX(i),Nn.getY(i),Nn.getZ(i))):1,k=1-(1-under)*Math.min(1,fl*1.6);Cc.setXYZ(i,Cc.getX(i)*k,Cc.getY(i)*k,Cc.getZ(i)*k)}Cc.needsUpdate=true}
    else sg=shellGeometryMerged(geo,len,L,grav,[1,.973,.933]);const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.95,alphaMap:tex,alphaTest:.5,vertexColors:true,side:THREE.FrontSide});animate(m,matsAnim);m.userData.isSdf=1;const prev=m.onBeforeCompile;m.onBeforeCompile=(sh)=>{prev(sh);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aT;varying float vT;').replace('#include <begin_vertex>','vT=aT;\n#include <begin_vertex>');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vT;').replace('#include <alphatest_fragment>','if(diffuseColor.a<0.1+0.8*pow(vT,1.25))discard;')};m.customProgramCacheKey=()=>'creShell'+(matsAnim.wave?'w':'');const sm=new THREE.Mesh(sg,m);sm.castShadow=false;root.add(sm)}
  }
  /* 目 */
  const gl=spec.eyes.find(e=>e.glow);const eyeL=gl?new THREE.PointLight(gl.col||gl.iris,.3,3,2):null;
  const eyeGroups=[];const lidCol=hc(spec.lid||(spec.groups[0]?spec.groups[0].mat.col:'#888'));
- for(const e of spec.eyes){
+ const lidAuto=shade(lidCol,.72);
+ const toHQ=(e,sgn)=>{const sg=sgn*(e.flip?-1:1),p=[e.p[0],e.p[1],e.p[2]*sgn],b=e.back?-1:1;let d;
+  if(e.nrm&&!e.big){const f=e.fw||[1,0,0],nz=e.nf?e.nrm[2]:e.nrm[2]*sg,fk=e.fk??.5;d=[e.nrm[0]*.72+f[0]*fk*b,e.nrm[1]*.72+f[1]*fk+.03,nz*.72+(f[2]||0)*fk*b]}else d=[b,.05,e.big?0:sg*.45];
+  const bk=!!e.black,gw=!!e.glow,col=bk?'#0c0c10':(e.col||'#3a2410');
+  return{hq:1,p,r:e.r,dir:d,iris:col,ir:e.ir||(bk?88:gw?74:e.human?50:e.big?52:66),pr:e.pr||(bk?.85:gw?.32:.42),pupil:e.slit===1?'slit':e.slit===2?'bar':'round',sclera:e.sclera||(bk?'#0c0c10':gw?'#'+new THREE.Color(hc(col)).lerp(new THREE.Color('#ffffff'),.55).getHexString():'#f3eee2'),rim:gw?'#'+new THREE.Color(hc(col)).multiplyScalar(.35).getHexString():undefined,
+   glow:gw?.55:0,halo:gw?4.2:0,lid:e.lid||lidAuto,openU:e.openU??(bk?.8:e.human?.7:.62),openL:e.openL??(bk?.62:.44),tilt:(e.tilt||0)*sg,blink:sgn>0?0:.03,lidR:bk?1.05:1.075}};
+ const EYES=[];for(const e of spec.eyes){if(e.hq||e.old||spec.eyeOld)EYES.push(e);else for(const sgn of(e.m?[1,-1]:[1]))EYES.push(toHQ(e,sgn))}
+ for(const e of EYES){
   if(e.hq){/* ---- 作りこんだ 目：白目・ひとみ・光の 点・上下の まぶた（まばたきは 上まぶたを 下ろす） ---- */
    const r=e.r,d=new THREE.Vector3(...(e.dir||[1,0,0])).normalize(),side=new THREE.Vector3().crossVectors(d,new THREE.Vector3(0,1,0)).normalize(),up=new THREE.Vector3().crossVectors(side,d).normalize();
    const eg=new THREE.Group();eg.position.set(e.p[0],e.p[1],e.p[2]);const fr=new THREE.Group();fr.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d,up,side));eg.add(fr);
    const tex=eyeTexHQ({...e,iris:hc(e.iris)}),mat=new THREE.MeshPhysicalMaterial({map:tex,roughness:.1,clearcoat:1,clearcoatRoughness:.04});if(e.glow){mat.emissiveMap=tex;mat.emissive=new THREE.Color('#ffffff');mat.emissiveIntensity=e.glow===true?.5:e.glow}
-   fr.add(new THREE.Mesh(new THREE.SphereGeometry(r,28,18),mat));
+   fr.add(new THREE.Mesh(new THREE.SphereGeometry(r,22,14),mat));
    for(const[dx,dy,dz,rr]of[[1,.52,.46,.2],[1,-.34,-.38,.085]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r*rr,10,8),HLMAT);m.position.copy(new THREE.Vector3(dx,dy,dz).normalize().multiplyScalar(r*.95));fr.add(m)}
-   const lm=mkMat('skin',hc(e.lid||spec.lid||'#888'));lm.vertexColors=false;lm.side=DS;const lg=new THREE.SphereGeometry(r*(e.lidR||1.075),24,10,0,Math.PI*2,0,Math.PI/2);
+   const lm=mkMat('skin',hc(e.lid||spec.lid||'#888'));lm.vertexColors=false;lm.side=DS;const lg=new THREE.SphereGeometry(r*(e.lidR||1.075),18,8,0,Math.PI*2,0,Math.PI/2);
    const piv=new THREE.Group();piv.rotation.x=(e.tilt||0);fr.add(piv);const oU=(e.openU??.62)*(look===1?.45:1),oL=e.openL??.42;
    const lu=new THREE.Mesh(lg,lm);lu.rotation.z=oU;piv.add(lu);const ll=new THREE.Mesh(lg,lm);ll.rotation.z=Math.PI-oL;piv.add(ll);
    if(e.glow&&e.halo!==0){const sp=glowSprite(hc(e.iris),r*(e.halo||3.4),.2);sp.position.copy(d).multiplyScalar(r*.5);eg.add(sp)}
-   root.add(eg);const ph=e.blink??0;upd.push(t=>{const q=(t+ph)%3.9,k=q>3.7?1-Math.abs(q-3.8)/.1:0;lu.rotation.z=oU+(-oL-oU)*Math.max(0,Math.min(1,k*1.15))});continue}
+   root.add(eg);follow(eg,[e.p[0],e.p[1],e.p[2]]);const ph=e.blink??0;upd.push(t=>{const q=(t+ph)%3.9,k=q>3.7?1-Math.abs(q-3.8)/.1:0;lu.rotation.z=oU+(-oL-oU)*Math.max(0,Math.min(1,k*1.15))});continue}
   const sides=e.m?[1,-1]:[1];for(const sgn of sides){const sg=sgn*(e.flip?-1:1);const eg=new THREE.Group();eg.position.set(e.p[0],e.p[1],e.p[2]*sgn);
   const r=e.r;const mat=e.black?new THREE.MeshPhysicalMaterial({color:'#060606',roughness:.15,clearcoat:1}):e.glow?new THREE.MeshBasicMaterial({color:e.col}):new THREE.MeshPhysicalMaterial({map:e.slit?TEX.slit(e.col):TEX.iris(e.col),roughness:.12,clearcoat:1,clearcoatRoughness:.05});
   const ball=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),mat);
@@ -153,7 +213,7 @@ export function buildCreature(uma,opt={}){
     if(x.hook){const hk=new THREE.Mesh(taperTube([[x.len*.72,x.r*.12,0],[x.len*1.0,-x.r*.1,0],[x.len*1.02,-x.r*.9,0]],x.r*.3,x.r*.04,8,8),bm);B.add(hk)}
     if(x.teeth)for(let i=0;i<5;i++)for(const s2 of[1,-1]){const c=cone(.04,.012,'#fff');c.position.set(.1+i*x.len*.15,-.03,s2*x.r*.5*(1-i*.15));c.rotation.x=Math.PI;B.add(c)}
     const p=mz(x.p);B.position.set(p[0],p[1],p[2]);B.rotation.z=(x.up?Math.PI/2:0)+(x.rz||0);B.traverse(n=>{if(n.isMesh)n.castShadow=true});root.add(B)}
-   else if(x.t==='wing'){const w=wingMesh(x.kind==='owl'?'feather':x.kind,x.span,xc,hc(x.col2));const piv=new THREE.Group();const outer=new THREE.Group();outer.position.set(x.root[0],x.root[1],x.root[2]*sgn);outer.rotation.z=x.rz||0;if(sgn>0)w.scale.z=-1;piv.add(w);piv.userData.phase=sgn;piv.userData.base=x.dih||0;piv.rotation.x=-(x.dih||0)*sgn;outer.add(piv);root.add(outer);flaps.push(piv)}
+   else if(x.t==='wing'){const w=wingMesh(x.kind==='owl'?'feather':x.kind,x.span,xc,hc(x.col2));const piv=new THREE.Group();const outer=new THREE.Group();outer.position.set(x.root[0],x.root[1],x.root[2]*sgn);outer.rotation.z=x.rz??(x.kind==='bat'||x.kind==='feather'||x.kind==='owl'?-.38:0);if(sgn>0)w.scale.z=-1;piv.add(w);piv.userData.phase=sgn;piv.userData.base=x.dih||0;piv.rotation.x=-(x.dih||0)*sgn;outer.add(piv);root.add(outer);flaps.push(piv)}
    else if(x.t==='fin'){let pts=x.pts.map(mz);if(pts.length===2)pts=[pts[0],[(pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2,(pts[0][2]+pts[1][2])/2],pts[1]];const n=pts.length;const T=pts.map((p,i)=>{const e=Math.sin(i/(n-1)*Math.PI*.86+.3);return[p[0]-Math.abs(x.h)*.3*e,p[1]+x.h*e,p[2]]});const B2=pts.map(p=>[p[0],p[1]-Math.sign(x.h)*.06,p[2]]);add(new THREE.Mesh(stripGeo(B2,T),flat(xc,{op:.94})))}
    else if(x.t==='dfin'){const h=x.h;const s=new THREE.Shape();s.moveTo(.3*h,-.05);s.quadraticCurveTo(-.05*h,h*.55,-.36*h,h);s.quadraticCurveTo(-.3*h,h*.4,-.5*h,-.05);s.closePath();const m=add(new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.04,bevelEnabled:false}),mkMat('skin',xc)));m.material.vertexColors=false;m.position.set(x.p[0],x.p[1],x.p[2]-.02);m.rotation.z=x.rz||0}
    else if(x.t==='tailfin'||x.t==='tailfan'){const s=new THREE.Shape();const h=x.h||.4;const k=x.kind;
@@ -182,7 +242,7 @@ export function buildCreature(uma,opt={}){
    else if(x.t==='tuft'){const p=mz(x.p);const n=x.n||5;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+.4;const g=new THREE.PlaneGeometry(.22,.4);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:xc,map:TEX.leaf(),alphaMap:TEX.leaf(),alphaTest:.5,side:DS,roughness:.8}));m.position.set(p[0]+Math.cos(a)*.1,p[1]+.12,p[2]+Math.sin(a)*.1);m.rotation.y=-a+Math.PI/2;m.rotation.x=-.5-i*.08;root.add(m)}}
    else if(x.t==='leaves'){for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const g=new THREE.PlaneGeometry(.5,1.2);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#5aa04a',map:TEX.leaf(),alphaMap:TEX.leaf(),alphaTest:.5,side:DS,roughness:.8}));m.position.set(Math.cos(a)*.5,.5,Math.sin(a)*.5);m.rotation.y=-a+Math.PI/2;m.rotation.x=-.6;root.add(m)}}
    else if(x.t==='rodfin'){for(const s2 of[1,-1]){const g=new THREE.PlaneGeometry(3.4,.42,60,1);const P=g.attributes.position;for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i);if(py>0)P.setY(i,py*(.55+.45*Math.sin(px*7)))}const m=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:'#9fd8f0',transparent:true,opacity:.7,side:DS,roughness:.3,emissive:'#9fd8f0',emissiveIntensity:.15}));m.position.set(0,1.1+s2*.14,0);if(s2<0)m.rotation.x=Math.PI;root.add(m);flaps.push(m)}}
-   else if(x.t==='nose'){const p=mz(x.p);const m=new THREE.Mesh(new THREE.SphereGeometry(x.r,12,10),new THREE.MeshPhysicalMaterial({color:x.col||'#17110e',roughness:.25,clearcoat:1}));m.position.set(p[0],p[1],p[2]);root.add(m)}
+   else if(x.t==='nose'){const p=mz(x.p);const m=new THREE.Mesh(new THREE.SphereGeometry(x.r,14,10),new THREE.MeshPhysicalMaterial({color:x.col||'#17110e',roughness:.25,clearcoat:1}));m.position.set(p[0],p[1],p[2]);if(x.wide){m.scale.set(.8,.66,1.2);m.rotation.y=-(x.ry||0)}root.add(m)}
    else if(x.t==='eyedot'){const p=mz(x.p);const m=new THREE.Mesh(new THREE.SphereGeometry(x.r,10,8),x.dark?new THREE.MeshPhysicalMaterial({color:'#0a0808',roughness:.15,clearcoat:1}):new THREE.MeshBasicMaterial({color:xc}));m.position.set(p[0],p[1],p[2]);root.add(m)}
    else if(x.t==='ball'){const p=mz(x.p);const m=add(new THREE.Mesh(new THREE.SphereGeometry(x.r,14,10),x.kind==='fur'?mkMat('fur',xc):xmat(x.mat,xc)));m.material.vertexColors=false;m.position.set(p[0],p[1],p[2])}
    else if(x.t==='blush'){const m=new THREE.Mesh(new THREE.CircleGeometry(x.r||.05,12),new THREE.MeshBasicMaterial({color:'#ffb3c6',transparent:true,opacity:.7}));m.position.set(x.p[0],x.p[1],x.p[2]*sgn);m.rotation.y=Math.PI/2;root.add(m)}
@@ -225,7 +285,7 @@ export function buildCreature(uma,opt={}){
  if(look===3){const sc2=new THREE.Mesh(new THREE.TorusGeometry(an.neckR*1.15,an.neckR*.32,10,28),mkMat('fur','#e8473b'));sc2.position.set(an.neck[0],an.neck[1],an.neck[2]);if(an.neckAxis)sc2.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...an.neckAxis).normalize());else{sc2.rotation.x=Math.PI/2;sc2.rotation.z=.2}root.add(sc2);const tail=new THREE.Mesh(new THREE.PlaneGeometry(an.neckR*.6,an.neckR*1.6),new THREE.MeshStandardMaterial({color:'#e8473b',side:THREE.DoubleSide,roughness:.9}));if(an.scarfTail){tail.position.set(...an.scarfTail);tail.rotation.x=.12}else{tail.position.set(an.neck[0]-an.neckR*.8,an.neck[1]-an.neckR*.8,0);tail.rotation.y=Math.PI/2}root.add(tail)}
  if(look===5){const hat=new THREE.Group();const r=an.topR*1.05;const brim=new THREE.Mesh(new THREE.CylinderGeometry(r*1.5,r*1.6,.05,28),mkMat('fur','#d9b26a'));const crown=new THREE.Mesh(new THREE.SphereGeometry(r*.95,24,14,0,Math.PI*2,0,Math.PI/2),mkMat('fur','#d9b26a'));crown.position.y=.03;const band=new THREE.Mesh(new THREE.CylinderGeometry(r*.96,r*.98,.08,28),mkMat('skin','#5a3a1e'));band.position.y=.07;hat.add(brim,crown,band);hat.position.set(an.top[0],an.top[1]-r*.15,an.top[2]);hat.rotation.z=-.08;root.add(hat)}
  if(look===6&&an.cape){const c=an.cape,g=new THREE.PlaneGeometry(c.w,c.h,c.flat?10:22,14),P=g.attributes.position,cm=new THREE.MeshPhysicalMaterial({color:'#c62a3d',side:THREE.DoubleSide,roughness:.7,sheen:.5,sheenColor:new THREE.Color('#ffd')});let m;
-  if(c.flat){const rr=c.r,q=rr*Math.PI/2;for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i),sa=Math.abs(px),t=(c.h/2-py)/c.h,lat=sa<q?rr*Math.sin(sa/rr):rr+(sa-q)*.12,drop=sa<q?rr*(1-Math.cos(sa/rr)):rr+(sa-q);P.setXYZ(i,c.p[0]-t*c.h,c.p[1]-drop+(c.dy||0)*t+Math.sin(t*Math.PI)*(c.sag||0),c.p[2]+Math.sign(px)*lat*(1+t*(c.flare||0)))}g.computeVertexNormals();m=new THREE.Mesh(g,cm)}
+  if(c.flat){const rr=c.r,q=rr*Math.PI/2;for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i),sa=Math.abs(px),t=(c.h/2-py)/c.h,lat=sa<q?rr*Math.sin(sa/rr):rr+(sa-q)*.12,drop=sa<q?rr*(1-Math.cos(sa/rr)):rr+(sa-q);P.setXYZ(i,c.p[0]-t*c.h,c.p[1]-drop+(c.dy||0)*t+Math.sin(t*Math.PI)*(c.sag||0),c.p[2]+Math.sign(px)*lat*(1+t*(c.flare||0)))}g.computeVertexNormals();m=new THREE.Mesh(g,cm);if(c.piv){/* 立ち上がった 体（rear）に 合わせて かたむける */const pg=new THREE.Group();pg.position.set(...c.piv);m.position.set(-c.piv[0],-c.piv[1],-c.piv[2]);m.castShadow=true;pg.add(m);pg.rotation.z=c.rz||0;m=pg}}
   else{const tp=c.top??.6;for(let i=0;i<P.count;i++){const px0=P.getX(i),py=P.getY(i),t=Math.min(1,Math.max(0,.5-py/c.h)),u=px0/(c.w/2),px=px0*(tp+(1-tp)*Math.pow(t,.8)),fold=Math.sin(u*Math.PI*3.5)*t;P.setXYZ(i,px,py+Math.cos(u*Math.PI*3.5)*c.w*.012*t-(1-Math.abs(u))*c.h*.03*t,-(px*px)/(c.w/2)*(c.wrap??.3)*(1-t*.4)+fold*c.w*.03+t*t*(c.flare??.1)*c.h)}g.computeVertexNormals();const inner=new THREE.Mesh(g,cm);inner.position.set(0,-c.h/2,0);inner.rotation.y=-Math.PI/2;inner.castShadow=true;m=new THREE.Group();m.add(inner);m.position.set(...c.p);m.rotation.z=c.tilt||0}
   m.castShadow=true;root.add(m);const clasp=new THREE.Mesh(new THREE.SphereGeometry(c.claspR||.05,10,8),mkMat('metal','#ffd34d'));clasp.position.set(...(c.clasp||[an.neck[0]+an.neckR*.6,an.neck[1]+.05,0]));root.add(clasp)}
  else if(look===6){const g=new THREE.PlaneGeometry(an.neckR*4,an.h*.55,8,12);const P=g.attributes.position;for(let i=0;i<P.count;i++){const px=P.getX(i),py=P.getY(i);P.setZ(i,-Math.abs(px)*.3-(py<0?-py*.06:0))}g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:'#c62a3d',side:THREE.DoubleSide,roughness:.7,sheen:.5,sheenColor:new THREE.Color('#ffd')}));m.position.set(an.back[0]-.05,an.neck[1]-an.h*.28,0);m.rotation.y=-Math.PI/2;m.castShadow=true;root.add(m);const clasp=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),mkMat('metal','#ffd34d'));clasp.position.set(an.neck[0]+an.neckR*.6,an.neck[1]+.05,0);root.add(clasp)}

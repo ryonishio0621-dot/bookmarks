@@ -3,8 +3,8 @@
    顔・手・足は「部品の 中の ざひょう」で 作ってから 向きを つけて 体に つなぐ（place）。
    顔・手・足の まわりだけ 目を 細かく する はこ（zones）を 出す → sdfGeometryHQ。
    使うのは LOOK に hq:1 が ついた UMAだけ（ほかの UMAは 今までの crea.js）。 */
-import { dark, light, mixc } from './creutil.js?v=0b7454c9';
-import { biped, quad } from './crea.js?v=0b7454c9';
+import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=1e74a07f';
+import { biped, quad } from './crea.js?v=1e74a07f';
 
 /* ---------- ベクトル ---------- */
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -129,11 +129,11 @@ function footApe(L, Wd, ah, toe = 0) {
    眉の 出っぱり・ほお骨・はな・上くちびる・口の 線・下あご を 作る
    ===================================================================== */
 function headApe(o = {}) {
-  const P = [], cone = o.cone ?? .5, smile = o.smile ?? .5, mz = o.mz ?? 1;
-  P.push(e([-.08, .12, 0], [1.0, .98, .9], { k: .2 }));                               // 頭の はち
+  const P = [], cone = o.cone ?? .5, smile = o.smile ?? .5, mz = o.mz ?? 1, hw = o.hw || 1, bw = o.brow == null ? 1 : .7 + o.brow * .45, es = o.earS || 1;
+  P.push(e([-.08, .12, 0], [1.0, .98, .9 * hw], { k: .2 }));                          // 頭の はち
   P.push(e([-.34, .62 + .2 * cone, 0], [.62, .46 + .42 * cone, .52], { k: .3, rot: [0, .5, 0] }));  // とがった 頭の てっぺん
   P.push(e([.2, -.52, 0], [.72, .46, .7], { k: .2 }));                                // あごの 土台
-  P.push(e([.62, .36, .3], [.3, .17, .36], { m: 1, k: .09, rot: [-.25, 0, -.12] }));  // 眉の 出っぱり
+  P.push(e([.62, .36, .3], [.3, .17 * bw, .36], { m: 1, k: .09, rot: [-.25, 0, -.12] }));  // 眉の 出っぱり
   P.push(e([.74, .34, 0], [.22, .13, .22], { k: .1 }));                               // みけん
   P.push(e([.56, -.16, .5], [.3, .26, .24], { m: 1, k: .14 }));                       // ほお骨
   P.push(e([.82 + .1 * (mz - 1), -.42, 0], [.46 * mz, .36, .5], { k: .16 }));          // 口もとの ふくらみ
@@ -149,65 +149,117 @@ function headApe(o = {}) {
   const ey = [.67, .06, .37], er = o.eyeR ?? .158;
   P.push(e([ey[0] + .1, ey[1], ey[2]], [er * 1.02, er * .98, er * 1.08], { m: 1, sub: 1, k: .06 }));
   /* 耳 */
-  P.push(e([-.12, -.02, .9], [.13, .22, .07], { m: 1, k: .05 }));
-  P.push(e([-.08, -.02, .96], [.07, .14, .04], { m: 1, sub: 1, k: .03 }));
+  P.push(e([-.12, -.02, .9 * hw], [.13 * es, .22 * es, .07], { m: 1, k: .05 }));
+  P.push(e([-.08, -.02, .96 * hw], [.07 * es, .14 * es, .04], { m: 1, sub: 1, k: .03 }));
   return { prims: P, eye: ey, eyeR: er, top: [-.3, 1.02 + .55 * cone, 0], nose: [1.2, -.2, 0], mouth: [1.2, -.58, 0], chin: [1.0, -.86, 0] };
 }
 
 /* =====================================================================
    サル・けもの人間（ビッグフットなど）
    ===================================================================== */
+/* ポーズごとの うで：肩から 見た ひじ(el)・手首(wr)。うでの 長さ 1 あたり。z は 外がわが +。curl＝指の まげ、yh＝手の こうの 向き */
+const APE_ARM = {
+  down: { el: [.02, -.54, .14], wr: [.1, -1.03, .14], curl: .42 },
+  swingF: { el: [.24, -.48, .13], wr: [.56, -.84, .05], curl: .3 },
+  swingB: { el: [-.26, -.5, .16], wr: [-.24, -1.0, .14], curl: .46 },
+  up: { el: [.1, .44, .3], wr: [.16, .92, .16], curl: .12, spread: .3, yh: [-1, 0, .2] },
+  fwd: { el: [.36, -.2, .1], wr: [.84, -.06, 0], curl: .22, spread: .2, yh: [0, 1, .2] },
+  ground: { el: [.3, -.44, .13], wr: [.52, 0, .1], gy: .36, curl: 1.0, dir: [.25, -1, 0], yh: [1, 0, .3] },
+  hold: { el: [.14, -.5, .2], wr: [.5, -.56, -.12], curl: .6, yh: [0, .3, 1] },
+  hip: { el: [-.1, -.44, .36], wr: [.1, -.8, .08], curl: .5, yh: [.3, .2, 1] },
+  chin: { el: [.26, -.5, .08], wr: 'chin', curl: .7, yh: [1, .2, .3] },
+  shoulder: { el: [.26, -.3, .16], wr: [.12, .16, .06], curl: .7, yh: [-.4, .6, 1] },
+  hang: { el: [.04, .5, .1], wr: [0, 1.0, -.02], curl: 1.0, yh: [-1, 0, .2] },
+  runF: { el: [.3, -.4, .14], wr: [.62, -.2, .08], curl: .7 },
+  runB: { el: [-.3, -.3, .14], wr: [-.56, -.7, .1], curl: .7 },
+};
+const APE_POSE = { stand: ['down', 'down'], walk: ['swingF', 'swingB'], hunch: ['down', 'down'], up: ['up', 'up'], sit: ['down', 'down'], knuckle: ['ground', 'ground'], hold: ['hold', 'hold'], hips: ['hip', 'hip'], wave: ['up', 'down'], think: ['chin', 'hip'], point: ['fwd', 'down'], crouch: ['ground', 'ground'], run: ['runF', 'runB'], cheer: ['up', 'hip'], carry: ['shoulder', 'down'], hang: ['hang', 'hang'] };
+const APE_LEAN = { hunch: .26, knuckle: .6, walk: .1, crouch: .5, run: .4, carry: .1, think: .08, sit: .1, up: -.04, cheer: -.06, point: .08, hold: .1 };
+/* ほね組み：ポーズ（pose）から 関節の 場所を きめる。pose なし＝ビッグフットの「歩きながら ふり返る」 */
+function apeRig(o) {
+  const pose = o.pose, sw = .5 * (o.sh || 1);
+  if (!pose) { const hipY = 1.04, shY = hipY + .82;
+    return { hipY, sw, FT: FR([0, hipY, 0]), lean: 0, hipR: [-.0, hipY, .2], kneeR: [.3, .58, .25], ankR: [.3, .15, .27], hipL: [-.04, hipY, -.2], kneeL: [-.06, .56, -.25], ankL: [-.42, .3, -.27],
+      shR: [.08, shY, sw], elR: [-.18, shY - .54, sw + .18], wrR: [-.16, shY - 1.03, sw + .16], shL: [.14, shY - .02, -sw], elL: [.38, shY - .5, -sw - .15], wrL: [.7, shY - .86, -sw - .07],
+      hc: [.33, hipY + 1.2, .03], turn: o.turn ?? .62, hpitch: -.06, hroll: .07, hR: { curl: .46, spread: .16, dir: add(norm(sub([-.16, shY - 1.03, sw + .16], [-.18, shY - .54, sw + .18])), [0, -.25, 0]), yh: [.25, 0, 1] },
+      hL: { curl: .3, spread: .2, dir: add(norm(sub([.7, shY - .86, -sw - .07], [.38, shY - .5, -sw - .15])), [.1, -.2, 0]), yh: [.2, 0, -1] }, fR: { yaw: .14, pitch: 0, toe: .12 }, fL: { yaw: -.1, pitch: -.72, toe: .85 } }; }
+  const ht = o.ht || 1, H = 1.04 * ht * (o.ll2 || 1), AL = (o.al || 1) * ht, lean = APE_LEAN[pose] || 0;
+  const P0 = pose === 'sit' ? [-.1, .4, 0] : pose === 'crouch' ? [-.08, .62 * H, 0] : pose === 'knuckle' ? [-.14, .9 * H, 0] : pose === 'hunch' ? [-.03, .96 * H, 0] : pose === 'hang' ? [0, H + .55, 0] : [0, H * (pose === 'run' ? .96 : 1), 0];
+  const FT = FR(P0, rot(0, -lean, pose === 'stand' || pose === 'hips' || pose === 'think' ? .035 : 0), ht), hipY = P0[1];
+  const hipR = toW(FT, [0, 0, .2]), hipL = toW(FT, [-.02, 0, -.2]), g0 = pose === 'hang' ? .55 : 0;
+  let kneeR, ankR, kneeL, ankL, fR = { yaw: .16, pitch: 0, toe: .1 }, fL = { yaw: -.16, pitch: 0, toe: .1 };
+  if (pose === 'walk') { kneeR = [.3, .56 * H, .25]; ankR = [.3, .15, .27]; kneeL = [-.06, .54 * H, -.25]; ankL = [-.42, .3, -.27]; fL = { yaw: -.1, pitch: -.72, toe: .85 }; }
+  else if (pose === 'run') { kneeR = [.54, .62 * H, .25]; ankR = [.46, .22, .27]; fR = { yaw: .1, pitch: -.2, toe: .2 }; kneeL = [-.14, .5 * H, -.25]; ankL = [-.68, .54, -.27]; fL = { yaw: -.08, pitch: -1.05, toe: .5 }; }
+  else if (pose === 'sit') { kneeR = [.48, .5, .32]; ankR = [.7, .15, .3]; kneeL = [.44, .5, -.32]; ankL = [.64, .15, -.34]; }
+  else if (pose === 'crouch') { kneeR = [.42, hipY + .06, .38]; ankR = [.18, .15, .34]; kneeL = [.38, hipY + .04, -.38]; ankL = [.12, .15, -.36]; }
+  else if (pose === 'knuckle' || pose === 'hunch') { kneeR = [P0[0] + .2, .5 * H, .26]; ankR = [P0[0] + .04, .15, .28]; kneeL = [P0[0] + .12, .5 * H, -.26]; ankL = [P0[0] - .08, .15, -.28]; }
+  else if (pose === 'hang') { kneeR = [.14, hipY - .46, .23]; ankR = [.02, hipY - .92, .24]; kneeL = [.08, hipY - .44, -.23]; ankL = [-.1, hipY - .9, -.24]; fR = { yaw: .1, pitch: -.6, toe: 0 }; fL = { yaw: -.1, pitch: -.7, toe: 0 }; }
+  else { kneeR = [.13, .5 * H, .25]; ankR = [.06, .15, .28]; kneeL = [.05, .5 * H, -.25]; ankL = [-.07, .15, -.27]; }
+  const shR = toW(FT, [.1, .81, sw]), shL = toW(FT, [.1, .81, -sw]), hcL = [.3, .98 + .22 * (o.neckL || .82) / .82, 0], hc = toW(FT, hcL), R = .295 * (o.hs || 1);
+  const [aR, aL] = APE_POSE[pose] || APE_POSE.stand;
+  const armOf = (kind, S, sg) => { const A = APE_ARM[kind] || APE_ARM.down, el = add(S, mul([A.el[0], A.el[1], A.el[2] * sg], AL));
+    const wr = A.wr === 'chin' ? add(hc, [R * .95, -R * 1.15, sg * R * .5]) : A.gy ? [S[0] + A.wr[0] * AL, A.gy, S[2] + A.wr[2] * sg * AL] : add(S, mul([A.wr[0], A.wr[1], A.wr[2] * sg], AL));
+    const yh = A.yh ? [A.yh[0], A.yh[1], A.yh[2] * sg] : [.25, 0, sg];
+    return { el, wr, h: { curl: A.curl ?? .42, spread: A.spread ?? .13, dir: A.dir ? [A.dir[0], A.dir[1], A.dir[2] * sg] : add(norm(sub(wr, el)), [.04, -.12, 0]), yh } }; };
+  const AR = armOf(aR, shR, 1), ALf = armOf(aL, shL, -1);
+  return { hipY, sw, FT, lean, pose, hipR, kneeR, ankR, hipL, kneeL, ankL, shR, elR: AR.el, wrR: AR.wr, shL, elL: ALf.el, wrL: ALf.wr, hc, turn: o.turn ?? (pose === 'think' ? .2 : .36), hpitch: lean * .4 - .04, hroll: pose === 'think' ? .12 : .04, hR: AR.h, hL: ALf.h, fR, fL, ht, g0 };
+}
 export function apeH(o) {
   const s = (o.big ? 1.15 : 1) * (o.small ? .62 : 1) * (o.k || 1), f = o.f || o.c || '#6a4428', face = o.face || '#b88a66', d = o.d || dark(f, .62);
-  const B = [], ex = [], eyes = [];
-  const hipY = 1.04, shY = hipY + .82, sw = .5 * (o.sh || 1);
-  /* ---- ほね組み（歩きながら ふり返る）：右あし（+z）が 前、左あしが 後ろ。うでは 足と ぎゃく ---- */
-  const hipR = [-.0, hipY, .2], kneeR = [.3, .58, .25], ankR = [.3, .15, .27];
-  const hipL = [-.04, hipY, -.2], kneeL = [-.06, .56, -.25], ankL = [-.42, .3, -.27];
-  const shR = [.08, shY, sw], elR = [-.18, shY - .54, sw + .18], wrR = [-.16, shY - 1.03, sw + .16];
-  const shL = [.14, shY - .02, -sw], elL = [.38, shY - .5, -sw - .15], wrL = [.7, shY - .86, -sw - .07];
-  /* ---- どう体：背骨は ゆるい S字。むねを 少し ひねる ---- */
-  B.push(...place([
-    e([-.03, hipY + .03, 0], [.3, .25, .33], { k: .2 }),                           // こつばん
-    e([-.2, hipY - .02, .17], [.2, .22, .19], { m: 1, k: .14 }),                    // おしり
-    e([.1, hipY + .28, 0], [.34, .3, .36], { k: .22 }),                             // おなか
-    e([.12, hipY + .62, 0], [.37, .44, .48], { k: .22, rot: [.1, -.26, 0] }),       // ろっ骨（前に かたむける）
-    e([.35, hipY + .66, .19], [.15, .17, .24], { m: 1, k: .16 }),                   // むねの 筋肉
-    e([-.13, hipY + .82, 0], [.32, .23, .44], { k: .2 }),                           // せなかの 上（ねこ背の 山）
-    c([.12, hipY + .9, 0], [.27, hipY + 1.04, 0], .22, .19, { k: .16 }),            // 太い 首（前へ 出る）
-    c([.14, hipY + .98, .1], [.09, shY + .04, sw - .1], .17, .15, { m: 1, k: .14 }),// 首から 肩への ななめの 線
-  ], W0));
+  const B = [], ex = [], eyes = [], G2 = [];
+  const RG = apeRig(o), { hipY, sw, FT, hipR, kneeR, ankR, hipL, kneeL, ankL, shR, elR, wrR, shL, elL, wrL } = RG;
+  const bl = (o.bl || 1) * (o.gaunt ? .86 : 1), shw = sw / .5, tw = p => toW(FT, p);
+  /* ---- どう体：背骨は ゆるい S字。むねを 少し ひねる（こしを 原点に した わくの 中で 作る） ---- */
+  const T0 = [
+    e([-.03, .03, 0], [.3 * bl, .25, .33 * bl], { k: .2 }),                              // こつばん
+    e([-.2, -.02, .17], [.2 * bl, .22, .19 * bl], { m: 1, k: .14 }),                      // おしり
+    e([.1, .28, 0], [.34 * bl, .3, .36 * bl], { k: .22 }),                               // おなか
+    e([.12, .62, 0], [.37 * bl, .44, .48 * bl ** .5 * shw], { k: .22, rot: [.1, -.26, 0] }),   // ろっ骨（前に かたむける）
+    e([.35 * bl, .66, .19], [.15, .17, .24], { m: 1, k: .16 }),                           // むねの 筋肉
+    e([-.13, .82, 0], [.32 * bl, .23, .44 * shw], { k: .2 }),                             // せなかの 上（ねこ背の 山）
+    c([.12, .9, 0], [.27, 1.04, 0], .22, .19, { k: .16 }),                                // 太い 首（前へ 出る）
+    c([.14, .98, .1], [.09, .86, sw - .1], .17, .15, { m: 1, k: .14 }),                   // 首から 肩への ななめの 線
+  ];
+  if (o.belly) T0.push(e([.26, .2, 0], [.3 * bl * o.belly, .3, .32 * bl * o.belly], { k: .2 }));
+  if (o.hump) T0.push(e([-.26, .86, 0], [.3, .22, .36], { k: .2 }));
+  B.push(...place(T0, FT));
   /* ---- うで：肩 → ひじ → 手首。二のうで・前うでに 太さの 山を 作る ---- */
+  const ak = (o.armR || 1) * (o.gaunt ? .86 : 1);
   const arm = (S, El, Wr) => {
     const fw = norm(cross(sub(El, S), [0, 0, 1])), u1 = lerp(S, El, .5), f1 = lerp(El, Wr, .3);
-    return [e(S, [.21, .2, .19], { k: .14 }), ...chain([S, u1, El], [.165, .15, .11], .09), c(add(lerp(S, El, .2), mul(fw, .045)), add(lerp(S, El, .68), mul(fw, .045)), .115, .1, { k: .07 }),
-      e(add(El, mul(fw, -.035)), [.105, .105, .105], { k: .05 }), ...chain([El, f1, Wr], [.112, .14, .082], .08)];
+    return [e(S, [.21 * ak, .2 * ak, .19 * ak], { k: .14 }), ...chain([S, u1, El], [.165 * ak, .15 * ak, .11 * ak], .09), c(add(lerp(S, El, .2), mul(fw, .045)), add(lerp(S, El, .68), mul(fw, .045)), .115 * ak, .1 * ak, { k: .07 }),
+      e(add(El, mul(fw, -.035)), [.105 * ak, .105 * ak, .105 * ak], { k: .05 }), ...chain([El, f1, Wr], [.112 * ak, .14 * ak, .082 * ak], .08)];
   };
   B.push(...place(arm(shR, elR, wrR), W0), ...place(arm(shL, elL, wrL), W0));
   /* ---- あし：こし → ひざ → 足首。太もも・ふくらはぎ ---- */
-  const leg = (H, K, A) => [...chain([H, lerp(H, K, .45), K], [.21, .195, .112], .1), c(add(lerp(H, K, .1), [.07, 0, 0]), add(lerp(H, K, .68), [.055, 0, 0]), .15, .11, { k: .09 }),
+  const lk = (o.legR || 1) * (o.gaunt ? .86 : 1);
+  const leg = (H, K, A) => { const fw = norm(cross([0, 0, 1], sub(K, H))); return [...chain([H, lerp(H, K, .45), K], [.21 * lk, .195 * lk, .112 * lk], .1), c(add(lerp(H, K, .1), mul(fw, .07)), add(lerp(H, K, .68), mul(fw, .055)), .15 * lk, .11 * lk, { k: .09 }),
+    e(add(K, mul(fw, .05)), [.1 * lk, .115 * lk, .11 * lk], { k: .05 }), ...chain([K, lerp(K, A, .3), A], [.112 * lk, .128 * lk, .078 * lk], .07), c(add(lerp(K, A, .08), mul(fw, -.075)), add(lerp(K, A, .5), mul(fw, -.055)), .125 * lk, .08 * lk, { k: .07 })]; };
+  const legB = RG.pose ? leg : (H, K, A) => [...chain([H, lerp(H, K, .45), K], [.21, .195, .112], .1), c(add(lerp(H, K, .1), [.07, 0, 0]), add(lerp(H, K, .68), [.055, 0, 0]), .15, .11, { k: .09 }),
     e(add(K, [.05, .0, 0]), [.1, .115, .11], { k: .05 }), ...chain([K, lerp(K, A, .3), A], [.112, .128, .078], .07), c(add(lerp(K, A, .08), [-.075, 0, 0]), add(lerp(K, A, .5), [-.055, 0, 0]), .125, .08, { k: .07 })];
-  B.push(...place(leg(hipR, kneeR, ankR), W0), ...place(leg(hipL, kneeL, ankL), W0));
+  B.push(...place(legB(hipR, kneeR, ankR), W0), ...place(legB(hipL, kneeL, ankL), W0));
   /* ---- 手：うでの 先に、手の こうを 外に 向けて つける。指は 少し まげる ---- */
-  const hR = handApe(.46, .16), hL = handApe(.3, .2), HS = .39;
-  const FhR = frameDir(wrR, add(norm(sub(wrR, elR)), [.0, -.25, 0]), [.25, 0, 1], HS), FhL = frameDir(wrL, add(norm(sub(wrL, elL)), [.1, -.2, 0]), [.2, 0, -1], HS);
+  const hR = handApe(RG.hR.curl, RG.hR.spread), hL = handApe(RG.hL.curl, RG.hL.spread), HS = .39 * (o.handS || 1);
+  const FhR = frameDir(wrR, RG.hR.dir, RG.hR.yh, HS), FhL = frameDir(wrL, RG.hL.dir, RG.hL.yh, HS);
   const handRW = place(hR.prims, FhR, -1), handLW = place(hL.prims, FhL, 1);
   B.push(...handRW, ...handLW);
   /* ---- 足：前の 足は べったり、後ろの 足は かかとを 上げて 指で ける ---- */
   const FL = .6 * (o.foot || 1), FW = .27 * (o.foot || 1) ** .5;
-  const fR = footApe(FL, FW, .15, .12), fL = footApe(FL, FW, .15, .85);
-  const FfR = FR(ankR, rot(.14, 0, 0)), FfL = FR(ankL, rot(-.1, -.72, 0));
+  const fR = footApe(FL, FW, .15, RG.fR.toe), fL = footApe(FL, FW, .15, RG.fL.toe);
+  const FfR = FR(ankR, rot(RG.fR.yaw, RG.fR.pitch, 0)), FfL = FR(ankL, rot(RG.fL.yaw, RG.fL.pitch, 0));
   const footRW = place(fR.prims, FfR, -1), footLW = place(fL.prims, FfL, 1);
   B.push(...footRW, ...footLW);
-  /* ---- 頭：首の 上。ふり返って こちらを 見る ---- */
-  const R = .295 * (o.hs || 1), hc = [.33, hipY + 1.2, .03], Fh = FR(hc, rot(o.turn ?? .62, -.06, .07), R), H = headApe({ cone: o.cone ?? .5, smile: o.smile ?? .55, mz: o.mz || 1 });
+  /* ---- 頭：首の 上。こちらを 見る ---- */
+  const R = .295 * (o.hs || 1), hc = RG.hc, Fh = FR(hc, rot(RG.turn, RG.hpitch, RG.hroll), R), H = headApe({ cone: o.cone ?? (RG.pose ? 0 : .5), smile: o.smile ?? .55, mz: o.mz || 1, hw: o.hw || 1, brow: o.brow, earS: o.earS, eyeR: o.eyeR ? .158 * (1 + o.eyeR * 12) : undefined });
   const headW = place(H.prims, Fh);
   B.push(...headW);
+  if (o.crest) B.push(...place([e([-.2, 1.12 + .3 * (o.cone || 0), 0], [.72, .32, .16], { k: .1 })], Fh));
+  if (o.tail) tailOf(B, ex, [RG.FT.o[0] - .34 * bl, hipY + .1], o.tail, { tl: o.tl || 1, tr: 1.3, c: f, tuft: o.tuft });
   /* ---- 細かく する はこ（毛は あらめの はこから 作る） ---- */
   const zones = [zoneOf(headW, .0152, .06), zoneOf(handRW, .0142, .06), zoneOf(handLW, .0142, .06), zoneOf(footRW, .025, .06), zoneOf(footLW, .025, .06)];
   const furZones = [zoneOf(headW, .035, .06), zoneOf(handRW, .038, .06), zoneOf(handLW, .038, .06)];
   /* ---- ぬり分けの もと：顔（はだか）・手の ひらと 指・足の うらと 指 ---- */
-  const AH0 = .15, faceD = p => { const hl = toL(Fh, p); return hl[0] < -.35 ? 9 : Math.hypot((hl[0] - .7) / .64, (hl[1] + .2) / .78, hl[2] / .74); };
+  const AH0 = .15, hwK = o.hw || 1, faceD = p => { const hl = toL(Fh, p); return hl[0] < -.35 ? 9 : Math.hypot((hl[0] - .7) / .64, (hl[1] + .2) / .78, hl[2] / (.74 * hwK)); };
   const handSkin = (p, n) => { let m = 0; for (const F of [FhR, FhL]) { const q = toL(F, p); if (q[0] > -.2 && q[0] < 1.3 && Math.abs(q[2]) < .7 && Math.abs(q[1]) < .6) { const pal = -(n[0] * F.M[1][0] + n[1] * F.M[1][1] + n[2] * F.M[1][2]); m = Math.max(m, sstep(.46, .6, q[0]), sstep(.0, .4, pal) * sstep(-.12, .08, q[0])); } } return m; };
   const footSkin = (p, n) => { let m = 0; for (const F of [FfR, FfL]) { const q = toL(F, p); if (q[0] > -.35 * FL && q[0] < 1.1 * FL && Math.abs(q[2]) < .3 && q[1] < .2) m = Math.max(m, sstep(-AH0 + .085, -AH0 + .04, q[1]), sstep(.56 * FL, .66 * FL, q[0])); } return m; };
   /* ---- 毛：顔・手・足は はだか。肩と せなか・前うでは 長く、下向きに ながす ---- */
@@ -217,10 +269,10 @@ export function apeH(o) {
     for (const F of [FhR, FhL]) { const q = toL(F, p); if (q[0] > -.3 && q[0] < 1.3 && Math.abs(q[2]) < .7 && Math.abs(q[1]) < .6) { const back = nx * F.M[1][0] + ny * F.M[1][1] + nz * F.M[1][2]; m *= Math.max(sstep(.2, -.16, q[0]), .42 * sstep(.1, .55, back) * sstep(.6, .34, q[0])); } }
     for (const F of [FfR, FfL]) { const q = toL(F, p); if (q[0] > -.35 * FL && q[0] < 1.1 * FL && Math.abs(q[2]) < .3 && q[1] < .16) { const up = nx * F.M[1][0] + ny * F.M[1][1] + nz * F.M[1][2]; m *= Math.max(sstep(.0, .14, q[1]), .5 * sstep(.15, .6, up) * sstep(.6 * FL, .34 * FL, q[0]) * sstep(-AH0 + .05, -AH0 + .1, q[1])); } }
     if (m <= 0) return 0;
-    let k = 1;
+    let k = 1; const tl = toL(FT, p);
     k += .5 * sstep(.3, 0, dSeg(p, shR, shL)) * sstep(-.2, .5, -nx + .2);                                  // 肩〜せなかは 長い
     k += .45 * Math.max(sstep(.22, .05, dSeg(p, elR, lerp(elR, wrR, .5))), sstep(.22, .05, dSeg(p, elL, lerp(elL, wrL, .5))));  // ひじ〜前うで
-    k -= .3 * sstep(.2, .6, nx) * sstep(hipY + .3, hipY + .7, y) * sstep(.45, .2, Math.abs(z));            // むねは 短め
+    k -= .3 * sstep(.2, .6, nx) * sstep(.3, .7, tl[1]) * sstep(.45, .2, Math.abs(z));                      // むねは 短め
     if (vlen(hl) < 1.7 && hl[1] > -.35) k = .5 + .3 * sstep(.3, -.6, hl[0]);                               // 頭は 短く、後ろへ 行くほど 少し 長く
     else if (vlen(hl) < 1.55) k = .85;                                                                     // ほお〜あごの 毛
     return m * k;
@@ -229,30 +281,56 @@ export function apeH(o) {
   const fur = { len: (o.fl || (o.shag ? .125 : .08)) * s ** .3, layers: o.shag ? 10 : 8, gravity: o.shag ? .05 : .02, comb: .5, lenAt, flow, under: .5 };
   /* ---- 色：せなかは こく、むね・おなかは 明るく。顔・手・足の うらは はだ色。目の まわり・関節・はな・口に こい 色 ---- */
   const eyeW = sg => toW(Fh, [H.eye[0], H.eye[1], H.eye[2] * sg]), noseW = toW(Fh, H.nose), mouthW = toW(Fh, H.mouth);
-  const skin = shade(face, .56), skinD = shade(face, .36), paint = [...(o.paint || [])];
-  paint.push({ c: dark(f, .66), top: 1, n0: -.1, n1: .7, y0: hipY - .1, x1: .12, f: .2, k: .75 });                                           // せなか
-  paint.push({ c: typeof o.chest === 'string' ? o.chest : mixc(f, '#e0bb8c', .3 + (o.chest || 0)), p: [.38, hipY + .48, 0], r: .5, sy: 1.5, sz: .8, f: .65, k: .7 });  // むね・おなか
+  const skin = shade(face, .56), skinD = shade(face, .36), paint = [];
+  paint.push({ c: dark(f, .66), top: 1, n0: -.1, n1: .7, y0: hipY - .1, x1: RG.FT.o[0] + .12 + RG.lean * .5, f: .2, k: .75 });                // せなか
+  paint.push({ c: typeof o.chest === 'string' ? o.chest : mixc(f, '#e0bb8c', .3 + (o.chest || 0)), p: tw([.38, .48, 0]), r: .5, sy: 1.5, sz: .8, f: .65, k: .7 });  // むね・おなか
   for (const J of [elR, elL, kneeR, kneeL]) paint.push({ c: dark(f, .7), p: J, r: .2, f: .7, k: .5 });                                       // ひじ・ひざ
+  if (o.backC) paint.push({ c: o.backC, fn: (x, y, z) => sstep(.0, -.2, toL(FT, [x, y, z])[0]) * sstep(-.1, .1, toL(FT, [x, y, z])[1]) });
+  if (o.stripeC) paint.push({ c: o.stripeC, top: 1, n0: .2, n1: .9, x1: .0 });
+  if (o.headC) paint.push({ c: o.headC, p: toW(Fh, [-.2, .4, 0]), r: R * 1.5, f: .4 });
+  paint.push(...(o.paint || []));
   paint.push({ c: mixc(f, '#e0bb8c', .35), fn: (x, y, z) => { const d = faceD([x, y, z]); return sstep(1.5, 1.08, d) * .55; } });           // 顔の まわりの 毛は 明るい
   paint.push({ c: skin, fn: (x, y, z) => 1 - sstep(.9, 1.04, faceD([x, y, z])) });                                                           // 顔の はだ
   paint.push({ c: shade(face, .68), p: toW(Fh, [1.0, -.5, 0]), r: R * .52, f: .75, k: .55 });                                                 // 口もとは 少し 明るく
   for (const sg of [1, -1]) paint.push({ c: skinD, p: eyeW(sg), r: R * .34, f: .7, k: .8 });                                                 // 目の まわり
-  paint.push({ c: skinD, p: noseW, r: R * .2, f: .6, k: .8 });                                                                               // はな
+  paint.push({ c: o.noseC || skinD, p: noseW, r: R * .2 * (o.noseR || 1), f: .6, k: .8 });                                                   // はな
   paint.push({ c: shade(face, .3), p: mouthW, r: R * .46, sy: .12, sx: .5, f: .6, k: .6 });                                                  // 口の 線
-  paint.push({ c: o.handsC || shade(face, .46), fn: (x, y, z, nx, ny, nz) => handSkin([x, y, z], [nx, ny, nz]) });                            // 手の ひら・指
-  paint.push({ c: o.feetC || shade(face, .5), fn: (x, y, z, nx, ny, nz) => footSkin([x, y, z], [nx, ny, nz]) });                             // 足の うら・指
-  const g = [{ hq: 1, prims: B, zones, furZones, furRes: .86, mat: { kind: 'fur', col: f, belly: o.l || mixc(f, d, .35), b0: .05, b1: .4, paint }, fur }];
+  paint.push({ c: o.handsC ? shade(o.handsC, .6) : shade(face, .46), fn: (x, y, z, nx, ny, nz) => handSkin([x, y, z], [nx, ny, nz]) });       // 手の ひら・指
+  paint.push({ c: o.feetC ? shade(o.feetC, .62) : shade(face, .5), fn: (x, y, z, nx, ny, nz) => footSkin([x, y, z], [nx, ny, nz]) });        // 足の うら・指
+  const g = [{ hq: 1, prims: B, zones, furZones, furRes: .86, mat: { kind: 'fur', col: f, belly: o.l || mixc(f, d, .35), b0: o.b0 ?? .05, b1: o.b1 ?? .4, stripes: !!o.stripe, pat: o.pat, pc: o.pc || dark(f, .4), ps: o.ps, pk: o.pk, paint }, fur }];
+  /* ---- 毛の かざり：前がみ・長い かみ・ひげ・たてがみ（頭や どうの わくに のせる） ---- */
+  /* かみの 毛は 顔に かぶせない：前は 短く、後ろへ ながす（目が 毛に うもれない ように） */
+  const hairLen = (x, y, z) => { const hl = toL(Fh, [x, y, z]); return .22 + .78 * sstep(.3, -.4, hl[0]); };
+  const hairFlow = () => add(mul(Fh.M[0], -.8), [0, -.6, 0]);
+  if (o.fringe && !o.hair) G2.push({ hq: 1, furZones: [], furRes: .62, prims: place([e([-.1, .1, 0], [1.08, 1.1, 1.08 * hwK]), e([1.0, -.62, 0], [1.5, 1.0, 1.7 * hwK], { sub: 1, k: .06 })], Fh), mat: { kind: 'fur', col: o.fringe === 1 ? f : o.fringe, belly: shade(o.fringe === 1 ? f : o.fringe, .7) }, fur: { len: .1, layers: 8, gravity: .03, comb: .35, under: .5, lenAt: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return 1 - .55 * sstep(.15, .6, hl[0]) * sstep(.95, .6, hl[1]); }, flow: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return hl[0] > .2 ? add(mul(Fh.M[0], .25), [0, -.9, 0]) : hairFlow(); } } });
+  if (o.hair) G2.push({ hq: 1, furZones: [], furRes: .62, prims: [...place([e([o.fringe ? -.26 : -.4, .2, 0], [1.02, 1.1, 1.13 * hwK])], Fh), ...place([c(toW(Fh, [-.5, 0, 0]), tw([-.3, .55, 0]), R * 1.0, R * .9, { k: .1 })], W0)], mat: { kind: 'fur', col: o.hair === 1 ? f : o.hair, belly: o.hair === 1 ? d : o.hair }, fur: { len: .17, layers: 9, gravity: .07, comb: .45, under: .6, lenAt: hairLen, flow: hairFlow } });
+  if (o.beard) { const bl = o.beardL || 1, ry = .42 * bl; G2.push({ hq: 1, furZones: [], furRes: .62, prims: place([c([.86, -.84, 0], [.8, -.84 - ry * 1.9, 0], .4, .1, { k: .14 }), e([.66, -.74, .44 * hwK], [.3, .3, .22], { m: 1, k: .14 }), e([.92, -.8, 0], [.3, .2, .46 * hwK], { k: .12 })], Fh), mat: { kind: 'fur', col: o.beard, belly: shade(o.beard, .72), b0: -.6, b1: .5 }, fur: { len: .085 * bl, layers: 9, gravity: .05, comb: .6, under: .45, lenAt: (x, y, z, nx, ny) => .25 + .75 * sstep(.4, -.3, ny), flow: () => [.1, -1, 0] } }); }
+  if (o.mane) G2.push({ prims: place([e([-.04, .95, 0], [.32, .28, .52 * shw])], FT), mat: { kind: 'fur', col: o.mane, belly: o.mane }, fur: { len: .18, layers: 8, gravity: .05 } });
+  g.push(...G2);
   /* ---- 目：白目の ある 大きな 目。まぶたで やさしい 表じょうに ---- */
-  const er = H.eyeR * R;
-  for (const sg of [1, -1]) eyes.push({ hq: 1, p: eyeW(sg), r: er, dir: dirW(Fh, [1, .02, sg * .2]), iris: o.eye || '#7a4a1e', ir: 62, pr: .4, sclera: '#e6d9c6', lid: shade(face, .45), openU: .47, openL: .36, tilt: sg * .16, blink: sg > 0 ? 0 : .02 });
-  /* ---- つめ：指先から 生やす（短く 太い） ---- */
-  const nail = o.nail || '#3a2a22';
-  for (const [h, F, mir] of [[hR, FhR, -1], [hL, FhL, 1]]) for (const t of h.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: t.r * HS * 1.25, r: t.r * HS * .8, curve: .3, tip: .55, th: .5, wd: 1.05, col: nail });
-  for (const [ft, F, mir] of [[fR, FfR, -1], [fL, FfL, 1]]) for (const t of ft.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1] + t.r * .35, t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: t.r * 1.15, r: t.r * .8, curve: .3, tip: .55, th: .5, wd: 1.1, col: nail });
-  const top = toW(Fh, H.top), handTip = toW(FhR, [1, -.2, 0]);
+  const er = H.eyeR * R, gl = o.glow ? .5 : 0;
+  for (const sg of [1, -1]) eyes.push({ hq: 1, p: eyeW(sg), r: er, dir: dirW(Fh, [1, .02, sg * .2]), iris: o.eye || '#7a4a1e', ir: gl ? 70 : 62, pr: gl ? .32 : .4, sclera: gl ? mixc(o.eye || '#ff4030', '#ffffff', .6) : '#e6d9c6', glow: gl, halo: gl ? 3.4 : 0, lid: shade(face, .45), openU: gl ? .56 : .47, openL: .36, tilt: (gl ? -.12 : .16) * sg, blink: sg > 0 ? 0 : .02 });
+  /* ---- つめ：指先から 生やす（短く 太い）。claws＝長い かぎづめ ---- */
+  const ck = o.claws ? 1 + (o.claws === true ? 1 : o.claws) * 1.4 : 1, nail = o.nail || (o.claws ? '#e9dcc0' : '#3a2a22');
+  for (const [h, F, mir] of [[hR, FhR, -1], [hL, FhL, 1]]) for (const t of h.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: t.r * HS * 1.25 * ck, r: t.r * HS * .8, curve: .3 + (ck > 1 ? .2 : 0), tip: ck > 1 ? .12 : .55, th: ck > 1 ? undefined : .5, wd: ck > 1 ? undefined : 1.05, col: nail });
+  for (const [ft, F, mir] of [[fR, FfR, -1], [fL, FfL, 1]]) for (const t of ft.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1] + t.r * .35, t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: t.r * 1.15 * (ck > 1 ? 1.6 : 1), r: t.r * .8, curve: .3, tip: .55, th: .5, wd: 1.1, col: nail });
+  /* ---- きば・つの・頭の 葉・こけ・雪・におい（頭の 向きに 合わせる） ---- */
+  const mzx = .14 * ((o.mz || 1) - 1);
+  if (o.fangs) for (const sg of [1, -1]) ex.push({ t: 'claw', p: toW(Fh, [1.1 + mzx, -.5, sg * .2]), d: dirW(Fh, [.1, -1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * .3 * (o.fangs === true ? 1 : o.fangs), r: R * .065, curve: .2, col: '#fffdf2' });
+  if (o.tusks) for (const sg of [1, -1]) ex.push({ t: 'claw', p: toW(Fh, [1.0 + mzx, -.62, sg * .3]), d: dirW(Fh, [.35, 1, sg * .2]), c: dirW(Fh, [-1, 0, 0]), len: R * .6, r: R * .075, curve: .35, col: '#fffdf2' });
+  if (o.horn) { const tmp = []; horns(tmp, o.horn, [0, 0], (o.hs || 1) * (o.hornS || 1.2), o.hornCol || '#e9dcc0', { z: .12, len: o.hornL || 1 }); const F2 = { o: toW(Fh, [-.1, .92 + .3 * (o.cone || 0), 0]), M: Fh.M, s: 1 };
+    for (const q of unmirrorX(tmp)) { if (q.pts) q.pts = q.pts.map(p => toW(F2, p)); if (q.p) q.p = toW(F2, q.p); ex.push(q); } }
+  const topW = toW(Fh, H.top);
+  if (o.leaves) ex.push({ t: 'tuft', p: [topW[0], topW[1] - .04, topW[2]], col: o.leaves === 1 ? '#5aa04a' : o.leaves });
+  if (o.moss) ex.push({ t: 'moss', pts: [tw([-.1, .98, sw * .6]), tw([-.3, .82, -sw * .3]), toW(Fh, [-.1, 1.0, 0]), tw([-.22, .72, sw * .8])], col: o.moss === 1 ? '#6aa84a' : o.moss });
+  if (o.snow) ex.push({ t: 'moss', pts: [tw([-.02, 1.02, sw]), tw([-.02, 1.02, -sw]), toW(Fh, [-.06, 1.1, 0])], col: '#ffffff', snow: 1 });
+  if (o.smell) ex.push({ t: 'smell' });
+  if (o.cape) ex.push({ t: 'cape', col: o.cape, top: tw([0, .96, 0])[1], len: 1.1 * (o.ht || 1), r0: .42 * bl });
+  if (RG.pose === 'hang') { const hy = Math.max(wrR[1], wrL[1]) + .2, x0 = RG.FT.o[0]; ex.push({ t: 'limb', pts: [[x0 - .2, hy - .04, -1.25], [x0, hy, 0], [x0 + .1, hy - .06, 1.3]], r0: .1, r1: .07, col: '#6b4a2e', mat: 'wood' }, { t: 'tuft', p: [x0, hy + .04, 1.1], col: '#3f8a3a', n: 4 }, { t: 'tuft', p: [x0 - .1, hy + .06, -1.0], col: '#4a9a44', n: 4 }); }
+  const handTip = toW(FhR, [1, -.2, 0]), nk = tw([.16, .86, 0]);
   return {
     groups: g, eyes, extras: ex, lid: face, scale: s, anim: { sway: .02, core: 1.4, breathe: .02 },
-    anchors: { top: [top[0], top[1] - .04, top[2]], topR: R * .95, neck: [.16, hipY + .86, 0], neckR: .4, scarfTail: [.56, hipY + .6, .16], cape: { p: [-.52, hipY + 1.0, 0], w: 1.5, h: 1.32, tilt: -.12, wrap: .42, clasp: [.52, hipY + .84, 0], claspR: .06 }, back: [-.36, hipY + .6, 0], h: top[1] + .08, hand: handTip, hp: hc, hs: o.hs || 1, R, foot: toW(FfR, [.3, -.1, 0]) },
+    anchors: { top: [topW[0], topW[1] - .04, topW[2]], topR: R * .95, neck: nk, neckR: .4, scarfTail: tw([.56, .6, .16]), cape: { p: tw([-.52, 1.0, 0]), w: 1.5, h: Math.min(1.32, tw([-.52, 1.0, 0])[1] - .25 - (RG.g0 || 0)), tilt: -.12 - RG.lean * .8, wrap: .42, clasp: tw([.52, .84, 0]), claspR: .06 }, back: tw([-.36, .6, 0]), h: Math.max(topW[1], wrR[1], wrL[1]) + .08, hand: handTip, hp: hc, hs: o.hs || 1, R, foot: toW(FfR, [.3, -.1, 0]) },
   };
 }
 
@@ -383,8 +461,157 @@ export function bipedH(o) {
 }
 
 /* =====================================================================
+   2本足の 手足（共通）：crea.js の biped() から よぶ
+   うで＝肩・二のうで・ひじ・前うで・手首・指の ある 手 ／ 足＝太もも・ひざ・すね・足首・指の ある 足
+   ===================================================================== */
+/* まんがの 手（指3本＋親指）：小さくても 指が つぶれない 太さ。fist＝にぎる */
+function handToon(curl = .35, spread = .2) {
+  const P = [], tips = [];
+  P.push(e([.22, 0, 0], [.25, .12, .23], { k: .08 }));
+  [[-.2, .86, .092], [0, .96, .1], [.2, .88, .092]].forEach(([z, L, r]) => {
+    let p = [.38, 0, z], a = curl * .5; const sz = (z / .2) * spread, seg = [.26 * L, .2 * L, .15 * L];
+    for (let j = 0; j < 3; j++) { const d = [Math.cos(a), -Math.sin(a), sz * (j ? .4 : 1)], q = add(p, mul(d, seg[j])); P.push(c(p, q, r * (1 - j * .07), r * (1 - (j + 1) * .07), { k: .025 })); if (j === 2) tips.push({ p: q, d: norm(d), up: [Math.sin(a), Math.cos(a), 0], r: r * .72 }); p = q; a += curl; }
+  });
+  { const p = [.18, -.03, .19], d0 = norm([.5, -.25, .8]), q = add(p, mul(d0, .2)), d1 = norm([.8, -.4, .45]), q2 = add(q, mul(d1, .15)); P.push(c(p, q, .085, .078, { k: .03 }), c(q, q2, .078, .068, { k: .02 })); tips.push({ p: q2, d: d1, up: [0, 1, 0], r: .05 }); }
+  return { prims: P, tips };
+}
+export function armHQ(S, El, Wr, r, sg, o = {}) {
+  const pr = [], ex = [], u = lerp(S, El, .45), f1 = lerp(El, Wr, .3);
+  if (!o.sleeve) pr.push(e(S, [r * 1.45, r * 1.4, r * 1.35], { k: r * .9 }));
+  pr.push(...chain([S, u, El], [r * 1.18, r * 1.12, r * .9], r * .6), e(El, [r * .92, r * .92, r * .92], { k: r * .4 }), ...chain([El, f1, Wr], [r * .95, r * 1.02, r * .7], r * .5));
+  const HS = o.handS || r * 3.0, h = handToon(o.curl ?? .38, o.spread ?? .2), F = frameDir(Wr, o.hdir || add(norm(sub(Wr, El)), [.04, -.1, 0]), o.yh || [.3, 0, sg], HS), W = place(h.prims, F, sg > 0 ? -1 : 1), mir = sg > 0 ? -1 : 1;
+  regZone(W, Math.max(.0092, HS * .042), .025); regJoint(El, r * 2);
+  if (o.claws) for (const t of h.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: HS * .3 * (o.claws === true ? 1 : o.claws), r: t.r * HS * .85, curve: .45, col: o.clawCol || '#e9dcc0' });
+  return { prims: [...place(pr, W0), ...W], extras: ex, tip: toW(F, [.9, -.1, 0]) };
+}
+/* 足：kind='plant'（かかとを つく 人の 足）／'digi'（つま先立ち：ヤギ・鳥・けもの）。hoof＝ひづめ */
+export function legHQ(Hp, r, sg, o = {}) {
+  const pr = [], ex = [], hoof = [], z = Hp[2], dx = o.dx || 0, g0 = o.g0 || 0, lf = (o.lift || 0) + g0, fs = o.footS || r * 3.4;
+  let W = [], tipP;
+  if (o.kind === 'digi') {
+    const hh = Hp[1] - g0, K = [Hp[0] + .14 + dx * .4, g0 + hh * .62, z + sg * .03], A = [Hp[0] - .08 + dx * .8, g0 + hh * .28, z + sg * .03], G = [Hp[0] + .05 + dx, lf, z + sg * .03];
+    pr.push(...chain([Hp, lerp(Hp, K, .5), K], [r * 1.5, r * 1.35, r * .95], r * .7), e(add(K, [.02, 0, 0]), [r * .9, r * .95, r * .88], { k: r * .4 }), ...chain([K, lerp(K, A, .4), A], [r * .95, r * .88, r * .58], r * .5), c(add(K, [-.03, -.03, 0]), add(lerp(K, A, .5), [-.02, 0, 0]), r * .8, r * .5, { k: r * .5 }), e(add(A, [-.015, 0, 0]), [r * .66, r * .68, r * .6], { k: r * .3 }));
+    regJoint(K, r * 2); regJoint(A, r * 1.6);
+    if (o.hoof) { pr.push(c(A, [G[0] - .02, G[1] + .09, G[2]], r * .56, r * .6, { k: r * .3 })); hoof.push(...place([c([G[0] - .015, G[1] + .1, G[2]], [G[0] + .012, G[1] + r * .5, G[2]], r * .72, r * 1.0, { k: .02 }), e([G[0] + r * .8, G[1] + .03, G[2]], [r * 1.1, .07, r * .12], { sub: 1, k: .01 })], W0)); }
+    else { pr.push(c(A, [G[0] - .05, G[1] + .1, G[2]], r * .56, r * .66, { k: r * .3 })); const ft = footClaw(), F = FR([G[0] - .04, G[1], G[2]], rot(sg * .14, 0, 0), fs); W = place(ft.prims, F, sg > 0 ? -1 : 1); const mir = sg > 0 ? -1 : 1;
+      for (const t of ft.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: [0, -1, 0], len: fs * .2 * (o.claws === true ? 1.2 : o.claws || 1), r: t.r * fs * .9, curve: .45, col: o.clawCol || '#e9dcc0' }); }
+    tipP = G;
+  } else {
+    const hh = Hp[1] - g0, K = [Hp[0] + .05 + dx * .55, g0 + hh * .52, z + sg * .015], A = [Hp[0] - .02 + dx, fs * .25 + lf, z + sg * .03];
+    pr.push(...chain([Hp, lerp(Hp, K, .45), K], [r * 1.4, r * 1.3, r * .92], r * .7), e(add(K, [.02, 0, 0]), [r * .86, r * .92, r * .86], { k: r * .4 }), ...chain([K, lerp(K, A, .3), A], [r * .92, r * 1.0, r * .62], r * .5), c(add(lerp(K, A, .1), [-.03, 0, 0]), add(lerp(K, A, .5), [-.022, 0, 0]), r * .86, r * .56, { k: r * .5 }));
+    regJoint(K, r * 2);
+    if (o.hoof) { hoof.push(...place([c([A[0], A[1], A[2]], [A[0] + .03, .02 + lf, A[2]], r * .8, r * 1.15, { k: .02 })], W0)); }
+    else if (!o.nofoot) { const ft = footApe(.6 * (o.foot || 1), .27 * (o.foot || 1) ** .5, .15, lf ? .5 : .08), sc = fs / .6, F = FR(A, rot(sg * .16, lf ? -.5 : 0, 0), sc); W = place(ft.prims, F, sg > 0 ? -1 : 1); }
+    tipP = A;
+  }
+  if (W.length) regZone(W, Math.max(.0105, fs * .05), .025);
+  if (hoof.length) regZone(hoof, .014, .03);
+  return { prims: [...place(pr, W0), ...W], extras: ex, hoof, foot: tipP };
+}
+
+/* 鳥の 足：A＝つけ根、B＝足首。hang＝とびながら 下げる（指は 下向きに にぎる）／そうで なければ 地面に 立つ。指3本＋後ろ指、つめ つき */
+export function birdLeg(A, B, r, sg, o = {}) {
+  const fs = o.footS || r * 7.5, ft = footClaw(.46), pr = [c(A, lerp(A, B, .42), r * 2.0, r * 1.3, { k: r }), c(lerp(A, B, .42), B, r * 1.05, r * .92, { k: r * .6 }), e(B, [r * 1.2, r * 1.2, r * 1.15], { k: r * .4 })];
+  const F = o.hang ? FR(add(B, [0, -fs * .1, 0]), rot(sg * .1, -1.05, 0), fs) : FR([B[0] - fs * .1, B[1] - fs * .13, B[2]], rot(sg * .16, 0, 0), fs), W = place(ft.prims, F, sg > 0 ? -1 : 1), mir = sg > 0 ? -1 : 1, ex = [];
+  for (const t of ft.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: dirW(F, [0, -1, 0]), len: fs * .26, r: t.r * fs * .9, curve: .5, col: o.talon || '#2a2420' });
+  const prims = [...place(pr, W0), ...W]; let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const q of W) { const pts = q.t === 'e' ? [[q.c, Math.max(...q.r)]] : [[q.a, q.ra], [q.b, q.rb]]; for (const [pt, rr] of pts) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pt[k] - rr - .02); mx[k] = Math.max(mx[k], pt[k] + rr + .02); } }
+  return { prims, extras: ex, zone: { min: mn, max: mx, h: Math.max(.0105, fs * .05) } };
+}
+
+/* ツメの ある 足（竜・きょうりゅう・ワニ・カメ など）：S＝つけ根、G＝足が 地面に つく 所、r＝太さ。
+   hind＝後ろ足（ひざが 前、かかとが 後ろ）／sprawl＝よこへ 張り出す／pillar＝柱の ような 足（つめだけ）／paw＝ネコ型の 足先 */
+export function clawLeg(S, G, r, sg, o = {}) {
+  const pr = [], ex = [], L = Math.max(.15, S[1] - G[1]), z = G[2], col = o.clawCol || '#e9dcc0';
+  if (o.pillar) { const K = [lerp(S, G, .5)[0] + (o.hind ? -.03 : .05) * L, G[1] + L * .52, z];
+    pr.push(...chain([S, K, [G[0], G[1] + r * .9, z]], [r * 1.2, r * 1.06, r * 1.0], r * .5), e(add(K, [o.hind ? -.02 : .04, 0, 0]), [r * .9, r * .95, r * .9], { k: r * .3 }), e([G[0] + r * .1, G[1] + r * .42, z], [r * 1.18, r * .46, r * 1.14], { k: r * .3 }));
+    for (const a of [-.6, 0, .6]) ex.push({ t: 'claw', p: [G[0] + Math.cos(a) * r * 1.02, G[1] + r * .26, z + Math.sin(a) * r], d: norm([Math.cos(a), -.25, Math.sin(a)]), c: [0, -1, 0], len: r * .5, r: r * .27, curve: .3, tip: .5, col });
+    regJoint(K, r * 1.7); return { prims: place(pr, W0), extras: ex }; }
+  let J1, J2;
+  if (o.sprawl) { const d = o.hind ? -1 : 1; J1 = [S[0] + d * .12 * L + (G[0] - S[0]) * .3, S[1] + L * .12, lerp(S, G, .55)[2]]; J2 = [G[0] - d * .04, G[1] + L * .3, G[2] - sg * r * .2]; }
+  else if (o.hind) { J1 = [S[0] + .26 * L, G[1] + L * .58, z * 1.03]; J2 = [G[0] - .2 * L, G[1] + L * .3, z]; }
+  else { J1 = [S[0] - .16 * L, G[1] + L * .56, z]; J2 = [G[0] - .05 * L, G[1] + L * .24, z]; }
+  pr.push(...chain([S, lerp(S, J1, .5), J1], [r * 1.3, r * 1.2, r * .92], r * .6), e(J1, [r * .92, r * .96, r * .9], { k: r * .35 }), ...chain([J1, lerp(J1, J2, .4), J2], [r * .95, r * .88, r * .66], r * .45), e(J2, [r * .7, r * .72, r * .66], { k: r * .3 }), c(J2, [G[0] - (o.paw ? .02 : .06 * L), G[1] + r * .8, G[2]], r * .62, r * .72, { k: r * .3 }));
+  const fs = o.footS || r * 2.7, ft = o.paw ? pawCat() : footClaw(o.spread ?? .36), F = FR([G[0] - (o.paw ? 0 : fs * .12), G[1], G[2]], rot(sg * (o.toeOut ?? (o.sprawl ? .5 : .18)), 0, 0), fs), W = place(ft.prims, F, sg > 0 ? -1 : 1), mir = sg > 0 ? -1 : 1;
+  for (const t of ft.tips) ex.push({ t: 'claw', p: toW(F, [t.p[0], t.p[1], t.p[2] * mir]), d: dirW(F, [t.d[0], t.d[1], t.d[2] * mir]), c: [0, -1, 0], len: fs * (o.clawK ?? .22), r: t.r * fs * .9, curve: .45, col });
+  regZone(W, Math.max(.013, fs * .055), .03); regJoint(J1, r * 1.9); regJoint(J2, r * 1.5);
+  return { prims: [...place(pr, W0), ...W], extras: ex };
+}
+
+/* =====================================================================
+   4本足の 体（共通）：どう（ろっ骨・こし・背骨）・肩の ほね・足（ひじ／ひざ／かかと）・足先（指／ひづめ）
+   crea.js の quad() から よぶ。足は 4本 べつべつに 作るので、歩はばや 上げた 足で 立ち方を 変えられる
+   ===================================================================== */
+export const QPOSE = {
+  stand: { stride: .045 }, walk: { stride: .13 }, trot: { stride: .2, lift: 'FL' }, heavy: { stride: .075 },
+  prowl: { stride: .15, lift: 'FL', crouch: .1, headDrop: .2 }, proud: { stride: .05, lift: 'FL', head: .12 }, sniff: { stride: .1, headDrop: .32 },
+};
+export function quadBody(q) {
+  const { sx, hx, lT, by, bg, ll, lt, chest, hip, belly, legK, sprawl, o, pose } = q;
+  const L0 = [], ex = [], hoof = [], feet = [];
+  const lr = .082 * lt, lr2 = .062 * lt, zl = (sprawl ? .3 : .165) * bg ** .6, mid = (sx + hx) / 2, len = sx - hx;
+  const tuck = Math.max(0, Math.min(.34, (1.25 - bg) * .9)) * (o.tuck ?? 1), cr = (pose.crouch || 0);
+  /* ---- どう：ろっ骨は 深く、おなかは こしへ 向かって 引きしまる。背骨は 肩で 高く、こしで 少し 下がる ---- */
+  L0.push(e([sx - .03, by - .01 * bg, 0], [.32 * chest, .31 * bg * chest ** .5, .265 * bg * chest ** .4], { k: .18 }));
+  L0.push(e([mid - .02, by + .02 - belly * .08 + tuck * .07, 0], [len * .62, (.25 - tuck * .22) * bg * (1 + belly * .35), (.24 - tuck * .1) * bg * (1 + belly * .3)], { k: .2 }));
+  L0.push(e([hx + .02, by + .01, 0], [.27 * hip, .275 * bg * hip ** .5, .245 * bg * hip ** .4], { k: .18 }));
+  L0.push(...chain([[hx - .12 * hip, by + .2 * bg, 0], [mid - .05, by + (.215 - tuck * .1) * bg, 0], [sx - .1, by + .25 * bg, 0], [sx + .1 * chest, by + .2 * bg, 0]], [.1 * bg, .095 * bg, .11 * bg, .1 * bg], .14));
+  if (!sprawl && legK !== 'pillar') {
+    L0.push(e([sx, by + .17 * bg, zl * .84], [.15 * chest, .22 * bg, .085 * bg], { m: 1, k: .1, rot: [0, -.3, .1] }));     // 肩の ほね
+    L0.push(e([hx + .05, by - .04 * bg, zl * .8], [.2 * hip, .25 * bg, .11 * bg], { m: 1, k: .12, rot: [0, .3, 0] }));    // 太ももの つけ根
+  }
+  const st = pose.stride || 0, top = by - .06 * bg, bendK = 1 + cr * 2.2;
+  const LEGS = [{ f: 1, sg: 1, dx: st, lift: pose.lift === 'FL' }, { f: 1, sg: -1, dx: -st }, { f: 0, sg: 1, dx: -st * .9 }, { f: 0, sg: -1, dx: st * .9 }];
+  if (o.legs === 6) LEGS.push({ f: 1, sg: 1, dx: -st * .5, x0: mid, zo: .02 }, { f: 1, sg: -1, dx: st * .5, x0: mid, zo: .02 });
+  const pawS = (o.pawS || 1) * .2 * lt ** .72, clawK = o.claws ? .2 * (o.claws === true ? 1 : o.claws) : legK === 'claw' ? .5 : (q.clawK ?? .14), clawC = o.clawCol || '#e9dcc0';
+  const putPaw = (G, sg, yaw, pitch, S, kc) => { const pw = pawCat(), F = FR(G, rot(yaw * sg, pitch, 0), S), W = place(pw.prims, F); L0w.push(...W); regZone(W, Math.max(.0128, S * .075), .03);
+    for (const t of pw.tips) ex.push({ t: 'claw', p: toW(F, t.p), d: dirW(F, t.d), c: dirW(F, [0, -1, 0]), len: S * kc, r: t.r * S * (kc > .3 ? 1.25 : 1), curve: .5, col: clawC }); };
+  const L0w = [];
+  for (const L of LEGS) {
+    const z = L.sg * (zl + (L.zo || 0)), x0 = L.x0 ?? (L.f ? sx + .02 : hx), dx = L.dx, lf = L.lift ? .15 * ll : 0, pr = [];
+    if (legK === 'pillar') {                                   /* 太い 柱の 足（ゾウ・サイ・カバ）：ひざを 少し 曲げ、足先に つめ */
+      const K = [x0 + (L.f ? .03 : -.02) + dx * .45, lT * .52, z], A = [x0 + .01 + dx * .9, .16, z], G = [x0 + .035 + dx, 0, z];
+      pr.push(...chain([[x0, top, z * .95], K, A], [lr * 1.3, lr * 1.14, lr * 1.08], .1), e(add(K, [L.f ? .03 : .02, 0, 0]), [lr * .95, lr * 1.0, lr * .95], { k: .05 }), e([G[0], .075, z], [lr * 1.32, .08, lr * 1.28], { k: .06 }));
+      for (const a of [-.55, 0, .55]) ex.push({ t: 'claw', p: [G[0] + Math.cos(a) * lr * 1.15, .05, z + Math.sin(a) * lr * 1.1], d: norm([Math.cos(a), -.25, Math.sin(a)]), c: [0, -1, 0], len: lr * .5, r: lr * .3, curve: .3, tip: .5, col: o.nail || '#e6ddc8' });
+      regJoint(K, lr * 1.8); feet.push(G);
+    } else if (sprawl) {                                       /* よこへ 張り出す 足（トカゲ・ワニ） */
+      const d = L.f ? 1 : -1, S0 = [x0, lT + .02, z * .5], E0 = [x0 + d * .07 + dx * .3, lT * .82 + .05, z + L.sg * .15], Wp = [x0 + d * .03 + dx * .8, .12, z + L.sg * .2], G = [x0 + d * .1 + dx, 0, z + L.sg * .21];
+      pr.push(...chain([S0, E0, Wp], [lr * 1.3, lr * 1.05, lr * .8], .07), e(E0, [lr * 1.0, lr * 1.0, lr * 1.0], { k: .04 }));
+      L0.push(...pr); putPaw(G, L.sg, .5, 0, pawS * 1.1, Math.max(clawK, .22)); regJoint(E0, lr * 1.8); feet.push(G); continue;
+    } else if (legK === 'hoof') {                              /* ひづめの 足（ウマ・シカ・ヤギ）：ひざ・かかと・つなぎ・ひづめ */
+      let F, G;
+      if (L.f) { const E0 = [x0 - .05 * ll + dx * .2, lT * .8, z], K = [x0 + dx * .7, lT * .45 + lf * .4, z]; F = [x0 + dx * .95 + (lf ? -.06 : 0), .13 * ll ** .5 + lf * .75, z]; G = [x0 + .03 + dx + (lf ? -.1 : 0), lf * .6, z];
+        pr.push(...chain([[x0, top, z * .95], E0], [lr * 1.7, lr * 1.15], .09), ...chain([E0, K], [lr * 1.08, lr * .74], .06), e(K, [lr * .84, lr * .88, lr * .8], { k: .03 }), ...chain([K, F], [lr * .68, lr * .62], .04)); regJoint(K, lr * 1.6); }
+      else { const K = [x0 + .13 * ll * bendK + dx * .3, lT * .74, z * 1.04], A = [x0 - .1 * ll * bendK + dx * .8, lT * .47 + lf * .3, z]; F = [x0 - .04 + dx * .95, .13 * ll ** .5 + lf * .7, z]; G = [x0 - .01 + dx, lf * .6, z];
+        pr.push(...chain([[x0 + .02, top, z * .9], K], [lr * 2.2, lr * 1.25], .1), e(add(K, [.02, 0, 0]), [lr * 1.05, lr * 1.1, lr * 1.0], { k: .04 }), ...chain([K, A], [lr * 1.1, lr * .72], .06), e(add(A, [-.015, .01, 0]), [lr * .78, lr * .84, lr * .74], { k: .03 }), ...chain([A, F], [lr * .66, lr * .62], .04)); regJoint(K, lr * 1.9); regJoint(A, lr * 1.5); }
+      pr.push(e(F, [lr * .78, lr * .78, lr * .74], { k: .03 }), c(F, [G[0] - .01, G[1] + .07, z], lr * .62, lr * .7, { k: .03 }));
+      const hp = [c([G[0] - .014, G[1] + .11, z], [G[0] + .014, G[1] + lr2 * .62, z], lr2 * .98, lr2 * 1.3, { k: .02 })];
+      if (o.cloven ?? q.cloven) hp.push(e([G[0] + lr2 * 1.1, G[1] + .03, z], [lr2 * 1.5, .07, lr2 * .16], { sub: 1, k: .01 }));
+      hoof.push(...place(hp, W0)); feet.push(G);
+    } else {                                                   /* 指の ある 足（ネコ・イヌ・クマ など）：つま先で 立つ */
+      let G;
+      if (L.f) { const E0 = [x0 - .07 * ll * bendK + dx * .3, lT * .7 + .03, z], Wp = lf ? [x0 + .13 + dx * .6, lT * .52, z] : [x0 + .01 + dx * .82, lT * .33, z]; G = lf ? add(Wp, [.03, -.2 * ll, 0]) : [x0 + .05 + dx, 0, z];
+        pr.push(...chain([[x0 - .01, top, z * .94], lerp([x0 - .01, top, z], E0, .5), E0], [lr * 1.7, lr * 1.45, lr * 1.12], .09), e(add(E0, [-.04, .01, 0]), [lr * .95, lr * 1.0, lr * .85], { k: .04 }),
+          ...chain([E0, lerp(E0, Wp, .3), Wp], [lr * 1.1, lr * 1.08, lr * .82], .05), e(Wp, [lr * .86, lr * .86, lr * .8], { k: .03 }), c(Wp, add(G, lf ? [-.03, .07, 0] : [-.03, .09, 0]), lr * .8, lr * .9, { k: .04 }));
+        regJoint(E0, lr * 1.8); putPaw(G, L.sg, .1, lf ? -1.1 : 0, pawS, clawK); }
+      else { const K = [x0 + .15 * ll * bendK + dx * .35, lT * .64, z * 1.05], A = [x0 - .12 * ll * bendK + dx * .85, lT * .37, z]; G = [x0 - .02 + dx, 0, z];
+        pr.push(...chain([[x0 + .02, top, z * .9], lerp([x0 + .02, top, z], K, .5), K], [lr * 2.2, lr * 1.9, lr * 1.2], .1), e(add(K, [.03, 0, 0]), [lr * 1.05, lr * 1.12, lr * 1.0], { k: .04 }),
+          ...chain([K, lerp(K, A, .4), A], [lr * 1.08, lr * .95, lr * .62], .05), c(add(K, [-.05, -.04, 0]), add(lerp(K, A, .55), [-.03, 0, 0]), lr * .9, lr * .58, { k: .05 }), e(add(A, [-.02, .01, 0]), [lr * .68, lr * .72, lr * .64], { k: .03 }), c(A, add(G, [-.03, .09, 0]), lr * .6, lr * .82, { k: .04 }));
+        regJoint(K, lr * 2); regJoint(A, lr * 1.5); putPaw(G, L.sg, .12, 0, pawS * 1.04, clawK); }
+      feet.push(G);
+    }
+    L0.push(...pr);
+  }
+  const prims = [...place(L0, W0), ...L0w];
+  if (hoof.length) regZone(hoof, .0165, .035);
+  return { prims, extras: ex, hoof, feet, top };
+}
+
+/* =====================================================================
    ネコの 足先：原点＝足の うらの 中心（地面）、X＝前、Y＝上。大きさ 1＝足先の 長さ
    ===================================================================== */
+/* ネコの 前足を 1つ おく（スフィンクスなど、ねそべった 体に 使う）。G＝地めんの 位置、+x 向き */
+export function pawAt(G, yaw = 0, S = .2, kc = .16, col = '#e9dcc0') { const pw = pawCat(), F = FR(G, rot(yaw, 0, 0), S), W = place(pw.prims, F), ex = []; regZone(W, Math.max(.0128, S * .075), .03); for (const t of pw.tips) ex.push({ t: 'claw', p: toW(F, t.p), d: dirW(F, t.d), c: dirW(F, [0, -1, 0]), len: S * kc, r: t.r * S, curve: .5, col }); return { prims: W, extras: ex }; }
 function pawCat() {
   const P = [], tips = [];
   P.push(e([-.05, .33, 0], [.5, .32, .44], { k: .1 }));

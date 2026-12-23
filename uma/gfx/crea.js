@@ -1,4 +1,5 @@
-import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=0b7454c9';
+import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, regHead, regZone, regJoint, regPaint, shade, sstep, bendSpec, add as add3 } from './creutil.js?v=1e74a07f';
+import { quadBody, QPOSE, armHQ, legHQ } from './creh.js?v=1e74a07f';
 
 /* ============ 4本足の どうぶつ ============
  体つき（かけ算）：bl=どうの 長さ bg=太さ ll=足の 長さ lt=足の 太さ chest/hip=むね・こし belly=おなかの たるみ
@@ -19,26 +20,17 @@ const HEAD2BUILD={cat:'cat',lion:'bigcat',dog:'dog',wolf:'wolf',fox:'fox',bear:'
 export function quad(o){const head=o.head||'dog';const B=Object.assign({},BUILD[o.build||HEAD2BUILD[head]||'dog'],o);
  const s=(o.k||1)*(o.big?1.25:1);const bl=B.bl||1,bg=B.bg||1,ll=B.ll||1,lt=B.lt||1,chest=B.chest||1,hip=B.hip||1,belly=B.belly||0,legK=B.leg||'paw';
  const g=[],ex=[],eyes=[],body=[];const T=Object.assign({},HT[head]||HT.dog,o.hd||{});
- const sx=.36*bl,hx=-.42*bl,lT=.6*ll,by=lT+.2*bg;/* 足の つけね の 高さ、どうの 中心の 高さ */
+ /* 立ち方：UMAごとに 指定（pose）／体つきで きめる。同じ 体つきでも 番号で ばらけさせる */
+ const PL=B.sprawl?['walk','stand']:legK==='pillar'||bg>=1.2?['heavy','stand','walk']:legK==='hoof'?['proud','walk','stand']:['cat','bigcat'].includes(o.build||HEAD2BUILD[head])?['prowl','walk','stand']:['walk','stand','trot','sniff'];
+ const PZ=QPOSE[o.pose]||QPOSE[PL[Math.floor((o.rnd?o.rnd(7):0)*PL.length)%PL.length]];
+ const sx=.36*bl,hx=-.42*bl,lT=.6*ll,by=lT+.2*bg-(PZ.crouch||0)*.3*ll;/* 足の つけね の 高さ、どうの 中心の 高さ */
  const topY=by+.3*bg*Math.max(chest,hip)*.95;
- body.push(E([sx,by+.02,0],[.3*chest,.3*bg*chest**.5,.27*bg*chest**.4],{k:.18}),E([(sx+hx)/2,by-.05-belly*.08,0],[(sx-hx)*.64,.26*bg*(1+belly*.35),.25*bg*(1+belly*.3)],{k:.2}),E([hx,by,0],[.27*hip,.28*bg*hip**.5,.25*bg*hip**.4],{k:.18}),E([(sx+hx)/2,by+.2*bg,0],[(sx-hx)*.72,.1*bg,.1*bg],{k:.2}));
+ const QB=quadBody({sx,hx,lT,by,bg,ll,lt,chest,hip,belly,legK,sprawl:B.sprawl,o,pose:PZ,cloven:['bull','deer','goat','sheep','boar','camel'].includes(head)});body.push(...QB.prims);ex.push(...QB.extras);
  if(B.hump)body.push(E([sx-.08,by+.3*bg,0],[.24*B.hump,.2*B.hump,.17*bg],{k:.16}));
  if(o.hump2)body.push(E([hx+.18,by+.32*bg,0],[.2,.18*o.hump2,.16*bg],{k:.14}));
- /* 足 */
- const lr=.082*lt,lr2=.062*lt,zl=(B.sprawl?.3:.165)*bg**.6;const feet=[];
- const legAt=(x0,hind,zo=0)=>{const z=zl+zo;
-  if(legK==='pillar'){body.push(C([x0,lT+.12,z],[x0+.02,.12,z+.01],lr*1.15,lr,{m:1,k:.1}),E([x0+.03,.06,z+.01],[lr*1.25,.06,lr*1.2],{m:1,k:.05}));feet.push([x0+.03,.04,z]);return}
-  const x1=x0+(hind?-.1:.05),x2=x0+(hind?-.03:.09),kn=lT*.52;
-  if(B.sprawl){body.push(C([x0,lT+.02,z*.5],[x0+(hind?-.06:.06),lT*.7,z+.12],lr*1.2,lr,{m:1}),C([x0+(hind?-.06:.06),lT*.7,z+.12],[x0+(hind?-.02:.12),.06,z+.16],lr,lr2,{m:1}),E([x0+(hind?.04:.18),.045,z+.17],[.12*lt,.045,.09*lt],{m:1}));feet.push([x0+(hind?.06:.2),.04,z+.17]);return}
-  body.push(C([x0,lT+.1,z],[x1,kn,z+.02],lr*1.3,lr,{m:1}),C([x1,kn,z+.02],[x2,.08,z+.03],lr,lr2,{m:1}));
-  if(legK==='hoof')body.push(C([x2,.09,z+.03],[x2+.02,.03,z+.03],lr2*1.05,lr2*1.35,{m:1,k:.03}));
-  else body.push(E([x2+.045,.05,z+.03],[.115*lt**.7,.05,.088*lt**.7],{m:1,k:.06}));
-  feet.push([x2+.06,.04,z+.03])};
- legAt(sx+.02,0);legAt(hx,1);if(o.legs===6)legAt((sx+hx)/2,0,.02);
- if(legK==='claw'||o.claws)for(const f of feet)ex.push({t:'claws',p:[f[0]+.06,f[1]+.02,f[2]],n:3,len:.12*(o.claws||1),col:o.clawCol||'#e9dcc0',m:1});
- if(legK==='hoof'&&!o.nohoof)g.push({prims:feet.map(f=>E([f[0]-.04,.035,f[2]],[lr2*1.5,.04,lr2*1.4],{m:1})),mat:{kind:'bone',col:o.hoof||'#2a2420',belly:o.hoof||'#2a2420'}});
+ if(QB.hoof.length&&!o.nohoof)g.push({prims:QB.hoof,mat:{kind:'bone',col:o.hoof||'#2a2420',belly:o.hoof||'#2a2420'}});
  /* 首と 頭 */
- const na=o.na??T.na??.5,nl=(o.nl??1)*(T.nl||.36)*bg**.3,hs=(o.hs||1)*(bg>1.2?1+(bg-1.2)*.35:1);
+ const na=(o.na??T.na??.5)+(PZ.head||0)-(PZ.headDrop||0),nl=(o.nl??1)*(T.nl||.36)*bg**.3,hs=(o.hs||1)*(bg>1.2?1+(bg-1.2)*.35:1);
  const nb=[sx+.14*chest,by+.14*bg,0],hp=[nb[0]+Math.cos(na)*nl+T.sk[0]*.35*hs,nb[1]+Math.sin(na)*nl+.02,0];
  const [nr0,nr1]=T.nk||[.16,.14];const nm=(o.nr||1)*bg**.45;
  if(nl>.5){const mid=[(nb[0]+hp[0])/2-.04,(nb[1]+hp[1])/2+.0,0];body.push(C(nb,mid,nr0*nm*1.15,(nr0+nr1)/2*nm),C(mid,hp,(nr0+nr1)/2*nm,nr1*nm*hs))}else body.push(C(nb,hp,nr0*nm*1.1,nr1*nm*hs));
@@ -94,8 +86,13 @@ export function quad(o){const head=o.head||'dog';const B=Object.assign({},BUILD[
  if(o.chestC)paint.push({c:o.chestC,p:[sx+.22,by-.12,0],r:.3*bg,f:.5});
  g.unshift({prims:body,mat:{kind:tex,col:o.c,belly:o.l||light(o.c,.25),spots:!!o.spots,stripes:!!o.stripes,spotColor:o.pc,pat:o.pat,pc:o.pc||dark(o.c,.35),pc2:o.pc2,ps:o.ps,pk:o.pk,paint,b0:o.b0,b1:o.b1},fur:tex==='fur'?{len:(o.fl||.06)*s**.2*(bg>1.2?1.15:1),layers:o.shag?9:7,gravity:o.shag?.05:.015}:null});
  const spec={groups:g,eyes,extras:ex,anchors:{top:[hd.top[0],hd.top[1],0],topR:hd.r*hs,neck:[(nb[0]+hp[0])/2,(nb[1]+hp[1])/2,0],neckR:nr0*nm*1.15,back:[(sx+hx)/2,topY,0],h:Math.max(topY,hd.top[1])+.1,snout:hd.snout,tail:tailEnd,hp,hs},scale:s,anim:{sway:.02,core:.9,breathe:.015}};
+ /* マント（進化の 見た目）は せなかに かける ぬの に する */
+ let capeA=null;if(!B.sprawl){const cr=.27*bg*(chest+hip)/2;capeA={flat:1,p:[sx+.05*bl,topY+.012,0],w:cr*Math.PI+.22*bg,h:(sx-hx)*.9,r:cr,dy:(hip-chest)*.3*bg*.9,sag:-.015,flare:.1,clasp:[sx+.12*bl,topY-.1*bg,0],claspR:.04*bg**.5}}
+ /* 頭を こちらへ 向ける（首から なめらかに 曲げる） */
+ {const turn=o.turn??PZ.turn??.34,dv=[hp[0]-nb[0],hp[1]-nb[1]],dl=Math.hypot(dv[0],dv[1])||1;if(turn)bendSpec(spec,{piv:nb,dir:[dv[0]/dl,dv[1]/dl,0],x0:dl*.05,x1:dl*.85,ang:turn,axis:'y'})}
  /* 後ろ足で 立ち上がる */
- if(o.rear){const piv=[hx-.03,.05,0];rotZ(spec,o.rear,piv);for(const k of['snout','tail','hp'])if(spec.anchors[k]){const p=spec.anchors[k],x=p[0]-piv[0],y=p[1]-piv[1],cs=Math.cos(o.rear),sn=Math.sin(o.rear);spec.anchors[k]=[piv[0]+x*cs-y*sn,piv[1]+x*sn+y*cs,p[2]||0]}spec.anchors.h+=Math.sin(o.rear)*(sx-hx+.5)}
+ if(o.rear){const piv=[hx-.03,.05,0];rotZ(spec,o.rear,piv);spec.anchors.h+=Math.sin(o.rear)*(sx-hx+.5);if(capeA){const cs=Math.cos(o.rear),sn=Math.sin(o.rear),dx=capeA.clasp[0]-piv[0],dy=capeA.clasp[1]-piv[1];capeA.clasp=[piv[0]+dx*cs-dy*sn,piv[1]+dx*sn+dy*cs,0];capeA.piv=piv;capeA.rz=o.rear}}
+ if(capeA)spec.anchors.cape=capeA;
  return spec}
 
 /* ============ 2本足（人の ような 形）============
@@ -116,26 +113,33 @@ export const BH={
  mask:{sk:[.2,.22,.18],eye:[.17,.04,.08,.03,0],nose:'none',mouth:'none'},
  owl:{sk:[.25,.24,.25],eye:[.21,.04,.1,.062,0],nose:'none',mouth:'none',disc:1},
 };
-export function roundHead(h,type,o){const T=Object.assign({},BH[type]||BH.human,o.hd||{});const[sx,sy,sz]=T.sk;const res={r:Math.max(sy,sz),top:h.P([0,sy,0]),T};
+export function roundHead(h,type,o){const T=Object.assign({},BH[type]||BH.human,o.hd||{});const[sx,sy,sz]=T.sk;const res={r:Math.max(sy,sz),top:h.P([0,sy,0]),T};const _i0=h.body?h.body.length:0;h.human=1;
  h.e([0,0,0],T.sk);if(T.chin)h.e([.03,-sy*.62,0],[sx*.62*T.chin,sy*.5,sz*.6*T.chin],{k:.12});
  if(!T.chin)h.e([.03,-sy*.5,0],[sx*.8,sy*.55,sz*.78],{k:.1});
  if(T.brow)h.e([sx*.72,sy*.34,sz*.4],[.06,.03,.08],{m:1,k:.04});
  if(T.disc)h.e([sx*.72,.02,sz*.42],[.07,sy*.5,sz*.46],{m:1,k:.05});
- if(T.eye&&!o.noeye){const[x,y,z,r,sl]=T.eye;const er=r*(o.eyeR||1);if(T.socket){h.e([x+.03,y,z],[.05,er*1.1,er*1.15],{sub:1,m:1,k:.03});h.eye([x-.02,y,z],er*.45,{col:o.eye||'#ff5a3a',glow:1})}else h.eye([x,y,z],er,{col:o.eye||'#2a1810',slit:sl,glow:!!o.glow,black:!!(T.black||o.blackeye)});res.eye=h.P([x,y,z])}
+ /* 顔の つくり：まゆの 骨・ほお・あご先（のっぺらぼう・おめん・がいこつ・うちゅう人は そのまま） */
+ const FACE=!['blank','mask','skull','grey','owl'].includes(type)&&!o.plainFace,ek=FACE&&type!=='cyclops'?1.34:1;
+ if(FACE&&T.eye){const[x0,y0,z0,r0]=T.eye,er0=r0*ek,bk=type==='child'?.5:type==='old'?.95:T.brow?1.35:.72,by2=T.brow?1.55:type==='old'?1.72:1.8;
+  h.e([x0+.004,y0+er0*by2,z0*.98],[er0*1.5,er0*.5*bk,er0*1.7],{m:1,k:.04});h.e([x0-.03,y0-er0*2.1,z0*1.3],[er0*1.8,er0*1.5,er0*1.35],{m:1,k:.07});h.e([sx*.74,-sy*.66,0],[sx*.32,sy*.2,sz*.34],{k:.08})}
+ if(T.eye&&!o.noeye){let[x,y,z,r0,sl]=T.eye;if(FACE&&!T.socket){/* 目を 頭の 表面まで 出す（うもれない ように） */const q=Math.sqrt((x/sx)**2+(y/sy)**2+(z/sz)**2);if(q<.96&&q>.4){const f=.96/q;x*=f;y*=f;z*=f}}const r=r0*ek;const er=r*(o.eyeR||1);if(T.socket){h.e([x+.03,y,z],[.05,er*1.1,er*1.15],{sub:1,m:1,k:.03});h.eye([x-.02,y,z],er*.45,{col:o.eye||'#ff5a3a',glow:1,nosock:1,sink:0})}else h.eye([x,y,z],er,{col:o.eye||'#2a1810',slit:sl,glow:!!o.glow,black:!!(T.black||o.blackeye)});res.eye=h.P([x,y,z])}
  if(T.eye1&&!o.noeye){const[x,y,z,r]=T.eye1;h.eye([x-.03,y,0],r*(o.eyeR||1),{col:o.eye||'#c8a020',m:0,glow:!!o.glow,big:1});res.eye=h.P([x,y,0])}
  const nz=o.nose||T.nose;
- if(nz==='small')h.e([sx*.98,-.03,0],[.035,.04,.035],{k:.04});else if(nz==='dot')h.e([sx*.98,-.03,0],[.022,.022,.022],{k:.03});
- else if(nz==='big')h.e([sx*1.0,-.02,0],[.06,.06,.07],{k:.04});
+ if(nz==='small'){h.e([sx*.98,-.03,0],[.035,.04,.035],{k:.04});if(FACE){h.c([sx*.9,.035,0],[sx*.99,-.02,0],.018,.026,{k:.03});h.e([sx*.96,-.05,.024],[.02,.017,.018],{m:1,k:.02});regPaint({sh:.62,p:h.P([sx*1.0,-.062,.014]),r:.012*h.s,f:.5,k:.7,m:1})}}
+ else if(nz==='dot')h.e([sx*.98,-.03,0],[.022,.022,.022],{k:.03});
+ else if(nz==='big'){h.e([sx*1.0,-.02,0],[.06,.06,.07],{k:.04});if(FACE){h.c([sx*.88,.05,0],[sx*.98,0,0],.03,.045,{k:.04});h.e([sx*.98,-.05,.05],[.03,.028,.03],{m:1,k:.02});h.e([sx*1.03,-.065,.035],[.014,.012,.014],{m:1,sub:1,k:.012});regPaint({sh:.5,p:h.P([sx*1.03,-.065,.035]),r:.02*h.s,f:.5,k:.8,m:1})}}
  else if(nz==='long')h.c([sx*.9,-.0,0],[sx*.9+.42*(o.noseL||1),.04,0],.05,.04,{k:.03});
  else if(nz==='hole')h.e([sx*.98,-.05,0],[.04,.04,.025],{sub:1,k:.02});
  const mo=o.mouth||T.mouth,my=-sy*.48,mx=sx*.78;
+ if(FACE&&(mo==='line'||mo==='smile'||mo==='frown')){h.e([mx+.036,my+.02,0],[.04,.015,.062],{k:.03});h.e([mx+.03,my-.024,0],[.036,.017,.054],{k:.03});regPaint({sh:.7,p:h.P([mx+.05,my,0]),r:.05*h.s,sy:.35,f:.6,k:.5})}
  if(mo==='line'||mo==='slit')h.e([mx+.04,my,0],[.06,.008,mo==='slit'?.04:.07],{sub:1,k:.015});
  else if(mo==='frown')h.e([mx+.04,my-.01,0],[.06,.012,.09],{sub:1,k:.015});
  else if(mo==='smile')h.x({t:'smile',p:h.P([mx+.07,my+.01,0]),r:.06*h.s});
  else if(mo==='grin'||mo==='fangs'||mo==='teeth'){h.e([mx+.03,my,0],[.07,.035,.1],{sub:1,k:.02});const n=mo==='teeth'?6:mo==='grin'?5:2;for(let i=0;i<n;i++){const z=n===2?.07:(i/(n-1)-.5)*.16;h.x({t:'tooth',p:h.P([mx+.07,my+(mo==='fangs'?-.035:.03),z]),len:(mo==='fangs'?.075:.04)*h.s,col:'#fffdf2',m:n===2?1:0,down:mo==='fangs'?0:1})}}
  else if(mo==='tongue'){h.e([mx+.04,my,0],[.06,.02,.06],{sub:1,k:.02});h.x({t:'tongue',p:h.P([mx+.04,my-.01,0]),len:.16*h.s,flat:1})}
  if(T.ear==='human')h.e([-.02,-.02,sz*.96],[.04,.06,.025],{m:1,k:.03});else if(T.ear==='point')h.c([-.02,0,sz*.9],[-.1,.1,sz+.14],.045,.01,{m:1,k:.03});
- res.snout=h.P([sx+(nz==='long'?.42*(o.noseL||1):.05),-.02,0]);res.mouth=h.P([mx+.06,my,0]);res.jaw=h.P([sx*.5,-sy,0]);return res}
+ res.snout=h.P([sx+(nz==='long'?.42*(o.noseL||1):.05),-.02,0]);res.mouth=h.P([mx+.06,my,0]);res.jaw=h.P([sx*.5,-sy,0]);
+ if(h.body)regHead(h.body,_i0,{c:h.hp,R:Math.max(sx,sy,sz)*h.s,snout:null,eyes:h.eyesOf.slice(),nose:null,noseR:0,fw:[Math.cos(h.pitch),Math.sin(h.pitch),0],human:1});return res}
 export function biped(o){const k=(o.k||1)*(o.small?.6:1)*(o.big?1.2:1),c=o.c||'#8a7a6a',l=o.l||light(c);const g=[],ex=[],eyes=[],body=[];
  const ht=o.ht||1,bw=o.bw||1,th=o.th||(o.thin?.75:o.bulky?1.35:1),al=o.al||1,L2=o.ll2||1;
  const hipY=.86*L2*ht,shY=hipY+.52*ht,flo=o.float?.3:0;const Y=y=>y+flo;
@@ -156,12 +160,15 @@ export function biped(o){const k=(o.k||1)*(o.small?.6:1)*(o.big?1.2:1),c=o.c||'#
  const arms=o.noarms?[]:[C(sh,el,ar*1.15,ar,{m:1}),C(el,hd,ar,ar*.85,{m:1}),E([hd[0]+.03,hd[1]-.02,hd[2]],[.075*th**.5,.07*th**.5,.055*th**.5],{m:1,k:.06})];
  let armSeg=o.noarms?[]:[[sh,el,hd,1]];
  if(o.arm2){/* 右うで だけ べつの ポーズ（道具を もつ） */arms.length=0;const dn=(sg)=>{const e2=[.03,Y(shY-AL*.95),(sz+.1)*sg],h2=[.1,Y(shY-AL*1.85),(sz+.08)*sg];return[C([0,Y(shY),sz*sg],e2,ar*1.15,ar),C(e2,h2,ar,ar*.85),E([h2[0]+.03,h2[1]-.02,h2[2]],[.075,.07,.055],{k:.06})]};const up=(sg)=>{const e2=[.16,Y(shY-AL*.5),(sz+.12)*sg],h2=[.34,Y(shY-AL*.1+ (o.arm2==='high'?.3:0)),(sz+.06)*sg];return{pr:[C([0,Y(shY),sz*sg],e2,ar*1.15,ar),C(e2,h2,ar,ar*.85),E([h2[0]+.02,h2[1],h2[2]],[.075,.07,.055],{k:.06})],hand:h2}};const u=up(1);arms.push(...u.pr,...dn(-1));hd=u.hand;armSeg=[[[0,Y(shY),sz],[.16,Y(shY-AL*.5),sz+.12],hd,0],[[0,Y(shY),-sz],[.03,Y(shY-AL*.95),-(sz+.1)],[.1,Y(shY-AL*1.85),-(sz+.08)],0]]}
- body.push(...arms);
+ /* うでは 関節と 指の ある 手に（左右は べつべつに 作り、少しだけ ちがう 形に する） */
+ const handTips=[];{const hS=.2*th**.5*(o.handS||1);for(const[S0,e0,h0,mm]of armSeg)for(const sg of(mm?[1,-1]:[S0[2]>=0?1:-1])){const mz=p=>mm&&sg<0?[p[0],p[1],-p[2]]:p;const jit=mm&&sg<0&&(pose==='down'||pose==='kimono')?[.05,.02,0]:[0,0,0];
+   const A=armHQ(mz(S0),add3(mz(e0),[-jit[0]*.5,0,0]),add3(mz(h0),jit),ar,sg,{handS:hS,claws:o.claws,clawCol:o.clawCol,sleeve:!!o.robe&&o.sleeve!==0,curl:pose==='hold'?.7:pose==='up'||pose==='wide'?.15:.38,spread:pose==='up'||pose==='wide'?.34:.2,yh:pose==='up'?[-1,0,.2*sg]:pose==='fwd'?[0,1,.25*sg]:undefined});body.push(...A.prims);ex.push(...A.extras);handTips.push(A.tip)}}
  /* 足 */
  const lr=.085*th*(o.legR||1),lz=.1*bw*th**.5;let footY=0;
  if(o.robe){/* きもの・ローブ：すそまで つつむ */}
- else if(o.digi){body.push(C([0,Y(hipY-.02),lz],[.14,Y(hipY*.55),lz+.03],lr*1.3,lr,{m:1}),C([.14,Y(hipY*.55),lz+.03],[-.06,Y(hipY*.24),lz+.03],lr,lr*.7,{m:1}),C([-.06,Y(hipY*.24),lz+.03],[.06,Y(.05),lz+.03],lr*.7,lr*.6,{m:1}),o.hoof?E([.08,Y(.05),lz+.03],[.09,.06,.07],{m:1}):E([.12,Y(.04),lz+.03],[.15,.045,.085],{m:1}))}
- else if(!o.nolegs){body.push(C([0,Y(hipY-.02),lz],[.04,Y(hipY*.5),lz+.02],lr*1.25,lr,{m:1}),C([.04,Y(hipY*.5),lz+.02],[.0,Y(.09),lz+.03],lr,lr*.8,{m:1}));if(!o.float)body.push(o.hoof?E([.06,.06,lz+.03],[.1,.06,.08],{m:1}):E([.1,.05,lz+.03],[.16*(o.foot||1),.055,.09*(o.foot||1)**.5],{m:1,k:.06}))}
+ else if(!o.nolegs){/* 足：片足に 体重を のせて 立つ（右足が ささえ、左足は 少し 前で ひざを ゆるめる） */
+  const hoofP=[];for(const sg of[1,-1]){const L=legHQ([0,Y(hipY-.02),sg*lz],lr,sg,{kind:o.digi?'digi':'plant',hoof:o.hoof,foot:o.foot,claws:o.claws||(o.digi?1:0),clawCol:o.clawCol,dx:(o.float?0:sg>0?-.04:.07),g0:flo,nofoot:!!o.float,footS:(o.digi?.26:.3)*th**.4*(o.foot||1)**.5});body.push(...L.prims);ex.push(...L.extras);hoofP.push(...L.hoof)}
+  if(hoofP.length)g.push({prims:hoofP,mat:{kind:'bone',col:o.hoofCol||'#2a2420',belly:o.hoofCol||'#2a2420'}})}
  if(o.wisp)body.push(...tube(smooth([[0,Y(hipY-.05),0],[-.08,Y(hipY*.6),0],[-.3,Y(hipY*.3),0],[-.2,Y(.06),0],[.02,Y(.0),0]],9),t=>.2*th*(1-.9*t)+.02,{k:.1}));
  if(o.leg3)body.push(C([-.12,Y(hipY-.02),0],[-.16,Y(hipY*.5),0],lr*1.2,lr),C([-.16,Y(hipY*.5),0],[-.2,.09,0],lr,lr*.8),E([-.14,.05,0],[.15,.055,.09]));
  /* 首と 頭 */
@@ -189,7 +196,8 @@ export function biped(o){const k=(o.k||1)*(o.small?.6:1)*(o.big?1.2:1),c=o.c||'#
   else if(o.hair==='side')hp2.push(E([hp[0]-.1,hp[1]+.02,R*.6],[R*.6,R*.7,R*.5],{m:1}));
   else if(o.hair==='cover')hp2.push(E([hp[0],hp[1]+.02,0],[R*1.06,R*1.06,R*1.08]),C([hp[0]+.06,hp[1],0],[.1,Y(shY-.4*ht),0],R*.95,R*.8));
   else hp2.push(E([hp[0]-.05,hp[1]+R*.45,0],[R*.9,R*.62,R*.95]));
-  g.push({prims:hp2,mat:{kind:'fur',col:hc,belly:hc},fur:{len:o.hairL||(o.hair==='wild'?.14:.06),layers:7,gravity:o.hair==='long'||o.hair==='cover'?.1:.03}})}
+  /* 前がみは 短く（目に かぶせない）。「cover」だけは 顔を かくす UMA なので そのまま */
+  const hCover=o.hair==='cover';g.push({hq:hCover?0:1,...(hCover?{}:{furZones:[],furRes:.66}),prims:hp2,mat:{kind:'fur',col:hc,belly:hc},fur:{len:o.hairL||(o.hair==='wild'?.14:.06),layers:7,gravity:o.hair==='long'||hCover?.1:.03,...(hCover?{}:{comb:.35,under:.7,lenAt:(x,y,z,nx,ny)=>1-.74*sstep(-.15,.45,nx)*sstep(.8,.3,ny),flow:()=>[-.55,-.8,0]})}})}
  if(o.beard)g.push({prims:[E([hdR.jaw[0]+.08*hs,hdR.jaw[1]-.02,0],[.1*hs,.14*hs*(o.beardL||1),.13*hs])],mat:{kind:'fur',col:o.beard,belly:o.beard},fur:{len:.1*(o.beardL||1),layers:7,gravity:.09}});
  if(o.mane)g.push({prims:[E([-.04,Y(shY+.06),0],[.24,.24,.3*bw])],mat:{kind:'fur',col:o.mane,belly:o.mane},fur:{len:.16,layers:8,gravity:.05}});
  /* ふく */
@@ -207,14 +215,16 @@ export function biped(o){const k=(o.k||1)*(o.small?.6:1)*(o.big?1.2:1),c=o.c||'#
  if(o.cape)ex.push({t:'cape',col:o.cape,top:Y(shY+.02),len:(o.capeL||1.15)*ht,r0:.2*th,sweep:1.5});
  if(o.hat)ex.push({t:'hat',p:[hdR.top[0],hdR.top[1]-.03,0],r:hdR.r*hs*(o.hatR||1.05),col:o.hat===1?'#c9a85a':o.hat,kind:o.hatK||'cone'});
  if(o.wings)ex.push({t:'wing',kind:o.wings,root:[-.14,Y(shY-.06),.1],span:(o.span||(o.wings==='moth'?1.15:1.0)),col:o.wc||dark(c),m:1,col2:o.wc2,dih:o.dih??(o.wings==='moth'?.3:.9)});
- if(o.claws)ex.push({t:'claws',p:[hd[0]+.06,hd[1]-.06,hd[2]],n:3,len:.12*(o.claws===true?1:o.claws),col:'#e9dcc0',m:1,down:pose==='down'});
  if(o.tail==='fork'){body.push(...tube(smooth([[-.14,Y(hipY),0],[-.4,Y(hipY-.2),0],[-.62,Y(hipY-.1),0],[-.7,Y(hipY+.12),0]],5),()=>.035));ex.push({t:'beak',p:[-.7,Y(hipY+.12),0],len:.12,r:.05,col:dark(c,.6),up:1})}
  else if(o.tail){const te=tailOf(body,ex,[-.16*th,Y(hipY+.02)],o.tail,{tl:o.tl||1,tr:o.tr||1,c,tuft:o.tuft})}
  const fur=o.fur??(useM&&!['lizard','croc','frog','snake','dino','dragon'].includes(hk));
  const kind=o.tex==='uscl'?'scale':o.tex||(fur?'fur':o.smooth?'slime':'skin');
  const paint=[...(o.paint||[])];if(o.face)paint.push({c:o.face,p:[hp[0]+T0.sk[0]*.6*hs,hp[1]-.02,0],r:T0.sk[1]*hs*1.05,f:.35});if(o.hands)paint.push({c:o.hands,p:hd,r:.12,m:1,f:.4});if(o.feetC)paint.push({c:o.feetC,y1:.12,f:.04});if(o.chestC)paint.push({c:o.chestC,p:[.2*th,Y(shY-.26*ht),0],r:.25*th+.05,sy:1.35,f:.45});
  g.unshift({prims:body,mat:{kind,col:c,belly:l,spots:!!o.spots,pat:o.pat,pc:o.pc||dark(c,.4),ps:o.ps,pk:o.pk,paint,b0:o.b0,b1:o.b1},fur:kind==='fur'||kind==='feather'?{len:o.fl||.06,layers:o.shag?9:7,gravity:o.shag?.05:.02}:null});
- return{groups:g,eyes,extras:ex,anchors:{top:hdR.top,topR:hdR.r*hs,neck:[0,Y(shY+.04),0],neckR:.13*th**.5,back:[-.2*th,Y(shY-.2),0],h:hdR.top[1]+.05,hand:hd,snout:hdR.snout,hp,hs,shY:Y(shY),hipY:Y(hipY),sz},scale:k,anim:{sway:.03,core:1.2,bob:o.float?.08:0},water:o.wade!=null,waterY:o.wade!=null?o.wade:undefined}}
+ const spec={groups:g,eyes,extras:ex,anchors:{top:hdR.top,topR:hdR.r*hs,neck:[0,Y(shY+.04),0],neckR:.13*th**.5,back:[-.2*th,Y(shY-.2),0],h:hdR.top[1]+.05,hand:hd,snout:hdR.snout,hp,hs,shY:Y(shY),hipY:Y(hipY),sz},scale:k,anim:{sway:.03,core:1.2,bob:o.float?.08:0},water:o.wade!=null,waterY:o.wade!=null?o.wade:undefined};
+ /* 頭を こちらへ 向ける（首から 曲げる）。首の 長い ものは そのまま */
+ if(!o.longneck){const turn=o.turn??.3;if(turn)bendSpec(spec,{piv:[0,Y(shY+.02),0],dir:[0,1,0],x0:.0,x1:Math.max(.06,(hp[1]-Y(shY))*.6),ang:turn,axis:'y'})}
+ return spec}
 
 /* ============ 毛むくじゃらの 大きな 人（ビッグフットの なかま）============
  ht=せ sh=かたはば bl=太さ al=うでの 長さ ll2=足 cone=とんがり頭 mz=はな先 pose=stand|walk|hunch|up|sit|knuckle */

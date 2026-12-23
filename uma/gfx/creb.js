@@ -1,4 +1,5 @@
-import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=0b7454c9';
+import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, bendSpec, REG, sstep } from './creutil.js?v=1e74a07f';
+import { clawLeg } from './creh.js?v=1e74a07f';
 
 /* 水の 生きものは 水めんを y=0 に して 作る（waterY:0）。下に ある 部分は 水の 中 */
 const dirOf=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
@@ -10,6 +11,16 @@ export function lake(o){const g=[],ex=[],eyes=[],body=[];const nl=o.nl||1,nr=o.n
  if(showBody)body.push(E([0,-.18*bs,0],[.95*bs,.5*bs,.56*bs],{k:.25}),E([.12,.02,0],[.55*bs,.3*bs,.4*bs],{k:.25}));
  for(let i=1;i<=humps;i++){const x=(showBody?-.75*bs:.2)-i*.72*hS;body.push(E([x,-.1+(i%2)*.06,Math.sin(i*1.9)*.06],[.42*hS,(.36-.03*i)*hS*(o.humpH||1),.32*hS],{k:.2}))}
  const endX=(showBody?-.75*bs:.2)-humps*.72*hS-.3;
+ /* 水の 中の 体：こぶを せぼねで つなぎ、ひれ（前後 2つい）と しっぽを つける。水めんから 出て いるのは こぶと 首だけ */
+ {const sp=[[showBody?-.35*bs:.35,-.34*bs,0]];for(let i=1;i<=humps;i++){const x=(showBody?-.75*bs:.2)-i*.72*hS;sp.push([x+.36*hS,-.4,Math.sin(i*1.9)*.03],[x,-.3,Math.sin(i*1.9)*.06])}sp.push([endX,-.36,0]);if(!o.tail)sp.push([endX-.42,-.3,.07],[endX-.8,-.2,.02]);
+  const sq=smooth(sp,sp.length*3),r0=(showBody?.34*bs:.3*hS),r1=o.tail?.14:.035;body.push(...tube(sq,t=>r0+(r1-r0)*t**1.3,{k:.16}));
+  const nz=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  /* ひれ：かたから ななめ 後ろ下へ のびる ひらたい 板。前は 大きく、後ろは 小さい */
+  const flipper=(root,dir,len,wd)=>{const a=nz(dir),b=nz(cr(a,[0,1,0])),n=cr(b,a),tip=[root[0]+a[0]*len,root[1]+a[1]*len,root[2]+a[2]*len],mid=[root[0]+a[0]*len*.6,root[1]+a[1]*len*.6,root[2]+a[2]*len*.6];
+   body.push(C(root,[root[0]+a[0]*len*.86,root[1]+a[1]*len*.86,root[2]+a[2]*len*.86],.105*wd/.17,.045*wd/.17,{m:1,k:.1}),E(mid,[len*.5,.062*wd/.17,wd],{m:1,k:.09,R:[...a,...n,...b]}))};
+  const fS=o.flipS||1;
+  if(showBody){flipper([.38*bs,-.38*bs,.42*bs],[-.46,-.42,.78],.86*bs*fS,.2*bs*fS);flipper([-.5*bs,-.4*bs,.4*bs],[-.7,-.3,.65],.66*bs*fS,.16*bs*fS)}
+  else flipper([.3,-.34,.3*hS],[-.5,-.4,.77],.6*hS*fS,.15*hS*fS)}
  if(o.log)body.push(E([-.7,-.08,0],[1.0,.26,.3],{k:.2}));
  /* 首 */
  const NK={up:[[.5,-.15,0],[.86,.4,0],[.98,.95,0],[1.14,1.42,0]],fwd:[[.5,-.15,0],[1.0,.28,0],[1.48,.66,0],[1.92,.84,0]],arch:[[.5,-.15,0],[.72,.6,0],[.98,1.2,0],[1.4,1.44,0],[1.74,1.24,0]],low:[[.6,-.15,0],[1.05,.08,0],[1.5,.2,0]],s:[[.5,-.15,0],[.95,.35,0],[.8,.95,0],[1.05,1.45,0],[1.4,1.62,0]],tall:[[.5,-.15,0],[.8,.6,0],[.88,1.3,0],[.98,2.0,0]]};
@@ -38,7 +49,10 @@ export function lake(o){const g=[],ex=[],eyes=[],body=[];const nl=o.nl||1,nr=o.n
  const kind=o.log?'bark':o.tex==='uskn'?'skin':o.tex==='fur'?'fur':o.tex||'scale';
  const paint=[...(o.paint||[])];if(o.throat)paint.push({c:o.throat,front:1,y0:.1,n0:.3,n1:.8});if(o.headC)paint.push({c:o.headC,p:hp,r:.45*hs,f:.4});if(o.topC)paint.push({c:o.topC,top:1,n0:.3,n1:.8});
  g.unshift({prims:body,mat:{kind,col:o.c,belly:o.l||light(o.c,.3),spots:!!o.spots,stripes:!!o.stripes,pat:o.pat,pc:o.pc||dark(o.c,.4),ps:o.ps,pk:o.pk,paint},fur:kind==='fur'?{len:.06,layers:6}:null});
- return{groups:g,eyes,extras:ex,anchors:{top:hd.top,topR:hd.r*hs,neck:pts[Math.floor(n*.6)],neckR:(r0+r1)/2*1.05,back:[0,.35*bs,0],h:hd.top[1]+.1,snout:hd.snout,hp,hs},scale:o.k||1,anim:{sway:.03,core:.8,wave:0},water:true,waterY:0}}
+ const spec={groups:g,eyes,extras:ex,anchors:{top:hd.top,topR:hd.r*hs,neck:pts[Math.floor(n*.6)],neckR:(r0+r1)/2*1.05,back:[0,.35*bs,0],h:hd.top[1]+.1,snout:hd.snout,hp,hs},scale:o.k||1,anim:{sway:.03,core:.8,wave:0},water:true,waterY:0};
+ /* 頭を こちらへ 向ける（首の 上の ほうから 曲げる） */
+ {const q=pts[Math.max(1,n-4)],dv=[hp[0]-q[0],hp[1]-q[1]],dl=Math.hypot(dv[0],dv[1])||1,turn=o.turn??.36;if(turn)bendSpec(spec,{piv:q,dir:[dv[0]/dl,dv[1]/dl,0],x0:0,x1:dl*.9,ang:turn,axis:'y'})}
+ return spec}
 
 /* ============ へび・うみへび ============
  mode='ground'|'coil'|'rear'|'water'|'arch'|'fly' len r head=HT hs heads=2（両はしに 頭） fin horn mane hood rattle */
@@ -51,11 +65,17 @@ export function serp(o){const g=[],ex=[],eyes=[],body=[];const mode=o.mode||(o.c
  else if(o.heads===2)cp=[[1.25,.8,.1],[.95,.5,.12],[.5,r*.85,.34],[0,r*.85,0],[-.5,r*.85,-.34],[-.95,.5,-.12],[-1.25,.8,-.1]];
  else cp=[[1.15,.62,0],[.85,.42,0],[.5,r*.85,.28],[0,r*.85,-.3],[-.55,r*.85,.3],[-1.1,r*.8,-.28],[-1.6*L,r*.7,.15],[-2.0*L,r*.5,0]];
  const pts=smooth(cp,cp.length*3);const n=pts.length;const two=o.heads===2;
- body.push(...tube(pts,t=>two?r*(.85+.15*Math.sin(t*Math.PI)):r*(1-.8*t**1.6)+.02,{k:.1}));
- const T=HT[head]||HT.snake;const mkHead=(p,q,flip)=>{let dx=p[0]-q[0];const dy=p[1]-q[1];if(flip)dx=-dx;const ang=Math.atan2(dy,dx);const pit=Math.max(-.4,Math.min(.4,ang*.4));const sg=flip?-1:1;
-  const hp=[p[0]+sg*Math.cos(ang)*T.sk[0]*.45*hs,p[1]+Math.sin(ang)*T.sk[0]*.45*hs+.01,p[2]];const H=headAt(head,[0,0,0],hs,Object.assign({eye:'#e8c030'},o),pit);const mv=v=>[hp[0]+sg*v[0],hp[1]+v[1],hp[2]+v[2]];
+ const T=HT[head]||HT.snake;
+ /* 首は 頭より 少し 細く しぼる（頭が どうに うもれて 目が かくれない ように） */
+ const hR=T.sk[2]*hs*.84,nf0=Math.min(1,hR/(r+.02)),nkf=t=>nf0+(1-nf0)*sstep(.01,.13,t);
+ body.push(...tube(pts,t=>two?r*(.85+.15*Math.sin(t*Math.PI))*nkf(Math.min(t,1-t)):(r*(1-.8*t**1.6)+.02)*nkf(t),{k:.1}));const mkHead=(p,q,flip)=>{let dx=p[0]-q[0];const dy=p[1]-q[1];if(flip)dx=-dx;const ang=Math.atan2(dy,dx);const pit=Math.max(-.4,Math.min(.4,ang*.4));const sg=flip?-1:1;
+  const hp=[p[0]+sg*Math.cos(ang)*T.sk[0]*.45*hs,p[1]+Math.sin(ang)*T.sk[0]*.45*hs+.01,p[2]];const z0=REG.zones.length,h0=REG.heads.length,p0=REG.paints.length;const H=headAt(head,[0,0,0],hs,Object.assign({eye:'#e8c030'},o),pit);const mv=v=>[hp[0]+sg*v[0],hp[1]+v[1],hp[2]+v[2]];
+  /* 頭の 細かい はこ・顔の 色ぬりも 頭と いっしょに うごかす */
+  for(let i=z0;i<REG.zones.length;i++){const z=REG.zones[i],a=mv(z.min),b=mv(z.max);z.min=[Math.min(a[0],b[0]),a[1],a[2]];z.max=[Math.max(a[0],b[0]),b[1],b[2]]}
+  for(let i=h0;i<REG.heads.length;i++){const q=REG.heads[i];q.c=mv(q.c);if(q.snout)q.snout=mv(q.snout);if(q.nose)q.nose=mv(q.nose);q.eyes=q.eyes.map(w=>({...w,p:mv(w.p)}))}
+  for(let i=p0;i<REG.paints.length;i++){const q=REG.paints[i];if(q.p)q.p=mv(q.p)}
   for(const pr of H.prims){if(pr.t==='c'){pr.a=mv(pr.a);pr.b=mv(pr.b)}else pr.c=mv(pr.c);body.push(pr)}
-  for(const e of H.eyes){e.p=mv(e.p);if(flip)e.back=1;eyes.push(e)}
+  for(const e of H.eyes){e.p=mv(e.p);if(e.hc)e.hc=mv(e.hc);if(flip){e.back=1;if(e.nrm)e.nrm=[-e.nrm[0],e.nrm[1],e.nrm[2]]}eyes.push(e)}
   for(const x of H.extras){if(x.p)x.p=mv(x.p);if(x.pts)x.pts=x.pts.map(mv);if(flip)x.dir=-1;ex.push(x)}
   return{hp,top:mv(H.hd.top),snout:mv(H.hd.snout)}};
  const H1=mkHead(pts[0],pts[1],false);const top=H1.top,snout=H1.snout;
@@ -109,7 +129,7 @@ export function fish(o){const g=[],ex=[],eyes=[],body=[];const kind=o.kind||'fis
 /* ============ カメ ============ shellK='dome'|'flat'|'spike' neckL head */
 export function turtle(o){const g=[],ex=[],eyes=[];const S=o.sz||1,nL=o.neckL||1;const shell=[E([0,.55*S,0],[1.05*S,(o.shellH||.5)*S,.85*S],{k:.12})];
  const body=[E([0,.35*S,0],[.95*S,.26*S,.75*S]),C([.9*S,.42*S,0],[(.9+.4*nL)*S,(.5+.1*nL)*S,0],.17*S,.15*S),E([(.9+.5*nL+.04)*S,(.52+.1*nL)*S,0],[.25*S,.19*S,.2*S]),E([(.9+.5*nL+.2)*S,(.5+.1*nL)*S,0],[.13*S,.012,.16*S],{sub:1,k:.02}),C([-.95*S,.35*S,0],[-1.25*S,.3*S,0],.09*S,.03*S)];
- for(const[x,z]of[[.62,.72],[-.62,.72]])body.push(C([x*S,.3*S,z*S],[(x+(x>0?.3:-.25))*S,.1,(z+.28)*S],.16*S,.13*S,{m:1}),E([(x+(x>0?.36:-.3))*S,.07,(z+.3)*S],[.2*S,.07,.16*S],{m:1}));
+ for(const[x,z]of[[.62,.72],[-.62,.72]])for(const sg of[1,-1]){const dx=(x>0?1:-1)*sg*.08;const Lg=clawLeg([x*S,.3*S,sg*z*S],[(x+(x>0?.36:-.3)+dx)*S,0,sg*(z+.3)*S],.135*S,sg,{sprawl:1,hind:x<0,footS:.34*S,clawK:.2,spread:.5});body.push(...Lg.prims);ex.push(...Lg.extras)}
  const hx=(.9+.5*nL+.04)*S,hy=(.52+.1*nL)*S;
  g.push({prims:body,mat:{kind:'skin',col:o.c,belly:o.l||light(o.c,.3),pat:o.pat,pc:o.pc,ps:o.ps}});
  g.push({prims:shell,mat:{kind:'shell',col:o.d||dark(o.c,.7),belly:o.d2||dark(o.c,.5),pat:'scutes',pc:o.sc||dark(o.d||o.c,.45),ps:.55,b0:.0,b1:.2}});
@@ -123,7 +143,7 @@ export function turtle(o){const g=[],ex=[],eyes=[];const S=o.sz||1,nL=o.neckL||1
 export function croc(o){const g=[],ex=[],eyes=[];const sn=o.snout??1,fl=o.flat||1,W=o.W||1,lg=o.legs||1,TL=o.tl||1;const by=.3*lg+.02;
  const body=[E([0,by,0],[1.2,.28*fl,.42*W],{k:.14}),E([1.2,by,0],[.45,.2*fl,.32*W],{k:.12}),E([1.5+.25*sn,by-.02,0],[.3+.25*sn,.11*fl,.2*W*(o.round?1.3:1)],{k:.1}),E([1.5+.3*sn,by-.1*fl,0],[.3+.25*sn,.014,.24*W],{sub:1,k:.02})];
  body.push(...tube(smooth([[-1.1,by,0],[-1.7*TL,by-.04,.2],[-2.3*TL,by-.1,-.1],[-2.8*TL,by-.12,.1]],7),t=>.26*fl*(1-.85*t)+.02,{k:.1}));
- for(const x of[.75,-.75])body.push(C([x,by-.02,.36*W],[x+.12,by*.5,.62*W],.13,.1,{m:1}),C([x+.12,by*.5,.62*W],[x+.24,.06,.7*W],.1,.08,{m:1}),E([x+.34,.05,.72*W],[.17,.05,.13],{m:1}));
+ for(const x of[.75,-.75])for(const sg of[1,-1]){const dx=(x>0?1:-1)*sg*.1;const Lg=clawLeg([x,by-.02,sg*.36*W],[x+.3+dx,0,sg*.72*W],.11,sg,{sprawl:1,hind:x<0,footS:.3,clawK:.26});body.push(...Lg.prims);ex.push(...Lg.extras)}
  if(o.spines!==0)ex.push({t:'spikes',pts:[[.7,by+.27*fl,0],[-2.0*TL,by+.1,0]],n:o.spinesN||10,len:.1*(o.spines||1),col:o.spineCol||dark(o.c,.6)});
  if(o.spines3)for(const z of[.2,-.2])ex.push({t:'spikes',pts:[[.6,by+.22*fl,z*W],[-1.2,by+.18,z*W]],n:7,len:.09,col:dark(o.c,.6)});
  if(o.teeth!==0)for(let i=0;i<Math.round(4+3*sn);i++)ex.push({t:'tooth',p:[1.3+i*.13,by-.08*fl,.17*W],len:.05,col:'#fff',m:1});

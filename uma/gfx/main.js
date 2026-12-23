@@ -5,11 +5,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=0b7454c9';
-import { buildCreature } from './creature.js?v=0b7454c9';
-import { buildEnv } from './env.js?v=0b7454c9';
-import { buildHide } from './hide.js?v=0b7454c9';
-import { buildElem } from './elem.js?v=0b7454c9';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=1e74a07f';
+import { buildCreature } from './creature.js?v=1e74a07f';
+import { buildEnv } from './env.js?v=1e74a07f';
+import { buildHide } from './hide.js?v=1e74a07f';
+import { buildElem } from './elem.js?v=1e74a07f';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
@@ -73,7 +73,7 @@ async function thumb(u,o={}){const key=u.id+'|'+(o.look||0)+'|'+(o.sil?1:0);if(T
  /* 同じ 絵を 2回 たのまれても 1回だけ 作る */
  if(PEND[key])return PEND[key];return PEND[key]=new Promise(res=>{thQ.push({u,o,key,res:url=>{delete PEND[key];res(url)}});pump()})}
 function pump(){if(thBusy||!thQ.length)return;if(!window.__thnow&&(quietMode||inkHold||performance.now()-lastIn<400)){clearTimeout(pumpT);pumpT=setTimeout(pump,quietMode?800:250);return}thBusy=true;const job=thQ.shift();setTimeout(()=>{try{if(TH[job.key]){job.res(TH[job.key]);thBusy=false;pump();return}const r=thumbRenderer();const cr=buildCreature(job.u,{look:job.o.look||0,res:Q.thumbRes,shells:true,shellMul:.6});const g=cr.group;const fd=cr.faceDir;g.rotation.y=yawOf(job.u)-Math.atan2(fd[0],fd[2])+Math.PI/2;
-  if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22'});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
+  if(job.o.sil){g.traverse(n=>{if(n.isMesh){n.material=new THREE.MeshBasicMaterial({color:'#1a1a22',side:(n.material&&n.material.side)||THREE.FrontSide});n.castShadow=false}if(n.isSprite||n.isPoints||n.isLight)n.visible=false})}
   thScene.add(g);const bb=new THREE.Box3().setFromObject(g);g.position.y-=bb.min.y+(cr.water?cr.sink:0);let wd=null;if(cr.water&&!job.o.sil){wd=new THREE.Mesh(new THREE.CircleGeometry(4,40),new THREE.MeshPhysicalMaterial({color:'#4fa8dc',roughness:.1,transparent:true,opacity:.55,clearcoat:1}));wd.rotation.x=-Math.PI/2;wd.position.y=.001;thScene.add(wd)}frameTight(thCam,g,1.07,[1,.38,1.25]);CLOCK.value=1.3;r.render(thScene,thCam);if(wd){thScene.remove(wd);wd.geometry.dispose();wd.material.dispose()}const url=r.domElement.toDataURL('image/png');thScene.remove(g);disposeAll(g);TH[job.key]=url;idbPut(job.key,url);job.res(url)}catch(e){console.warn('thumb',String(e&&e.stack||e).slice(0,400));job.res('')}thBusy=false;clearTimeout(pumpT);pumpT=setTimeout(pump,window.__thnow?0:40)},0)}
 /* IndexedDB キャッシュ */
 let dbP=null;function db(){if(dbP)return dbP;dbP=new Promise(res=>{try{const rq=indexedDB.open('uma-tanken',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('thumbs');rq.onsuccess=()=>res(rq.result);rq.onerror=()=>res(null)}catch(e){res(null)}});return dbP}

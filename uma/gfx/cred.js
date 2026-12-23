@@ -1,6 +1,7 @@
-import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=0b7454c9';
-import { quad, biped, BH, roundHead } from './crea.js?v=0b7454c9';
-import { serp } from './creb.js?v=0b7454c9';
+import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=1e74a07f';
+import { quad, biped, BH, roundHead } from './crea.js?v=1e74a07f';
+import { serp } from './creb.js?v=1e74a07f';
+import { pawAt } from './creh.js?v=1e74a07f';
 
 const M=(g,p,s,col,o={})=>({t:'mesh',g,p,s,col,...o});
 
@@ -166,8 +167,11 @@ export function amabie(o){const g=[],ex=[],eyes=[];const c=o.c||'#8fd8c8',hc=o.h
 /* ============ スフィンクス：ねそべった ライオンの 体に 人の 頭 ============ */
 export function sphinx(o){const g=[],ex=[],eyes=[],body=[];const c=o.c||'#d8b878';
  body.push(E([0,.42,0],[.8,.36,.4],{k:.16}),E([.5,.5,0],[.36,.4,.4],{k:.16}),E([-.6,.42,0],[.42,.4,.44],{k:.16}),
-  C([.6,.3,.3],[1.3,.12,.3],.14,.12,{m:1}),E([1.4,.1,.3],[.17,.09,.13],{m:1,k:.05}),C([-.5,.3,.42],[-.1,.14,.52],.16,.12,{m:1}),E([.0,.09,.54],[.18,.08,.12],{m:1}),
+  C([.6,.3,.3],[1.26,.13,.3],.14,.115,{m:1}),C([-.5,.3,.42],[-.12,.14,.54],.16,.12,{m:1}),
+  E([.46,.5,.3],[.24,.3,.15],{m:1,k:.14}),E([-.52,.46,.36],[.36,.34,.2],{m:1,k:.14}),E([.62,.62,0],[.2,.26,.3],{k:.14}),
   C([.6,.75,0],[.74,1.2,0],.2,.16));
+ /* 前足・後ろ足の 先：指を 分けて、つめを 出す */
+ for(const sg of[1,-1]){for(const[G,yw,S]of[[[1.3,0,.3*sg],.06*sg,.27],[[-.06,0,.56*sg],.3*sg,.25]]){const pw=pawAt(G,yw,S,.15);body.push(...pw.prims);ex.push(...pw.extras)}}
  body.push(...tube(smooth([[-.95,.4,0],[-1.3,.3,.2],[-1.2,.2,.5],[-.8,.2,.62]],6),t=>.05,{k:.03}));
  const hp=[.8,1.42,0],hs=1.15;const h=HB(body,ex,eyes,hp,hs,0);const hd=roundHead(h,'human',{eye:o.eye||'#2a4a3a',mouth:'line'});
  g.push({prims:body,mat:{kind:'fur',col:c,belly:light(c,.2)},fur:{len:.03,layers:4}});

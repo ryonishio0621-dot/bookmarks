@@ -1,6 +1,7 @@
-import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=0b7454c9';
-import { quad } from './crea.js?v=0b7454c9';
-import { serp } from './creb.js?v=0b7454c9';
+import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=1e74a07f';
+import { quad } from './crea.js?v=1e74a07f';
+import { clawLeg, birdLeg } from './creh.js?v=1e74a07f';
+import { serp } from './creb.js?v=1e74a07f';
 
 /* ============ 空を とぶ もの ============
  type='bird'|'bat'|'ptero'|'snake'|'rod'|'moth'
@@ -25,7 +26,7 @@ export function fly(o){const g=[],ex=[],eyes=[];const type=o.type||'bird';const 
   else if(tk==='peacock'){ex.push({t:'fan',p:[tp[0],tp[1]+.05,0],s:1.5*S,col:o.tailC||c,n:11,eye:o.fanEye||'#2a6ad8',up:1})}
   else{body.push(C(tp,[tp[0]-.5*S,tp[1]-.14,0],.12*S,.04));ex.push({t:'fan',p:[tp[0]-.2*S,tp[1]-.06,0],s:.62*S,col:tc,n:7,flat:1})}
   /* 足 */
-  const lk=o.legs||'hang';const lc=o.legC||'#e0a040';if(lk==='long'){ex.push({t:'stick',a:[.05,by-.25*S,.1],b:[-.02,.0,.12],r:.022,col:lc,m:1},{t:'claws',p:[.0,.02,.12],n:3,len:.12,col:lc,m:1})}else if(lk==='hang'){ex.push({t:'stick',a:[.05,by-.26*S,.1*S],b:[.1,by-.62*S,.12*S],r:.026*S,col:lc,m:1},{t:'claws',p:[.1,by-.62*S,.12*S],n:3,len:.1*S,col:o.talon||'#2a2420',m:1,down:1})}
+  const lk=o.legs||'hang';const lc=o.legC||'#e0a040';if(lk==='long'||lk==='hang'){/* 足：ももの 羽・すね・指3本＋後ろ指・つめ */const LP=[],LZ=[];for(const sg of[1,-1]){const Lg=lk==='long'?birdLeg([.05,by-.25*S,sg*.1],[-.02+sg*.04,.07,sg*.13],.024,sg,{footS:.2,talon:o.talon||'#3a2a20'}):birdLeg([.05,by-.24*S,sg*.1*S],[.1+sg*.03,by-.6*S,sg*.12*S],.027*S,sg,{hang:1,footS:.22*S,talon:o.talon||'#2a2420'});LP.push(...Lg.prims);LZ.push(Lg.zone);ex.push(...Lg.extras)}g.push({prims:LP,zones:LZ,mat:{kind:'skin',col:lc,belly:lc,noShade:1}})}
   ex.push({t:'wing',kind:'feather',root:[-.05,by+.16*S,.2*S],span:(o.span||1.3)*big*S**.4,col:o.wc||dark(c,.8),m:1,col2:o.wc2,dih:o.dih??.5});
   if(o.lightning)ex.push({t:'lightning'});
   if(o.flame)ex.push({t:'flame',p:[-.1,by+.1,0],s:1.1*S,col:o.flame===1?'#ff8a2a':o.flame,body:1});
@@ -52,7 +53,7 @@ export function fly(o){const g=[],ex=[],eyes=[];const type=o.type||'bird';const 
 /* ============ ドラゴン（西の ドラゴン）：4本足＋つばさ ============ heads=頭の 数 */
 export function dragon(o){const g=[],ex=[],eyes=[],body=[];const c=o.c,S=o.sz||1,nl=o.nl||1,hs=o.hs||1;const heads=o.heads||1;
  body.push(E([0,1.05,0],[1.05,.5*S,.46*S],{k:.2}),E([.5,1.1,0],[.5,.46*S,.42*S],{k:.2}));
- for(const[x0,x1,x2]of(o.wyv?[[-.45,-.3,-.38]]:[[.55,.62,.68],[-.55,-.72,-.6]]))body.push(C([x0,.9,.32*S],[x1,.48,.36*S],.19,.15,{m:1}),C([x1,.48,.36*S],[x2,.08,.38*S],.15,.12,{m:1}),E([x2+.08,.06,.38*S],[.2,.06,.15],{m:1}));
+ for(const[x0,,x2,hind]of(o.wyv?[[-.45,-.3,-.38,1]]:[[.55,.62,.68,0],[-.55,-.72,-.6,1]]))for(const sg of[1,-1]){const dx=o.wyv?sg*.05:(hind?-1:1)*sg*.12;const Lg=clawLeg([x0,.9,sg*.32*S],[x2+.06+dx,0,sg*.4*S],.17,sg,{hind,footS:.42,clawK:.26,clawCol:o.clawCol||o.acc});body.push(...Lg.prims);ex.push(...Lg.extras)}
  if(!o.notail)body.push(...tube(smooth([[-.9,1.0,0],[-1.6,.8,.15],[-2.2,.5,-.1],[-2.8,.4,.1],[-3.2*(o.tl||1),.55,0]],9),t=>.32*(1-.9*t)+.02,{k:.1}));
  const paint=[...(o.paint||[])];let topA=null,hpA=null;
  for(let i=0;i<heads;i++){const za=heads===1?0:(i-(heads-1)/2)*.62;const hk2=heads>1?(i%2?1:.74):1,fx=heads>1?(i%2?0:.25):0;const cp=[[.9,1.2,za*.3],[1.3+fx*.3,1.75*nl*hk2,za*.7],[1.65+fx*.7,2.2*nl*hk2,za],[1.95+fx,2.38*nl*hk2,za*1.1]];const pts=smooth(cp,6);body.push(...tube(pts,t=>.3-.14*t,{k:.1}));const b=pts[pts.length-1];const hp=[b[0]+.1*hs,b[1]+.04,b[2]];
@@ -93,7 +94,7 @@ export function ryu(o){const g=[],ex=[],eyes=[],body=[];const c=o.c,hs=o.hs||1,R
 
 /* ============ きょうりゅう ============ kind='sauro'|'rex'|'cerato'|'stego' */
 export function dino(o){const g=[],ex=[],eyes=[];let body,hp,topR=.25;const c=o.c;const kind=o.kind||(o.rex?'rex':'sauro');
- if(kind==='rex'){body=[E([-.1,1.55,0],[.9,.62,.55],{k:.22}),E([-.35,1.2,.34],[.3,.42,.26],{m:1}),C([-.3,.9,.36],[-.1,.45,.38],.17,.14,{m:1}),C([-.1,.45,.38],[.15,.08,.4],.14,.11,{m:1}),E([.3,.06,.4],[.24,.07,.16],{m:1}),C([.55,1.75,0],[.95,2.1,0],.36,.3),E([1.25,2.25,0],[.5,.36,.34]),E([1.7,2.12,0],[.32,.22,.26]),E([1.55,1.95,0],[.42,.02,.28],{sub:1,k:.03}),E([1.45,1.88,0],[.42,.11,.24]),C([.5,1.5,.34],[.8,1.3,.4],.07,.05,{m:1}),C([.8,1.3,.4],[.92,1.38,.4],.05,.04,{m:1}),...tube(smooth([[-.8,1.5,0],[-1.6,1.3,0],[-2.3,1.2,0],[-2.9,1.3,0]],6),t=>.42*(1-.9*t)+.03,{k:.1})];hp=[1.25,2.25,0];topR=.34;
+ if(kind==='rex'){body=[E([-.1,1.55,0],[.9,.62,.55],{k:.22}),E([-.35,1.2,.34],[.3,.42,.26],{m:1}),C([.55,1.75,0],[.95,2.1,0],.36,.3),E([1.25,2.25,0],[.5,.36,.34]),E([1.7,2.12,0],[.32,.22,.26]),E([1.55,1.95,0],[.42,.02,.28],{sub:1,k:.03}),E([1.45,1.88,0],[.42,.11,.24]),C([.5,1.5,.34],[.8,1.3,.4],.07,.05,{m:1}),C([.8,1.3,.4],[.92,1.38,.4],.05,.04,{m:1}),...tube(smooth([[-.8,1.5,0],[-1.6,1.3,0],[-2.3,1.2,0],[-2.9,1.3,0]],6),t=>.42*(1-.9*t)+.03,{k:.1})];hp=[1.25,2.25,0];topR=.34;for(const sg of[1,-1]){const Lg=clawLeg([-.3,1.0,sg*.36],[.12+sg*.16,0,sg*.4],.165,sg,{hind:1,footS:.5,clawK:.24});body.push(...Lg.prims);ex.push(...Lg.extras)}
   for(let i=0;i<7;i++)ex.push({t:'tooth',p:[1.25+i*.09,1.98,.2],len:.09,col:'#fffdf2',m:1});eyes.push({p:[1.3,2.44,.25],r:.055,col:o.eye||'#e8c030',slit:1,m:1,glow:!!o.glow});
   body.push(E([1.3,2.56,.22],[.12,.06,.1],{m:1,k:.05}));ex.push({t:'claws',p:[.95,1.36,.4],n:2,len:.1,col:'#e9dcc0',m:1})}
  else if(kind==='cerato'){const s=quad(Object.assign({head:'rhino',build:'rhino',tex:'uscl',tail:'thick',tl:.8,nohorn:1,noeye:0},o,{horn:null}));const an=s.anchors,hp2=an.hp,hs=an.hs;
@@ -103,8 +104,7 @@ export function dino(o){const g=[],ex=[],eyes=[];let body,hp,topR=.25;const c=o.
   if(hn>=6){s.extras.push({t:'horn',pts:[[hp2[0]-.2,hp2[1]+.44*hs,.3],[hp2[0]-.3,hp2[1]+.74*hs,.4]],r0:.05,r1:.01,col:o.acc||'#e9dcc0',m:1},{t:'horn',pts:[[hp2[0]-.22,hp2[1]+.54*hs,.08],[hp2[0]-.34,hp2[1]+.86*hs,.1]],r0:.05,r1:.01,col:o.acc||'#e9dcc0',m:1})}
   return s}
  else{const nl=o.nl||1;const st=kind==='stego';body=[E([0,1.4,0],[1.15,.72,.7],{k:.25}),E([.5,1.3,0],[.6,.6,.62],{k:.2}),E([-.55,1.35,0],[.6,.62,.62],{k:.2})];
-  for(const[x,r0]of[[.62,.25],[-.66,.28]])body.push(C([x,1.0,.42],[x+.03,.5,.44],r0,r0*.8,{m:1,k:.1}),C([x+.03,.5,.44],[x,.14,.44],r0*.8,r0*.74,{m:1,k:.06}),E([x+.06,.08,.44],[r0*1.05,.08,r0*.95],{m:1,k:.05}));
-  for(const[x]of[[.62],[-.66]])for(let i=-1;i<=1;i++)ex.push({t:'cone',p:[x+.3,.02,.44+i*.13],len:.1,r:.05,col:'#e9dcc0',rz:-1.2,m:1});
+  for(const[x,r0,hind]of[[.62,.25,0],[-.66,.28,1]])for(const sg of[1,-1]){const dx=(hind?-1:1)*sg*.1;const Lg=clawLeg([x,1.02,sg*.42],[x+.05+dx,0,sg*.44],r0*.82,sg,{pillar:1,hind});body.push(...Lg.prims);ex.push(...Lg.extras)}
   if(st){body.push(...tube(smooth([[.9,1.5,0],[1.4,1.45,0],[1.8,1.1,0],[2.05,.8,0]],5),t=>.34-.16*t,{k:.12}),E([2.25,.74,0],[.3,.17,.2]),E([2.48,.7,0],[.14,.1,.14]),E([2.42,.64,0],[.2,.012,.17],{sub:1,k:.02}));hp=[2.25,.74,0];eyes.push({p:[2.34,.84,.15],r:.045,col:o.eye||'#2a1810',m:1})}
   else{body.push(...tube(smooth([[.9,1.7,0],[1.4,2.2*nl,0],[1.7,2.8*nl,0],[2.05,3.15*nl,0]],6),t=>.36-.2*t,{k:.12}),E([2.3,3.2*nl,0],[.34,.2,.22]),E([2.55,3.12*nl,0],[.16,.11,.16]),E([2.5,3.06*nl,0],[.2,.012,.18],{sub:1,k:.02}));hp=[2.3,3.2*nl,0];eyes.push({p:[2.4,3.3*nl,.16],r:.05,col:o.eye||'#2a1810',m:1});
    if(o.horn)ex.push({t:'horn',pts:[[2.5,3.3*nl,0],[2.6,3.55*nl,0],[2.56,3.75*nl,0]],r0:.05,r1:.01,col:o.acc||'#e9dcc0'})}
