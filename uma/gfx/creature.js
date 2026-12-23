@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=1e74a07f';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=1e74a07f';
-import { apeH, bipedH, quadH } from './creh.js?v=1e74a07f';
-import { REG, regReset, shade, sstep } from './creutil.js?v=1e74a07f';
-import { quad, biped, ape } from './crea.js?v=1e74a07f';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=1e74a07f';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=1e74a07f';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=1e74a07f';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=900eee88';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=900eee88';
+import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=900eee88';
+import { REG, regReset, shade, sstep } from './creutil.js?v=900eee88';
+import { quad, biped, ape } from './crea.js?v=900eee88';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=900eee88';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=900eee88';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=900eee88';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
 /* 作りこんだ 形（HQ）：o.hq が ついた UMAだけ こちらを 使う。tp（ape／biped／quad）は かえない */
-const AH={ape:apeH,biped:bipedH,quad:quadH};
+/* 専用の 体（LOOK の model）。AH を 使うのは hq:1 の UMAだけ */
+const AH={ape:apeH,biped:o=>o.model==='garuda'?garudaH(o):bipedH(o),quad:quadH,dragon:o=>o.model==='ryuoh'?ryuohH(o):o.model==='bahamut'?bahamutH(o):dragon(o),ryu:o=>o.model==='seiryu'?seiryuH(o):ryu(o),serp:o=>o.model==='leviathan'?leviathanH(o):serp(o),orochi:o=>o.model==='orochi'?orochiH(o):orochi(o),turtle:o=>o.model==='genbu'?genbuH(o):turtle(o),fly:o=>o.model==='suzaku'?suzakuH(o):fly(o)};
 const dark=(c,f=.55)=>'#'+new THREE.Color(c).multiplyScalar(f).getHexString();
 const light=(c,f=.35)=>'#'+new THREE.Color(c).lerp(new THREE.Color('#ffffff'),f).getHexString();
 const hue=(c,h)=>{const col=new THREE.Color(c);const hsl={};col.getHSL(hsl);col.setHSL((hsl.h+h)%1,hsl.s,hsl.l);return '#'+col.getHexString()};
@@ -31,7 +32,7 @@ const wingZ=(x,y)=>{const c=Math.max(0,Math.min(1.5,(.36-y)/.55));return-(.15*x*
 const wpt=(L,x,y,dz=0)=>[L*(wingZ(x,y)+dz),y*L,-x*L];
 const boneLine=(L,a,b,n=4,dz=0)=>{const o=[];for(let i=0;i<=n;i++){const t=i/n;o.push(wpt(L,a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,dz))}return o};
 const mergeCol=list=>{const pos=[],col=[];for(const g of list){pos.push(...g.attributes.position.array);col.push(...g.attributes.color.array)}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('color',new THREE.Float32BufferAttribute(col,3));o.computeVertexNormals();return o};
-function wingMesh(kind,span,col,col2){const s=new THREE.Shape();const L=span;
+function wingMesh(kind,span,col,col2,opt={}){const s=new THREE.Shape();const L=span;
  if(kind==='bat'){/* まく：前の ふち（うで）と 後ろの ふち（指の 間の たるみ）の 間を あみ目で はる */
   const lead=[[0,0],[.25,.3],[.6,.36],[1,.3]],trP=[[0,-.18],[.14,-.08],[.27,-.16],[.38,0],[.52,-.1],[.6,.06],[.78,-.02],[.82,.1],[1,.3]],tr=[];
   for(let k=0;k+2<trP.length;k+=2){const a=trP[k],c=trP[k+1],b=trP[k+2];for(let q=0;q<8;q++){const t=q/8,u=1-t;tr.push([u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]])}}tr.push([1,.3]);
@@ -58,8 +59,10 @@ function wingMesh(kind,span,col,col2){const s=new THREE.Shape();const L=span;
    g.setAttribute('color',new THREE.BufferAttribute(C,3));g.rotateZ(ang);g.translate(rx*L,ry*L,z*L);const Q=g.attributes.position;for(let i=0;i<Q.count;i++)Q.setZ(i,Q.getZ(i)+L*wingZ(Q.getX(i)/L,Q.getY(i)/L));geos.push(g)};
   const armY=x=>x<.28?x/.28*.2:.2+(Math.min(x,.72)-.28)/.44*.045;
   /* 風切り羽：手の 先（外がわ）は 長く 外へ、うでの 下は 後ろへ */
-  const NP=9;for(let i=0;i<NP;i++){const t=i/(NP-1);fe(L*(.44+.2*t)*(1-.1*Math.max(0,t-.78)/.22),L*.1,-1.02+.76*t,.56+.14*t,.215,-.004*i,cc,cd)}
-  const NS=9;for(let i=0;i<NS;i++){const t=i/(NS-1),x=.05+.5*t;fe(L*(.3+.12*t),L*.115,-1.5+.42*t,x,armY(x)-.015,-.004*(NS-i)-.04,cc,cd.clone().lerp(cc,.3))}
+  /* にじ色（opt.rainbow）：内がわの むらさきから 外がわの 赤へ、羽の 先を そめる */
+  const rb=u=>opt.hue?new THREE.Color().setHSL(opt.hue[0]+(opt.hue[1]-opt.hue[0])*u,1,.52):new THREE.Color().setHSL(.78*(1-u),1,.5);
+  const NP=9;for(let i=0;i<NP;i++){const t=i/(NP-1);fe(L*(.44+.2*t)*(1-.1*Math.max(0,t-.78)/.22),L*.1,-1.02+.76*t,.56+.14*t,.215,-.004*i,cc,(opt.rainbow||opt.hue)?rb(.5+.5*t):cd)}
+  const NS=9;for(let i=0;i<NS;i++){const t=i/(NS-1),x=.05+.5*t;fe(L*(.3+.12*t),L*.115,-1.5+.42*t,x,armY(x)-.015,-.004*(NS-i)-.04,cc,(opt.rainbow||opt.hue)?rb(.5*t):cd.clone().lerp(cc,.3))}
   /* おおい羽（2れつ）と かたの 小さい 羽 */
   for(let i=0;i<11;i++){const t=i/10,x=.05+.66*t;fe(L*(.17+.05*t),L*.095,-1.42+.95*t*t,x,armY(x)-.005,.012+.001*i,cl.clone().lerp(cc,.5),cc)}
   for(let i=0;i<9;i++){const t=i/8,x=.04+.6*t;fe(L*.105,L*.075,-1.3+.7*t*t,x,armY(x)+.012,.026+.001*i,cl,cl.clone().lerp(cc,.6),.2)}
@@ -125,7 +128,7 @@ export function buildCreature(uma,opt={}){
       for(const e of H.eyes){m*=sstep(e.r*1.2,e.r*2.1,Math.hypot(x-e.p[0],y-e.p[1],z-e.p[2]));if(e.m)m*=sstep(e.r*1.2,e.r*2.1,Math.hypot(x-e.p[0],y-e.p[1],z+e.p[2]))}
       if(H.nose)m*=sstep(H.noseR*1.1,H.noseR*2.4,Math.hypot(x-H.nose[0],y-H.nose[1],z-H.nose[2]))}return m}};
    FZ=ZN?ZN.map(z=>({...z,h:z.h*2.4})):null}
-  const _t0=performance.now();const geo=useHQ?sdfGeometryHQ(G.prims,{res,zones:ZN,thrK:globalThis.__thrK,thrS:globalThis.__thrS,uvScale:G.mat.uvS||1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0}):sdfGeometry(G.prims,{res:G.res?Math.min(res,G.res):res,uvScale:1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')?(G.mat.uv||9):0});
+  const _t0=performance.now();const geo=useHQ?sdfGeometryHQ(G.prims,{res:G.resK?Math.max(12,Math.round(res*G.resK)):res,zones:ZN,thrK:globalThis.__thrK,thrS:globalThis.__thrS,uvScale:G.mat.uvS||1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')&&!G.mat.uvS?(G.mat.uv||9):0}):sdfGeometry(G.prims,{res:G.res?Math.min(res,G.res):res,uvScale:1.8,uvAuto:(G.mat.kind==='scale'||G.mat.kind==='shell')&&!G.mat.uvS?(G.mat.uv||9):0});
   let kind=G.mat.kind||'skin';const vcol=!['bark','rock','bone'].includes(kind),furry=!!(G.fur&&withShells);
   /* 色は 頂点に ぬる（材質の 色は 白）。毛の ない はだは 少し こく して ふかみを 出す */
   const hk=c=>{if(!c)return c;const h2=hc(c);if(!vcol||furry||kind==='fur'||kind==='feather'||kind==='ghost')return h2;const k=new THREE.Color(h2);k.r=Math.pow(k.r,1.4);k.g=Math.pow(k.g,1.4);k.b=Math.pow(k.b,1.4);return '#'+k.getHexString()};
@@ -141,6 +144,7 @@ export function buildCreature(uma,opt={}){
   const baseCol=look===9?'#ffd34d':!vcol?col:hqFur?'#ffffff':furry?'#'+new THREE.Color(col).lerp(new THREE.Color('#ffffff'),.5).multiplyScalar(.6).getHexString():'#ffffff';
   const base=animate(mkMat(kind,baseCol),matsAnim);base.userData.isSdf=1;if(useHQ&&base.normalScale&&(G.mat.bump!=null||kind==='scale'||kind==='skin')){const bq=G.mat.bump??(kind==='skin'&&gi===0&&AHD.some(H=>H.human)?.15:.34);base.normalScale.set(bq,bq)}if(hqFur){/* 色は 頂点に ぬって あるので、つやは 毛の 色で ひかえめに（白い つやで 顔が 白っぽく ならない ように） */base.sheen=.22;base.sheenColor=new THREE.Color(col).lerp(new THREE.Color('#ffffff'),.25);base.roughness=.82}if(kind==='ghost')base.emissive=new THREE.Color(col).multiplyScalar(.25);
   if(G.mat.emit&&look!==9){base.emissive=new THREE.Color(col);base.emissiveIntensity=.55}
+  if(look!==9){if(G.mat.metal!=null)base.metalness=G.mat.metal;if(G.mat.rough!=null)base.roughness=G.mat.rough;if(G.mat.coat!=null&&base.clearcoat!==undefined)base.clearcoat=G.mat.coat}
   if(look===9)base.vertexColors=false;
   const mesh=new THREE.Mesh(geo,base);mesh.castShadow=kind!=='ghost';mesh.receiveShadow=true;root.add(mesh);
   if(G.fur&&withShells&&look!==9){const L=Math.max(G.fur.minL||3,Math.round(G.fur.layers*shellMul)),len=G.fur.len,grav=G.fur.gravity||0;const tex=kind==='feather'?TEX.featherA():TEX.furA();
@@ -213,7 +217,7 @@ export function buildCreature(uma,opt={}){
     if(x.hook){const hk=new THREE.Mesh(taperTube([[x.len*.72,x.r*.12,0],[x.len*1.0,-x.r*.1,0],[x.len*1.02,-x.r*.9,0]],x.r*.3,x.r*.04,8,8),bm);B.add(hk)}
     if(x.teeth)for(let i=0;i<5;i++)for(const s2 of[1,-1]){const c=cone(.04,.012,'#fff');c.position.set(.1+i*x.len*.15,-.03,s2*x.r*.5*(1-i*.15));c.rotation.x=Math.PI;B.add(c)}
     const p=mz(x.p);B.position.set(p[0],p[1],p[2]);B.rotation.z=(x.up?Math.PI/2:0)+(x.rz||0);B.traverse(n=>{if(n.isMesh)n.castShadow=true});root.add(B)}
-   else if(x.t==='wing'){const w=wingMesh(x.kind==='owl'?'feather':x.kind,x.span,xc,hc(x.col2));const piv=new THREE.Group();const outer=new THREE.Group();outer.position.set(x.root[0],x.root[1],x.root[2]*sgn);outer.rotation.z=x.rz??(x.kind==='bat'||x.kind==='feather'||x.kind==='owl'?-.38:0);if(sgn>0)w.scale.z=-1;piv.add(w);piv.userData.phase=sgn;piv.userData.base=x.dih||0;piv.rotation.x=-(x.dih||0)*sgn;outer.add(piv);root.add(outer);flaps.push(piv)}
+   else if(x.t==='wing'){const w=wingMesh(x.kind==='owl'?'feather':x.kind,x.span,xc,hc(x.col2),x);const piv=new THREE.Group();const outer=new THREE.Group();outer.position.set(x.root[0],x.root[1],x.root[2]*sgn);outer.rotation.z=x.rz??(x.kind==='bat'||x.kind==='feather'||x.kind==='owl'?-.38:0);if(sgn>0)w.scale.z=-1;piv.add(w);piv.userData.phase=sgn;piv.userData.base=x.dih||0;piv.rotation.x=-(x.dih||0)*sgn;outer.add(piv);root.add(outer);flaps.push(piv)}
    else if(x.t==='fin'){let pts=x.pts.map(mz);if(pts.length===2)pts=[pts[0],[(pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2,(pts[0][2]+pts[1][2])/2],pts[1]];const n=pts.length;const T=pts.map((p,i)=>{const e=Math.sin(i/(n-1)*Math.PI*.86+.3);return[p[0]-Math.abs(x.h)*.3*e,p[1]+x.h*e,p[2]]});const B2=pts.map(p=>[p[0],p[1]-Math.sign(x.h)*.06,p[2]]);add(new THREE.Mesh(stripGeo(B2,T),flat(xc,{op:.94})))}
    else if(x.t==='dfin'){const h=x.h;const s=new THREE.Shape();s.moveTo(.3*h,-.05);s.quadraticCurveTo(-.05*h,h*.55,-.36*h,h);s.quadraticCurveTo(-.3*h,h*.4,-.5*h,-.05);s.closePath();const m=add(new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.04,bevelEnabled:false}),mkMat('skin',xc)));m.material.vertexColors=false;m.position.set(x.p[0],x.p[1],x.p[2]-.02);m.rotation.z=x.rz||0}
    else if(x.t==='tailfin'||x.t==='tailfan'){const s=new THREE.Shape();const h=x.h||.4;const k=x.kind;

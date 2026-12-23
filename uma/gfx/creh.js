@@ -3,8 +3,8 @@
    顔・手・足は「部品の 中の ざひょう」で 作ってから 向きを つけて 体に つなぐ（place）。
    顔・手・足の まわりだけ 目を 細かく する はこ（zones）を 出す → sdfGeometryHQ。
    使うのは LOOK に hq:1 が ついた UMAだけ（ほかの UMAは 今までの crea.js）。 */
-import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=1e74a07f';
-import { biped, quad } from './crea.js?v=1e74a07f';
+import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=900eee88';
+import { biped, quad } from './crea.js?v=900eee88';
 
 /* ---------- ベクトル ---------- */
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -644,16 +644,35 @@ function headCat(o = {}) {
 /* =====================================================================
    4本足（大きな ネコ：ボドミンの けもの など）：しのび足。肩の ほねが 背中より 高く、頭は 低く、片方の 前足を 上げる
    ===================================================================== */
+/* 頭（オオカミ）：長い 口先・立った 三角の 耳・ほおの 毛。口を あけて きばを 見せる。頭の 半径＝1 */
+function headWolf(o = {}) {
+  const P = [], er = .22, jaw = o.jaw ?? .26;
+  P.push(e([-.1, .1, 0], [.95, .8, .86], { k: .2 }), e([.25, .36, 0], [.6, .36, .62], { k: .2 }));
+  P.push(e([.4, .4, .4], [.36, .14, .28], { m: 1, k: .08, rot: [-.45, 0, -.28] }));         // まゆ（つり上がる）
+  P.push(e([.05, -.3, .62], [.5, .42, .3], { m: 1, k: .16 }));                              // ほおの 毛
+  P.push(e([.85, -.1, 0], [.78, .3, .38], { k: .18 }), e([1.1, .06, 0], [.5, .13, .24], { k: .1 }));   // 長い 口先・はなすじ
+  P.push(e([1.6, -.02, 0], [.13, .11, .17], { k: .05 }), e([1.68, -.05, .09], [.05, .04, .05], { m: 1, sub: 1, k: .03 }));
+  P.push(e([1.2, -.24, .2], [.36, .15, .2], { m: 1, k: .07 }));                             // 上くちびる
+  P.push(e([.74, -.42 - jaw * .8, 0], [.72, .12, .3], { k: .08, rot: [0, -jaw, 0] }), e([1.32, -.5 - jaw * 1.5, 0], [.18, .09, .2], { k: .05, rot: [0, -jaw, 0] }));
+  P.push(e([.95, -.32 - jaw * .45, 0], [.66, .05 + jaw * .36, .3], { sub: 1, k: .04 }), c([.4, -.34 - jaw * .2, .3], [.2, -.16, .42], .06, .04, { m: 1, sub: 1, k: .04 }));
+  const ey = [.44, .2, .44];
+  P.push(e([ey[0] + .08, ey[1], ey[2] + .03], [er, er * .96, er], { m: 1, sub: 1, k: .06 }));
+  P.push(e([-.34, .98, .5], [.16, .5, .3], { m: 1, k: .07, rot: [.35, 0, .2] }), e([-.26, .98, .54], [.1, .36, .2], { m: 1, sub: 1, k: .05, rot: [.35, 0, .2] }));
+  const teeth = []; for (const sg of [1, -1]) { teeth.push({ p: [1.42, -.3, sg * .15], d: [.08, -1, 0], l: .34, r: .06 }, { p: [1.3, -.52 - jaw * 1.4, sg * .13], d: [.1, 1, 0], l: .26, r: .05 }); for (let i = 0; i < 4; i++) teeth.push({ p: [1.2 - i * .2, -.3, sg * (.2 + i * .02)], d: [0, -1, 0], l: .11, r: .04 }); }
+  const inMouth = hl => Math.hypot((hl[0] - .95) / .7, (hl[1] + .32 + jaw * .5) / (.1 + jaw * .44), hl[2] / .36);
+  return { prims: P, eye: ey, eyeR: er, jaw, top: [-.1, 1.0, 0], snout: [1.7, -.04, 0], nose: [1.64, -.0, 0], pad: [1.3, -.24, .22], ear: [-.24, 1.0, .56], teeth, inMouth, tongue: [e([.9, -.5 - jaw * 1.0, 0], [.5, .05, .2], { k: .05, rot: [0, -jaw * .9, 0] })] };
+}
 export function quadH(o) {
-  if (o.head !== 'cat') return quad(o);
-  const s = (o.big ? 1.2 : 1) * (o.k || 1), col = o.c || '#1d1c24', bel = o.l || light(col, .12);
+  if (o.model === 'shisa') return shisaH(o);
+  if (o.head !== 'cat' && o.model !== 'fenrir') return quad(o);
+  const s = (o.big ? 1.2 : 1) * (o.k || 1), col = o.c || '#1d1c24', bel = o.l || light(col, .12), PR = o.pose2 === 'proud', WF = o.model === 'fenrir';
   const B = [], ex = [], eyes = [];
   /* ---- ほね組み ---- */
-  const shR = [.42, .8, .17], elR = [.3, .52, .2], wrR = [.44, .25, .2], pwR = [.52, 0, .2];           // 右前足：前へ 出して ふんで いる
-  const shL = [.42, .8, -.17], elL = [.38, .54, -.2], wrL = [.6, .36, -.2];                            // 左前足：上げて いる（足先は 下向き）
+  const shR = PR ? [.44, .86, .18] : [.42, .8, .17], elR = PR ? [.36, .56, .2] : [.3, .52, .2], wrR = PR ? [.42, .26, .2] : [.44, .25, .2], pwR = PR ? [.46, 0, .2] : [.52, 0, .2];           // 右前足：前へ 出して ふんで いる
+  const shL = PR ? [.44, .86, -.18] : [.42, .8, -.17], elL = PR ? [.42, .56, -.2] : [.38, .54, -.2], wrL = PR ? [.52, .27, -.2] : [.6, .36, -.2], pwL = [.58, 0, -.2];                            // 左前足：上げて いる（足先は 下向き）
   const hpR = [-.56, .82, .16], knR = [-.42, .5, .21], hkR = [-.78, .3, .19], phR = [-.7, 0, .19];     // 右後ろ足：後ろへ けった あと
   const hpL = [-.56, .82, -.16], knL = [-.3, .5, -.21], hkL = [-.52, .27, -.19], phL = [-.38, 0, -.19];// 左後ろ足：体の 下へ ふみ出す
-  const TL = o.tl || 1, tail = [[-.7, .88, 0], [-.7 - .27 * TL, .76, .02], [-.7 - .52 * TL, .56, .06], [-.7 - .74 * TL, .47, .1], [-.7 - .9 * TL, .56, .14], [-.7 - .93 * TL, .76, .16]];
+  const TL = o.tl || 1, tail = PR ? [[-.7, .9, 0], [-.7 - .24 * TL, .98, .02], [-.7 - .4 * TL, 1.18, .06], [-.7 - .4 * TL, 1.42, .1], [-.7 - .27 * TL, 1.58, .14], [-.7 - .1 * TL, 1.58, .16]] : [[-.7, .88, 0], [-.7 - .27 * TL, .76, .02], [-.7 - .52 * TL, .56, .06], [-.7 - .74 * TL, .47, .1], [-.7 - .9 * TL, .56, .14], [-.7 - .93 * TL, .76, .16]], tr = o.tailR || 1;
   /* ---- どう体：むねは 深く、おなかは 引きしまる。肩の ほねは 背中より 上に 出る ---- */
   B.push(...place([
     e([.24, .74, 0], [.36, .29, .24], { k: .18 }),                                  // むね（ろっ骨）
@@ -662,23 +681,23 @@ export function quadH(o) {
     e([.38, .9, .13], [.19, .24, .1], { m: 1, k: .1, rot: [0, -.35, .12] }),        // 肩の ほね（けんこう骨）
     e([-.5, .76, .14], [.24, .27, .13], { m: 1, k: .12, rot: [0, .3, 0] }),         // 太ももの つけ根
     ...chain([[-.62, .92, 0], [-.2, .93, 0], [.2, .97, 0], [.5, .93, 0]], [.1, .1, .11, .12], .12),   // 背骨の 線
-    ...chain([[.5, .86, 0], [.72, .87, .02], [.9, .85, .04]], [.2, .17, .15], .14),                    // 首（太く 前へ）
-    ...chain(tail, [.085, .075, .066, .06, .056, .05], .06),                        // しっぽ
-    e(tail[5], [.062, .062, .062], { k: .04 }),
+    ...chain(PR ? [[.5, .88, 0], [.7, .98, .02], [.86, 1.07, .04]] : [[.5, .86, 0], [.72, .87, .02], [.9, .85, .04]], [.2, .17, .15].map(v => v * (WF ? 1.15 : 1)), .14),                    // 首（太く 前へ）
+    ...chain(tail, [.085, .075, .066, .06, .056, .05].map(v => v * tr), .06),                        // しっぽ
+    e(tail[5], [.062 * tr, .062 * tr, .062 * tr], { k: .04 }),
   ], W0));
   const fore = (S, El, Wr, Pw) => [...chain([S, lerp(S, El, .5), El], [.15, .13, .095], .09), e(add(El, [-.045, .01, 0]), [.078, .082, .07], { k: .04 }),
     ...chain([El, lerp(El, Wr, .3), Wr], [.092, .09, .066], .05), e(Wr, [.07, .07, .066], { k: .03 }), ...(Pw ? chain([Wr, add(Pw, [-.03, .1, 0])], [.064, .07], .04) : [])];
   const hind = (Hp, Kn, Hk, Pw) => [...chain([Hp, lerp(Hp, Kn, .5), Kn], [.17, .15, .095], .1), e(add(Kn, [.03, 0, 0]), [.085, .09, .08], { k: .04 }),
     ...chain([Kn, lerp(Kn, Hk, .4), Hk], [.085, .075, .046], .05), c(add(Kn, [-.05, -.04, 0]), add(lerp(Kn, Hk, .55), [-.03, 0, 0]), .07, .045, { k: .05 }), e(add(Hk, [-.02, .01, 0]), [.052, .055, .05], { k: .03 }), ...chain([Hk, add(Pw, [-.03, .1, 0])], [.046, .058], .04)];
   const PS = .235, pawL0 = add(wrL, [.02, -.21, 0]);
-  B.push(...place(fore(shR, elR, wrR, pwR), W0), ...place(fore(shL, elL, wrL, null), W0), ...place(hind(hpR, knR, hkR, phR), W0), ...place(hind(hpL, knL, hkL, phL), W0));
+  B.push(...place(fore(shR, elR, wrR, pwR), W0), ...place(fore(shL, elL, wrL, PR ? pwL : null), W0), ...place(hind(hpR, knR, hkR, phR), W0), ...place(hind(hpL, knL, hkL, phL), W0));
   /* ---- 足先：上げた 左前足は 手首から だらりと 下げる ---- */
-  const pw = pawCat(), FpR = FR(pwR, rot(.08, 0, 0), PS), FpL = FR(pawL0, rot(-.05, -1.15, 0), PS), FqR = FR(phR, rot(.1, 0, 0), PS * 1.05), FqL = FR(phL, rot(-.06, 0, 0), PS * 1.05);
+  const pw = pawCat(), FpR = FR(pwR, rot(.08, 0, 0), PS), FpL = PR ? FR(pwL, rot(-.08, 0, 0), PS) : FR(pawL0, rot(-.05, -1.15, 0), PS), FqR = FR(phR, rot(.1, 0, 0), PS * 1.05), FqL = FR(phL, rot(-.06, 0, 0), PS * 1.05);
   const paws = [[FpR, -1], [FpL, 1], [FqR, -1], [FqL, 1]].map(([F, mir]) => ({ F, mir, W: place(pw.prims, F, mir) }));
-  B.push(...place([c(wrL, toW(FpL, [-.05, .33, 0]), .064, .078, { k: .04 })], W0));
+  if (!PR) B.push(...place([c(wrL, toW(FpL, [-.05, .33, 0]), .064, .078, { k: .04 })], W0));
   for (const q of paws) B.push(...q.W);
   /* ---- 頭：低く かまえて、こちらを 見る ---- */
-  const R = .228 * (o.hs || 1), hc = [1.02, .87, .06], Fh = FR(hc, rot(o.turn ?? .5, -.04, .05), R), H = headCat({});
+  const R = .228 * (o.hs || 1), hc = PR ? [1.0 + (WF ? .04 : 0), 1.12, .06] : [1.02, .87, .06], Fh = FR(hc, rot(o.turn ?? .5, o.hpitch ?? (PR ? .06 : -.04), .05), R), H = WF ? headWolf({ jaw: o.jaw }) : headCat({});
   const headW = place(H.prims, Fh);
   B.push(...headW);
   const zones = [zoneOf(headW, .0128, .05), ...paws.map(q => zoneOf(q.W, .0155, .045))], furZones = [zoneOf(headW, .026, .05)];
@@ -687,33 +706,548 @@ export function quadH(o) {
   const lenAt = (x, y, z, nx, ny, nz) => {
     const p = [x, y, z], hl = toL(Fh, p); let m = 1;
     if (vlen(hl) < 1.9) { m = .34 + .6 * sstep(.35, -.7, hl[0]);                                      // 顔は ごく 短く、後ろへ 行くほど ふつうに
-      m *= sstep(.1, .24, Math.hypot(hl[0] - 1.22, hl[1] + .1, hl[2] * .75));                          // はな
+      m *= sstep(.1, .24, Math.hypot(hl[0] - H.nose[0] + .02, hl[1] - H.nose[1] + .02, hl[2] * .75));    // はな
+      if (H.inMouth) m *= sstep(.85, 1.15, H.inMouth(hl));
       for (const sg of [1, -1]) m *= sstep(.25, .36, Math.hypot(hl[0] - H.eye[0] - .12, hl[1] - H.eye[1], hl[2] - sg * H.eye[2]));   // 目の ふち
       if (hl[0] < .4 && hl[1] < -.05 && Math.abs(hl[2]) > .4) m = Math.max(m, 1.25 * sstep(.45, .15, hl[0])); }  // ほおの 毛
     for (const q of paws) { const l = toL(q.F, p); if (Math.abs(l[0]) < 1 && Math.abs(l[2]) < .8 && l[1] < .9 && l[1] > -.2) m *= Math.max(.3, sstep(.1, .5, l[1])) * sstep(-.02, .08, l[1]); }
     if (y < .62 && Math.abs(x) < .6 && ny < -.2) m *= 1.25;                                            // おなかの 下
     if (x > .3 && x < .7 && y < .75 && nx > .1) m *= 1.15;                                             // むね
+    if (o.maneB && vlen(hl) > 1.25 && y > .72 && x > -.35 && x < .8) m *= 1 + (o.maneB - 1) * sstep(.72, .92, y);   // 首〜せなかの たてがみ
     return m;
   };
   const flow = (x, y, z) => { const hl = toL(Fh, [x, y, z]); if (vlen(hl) < 1.7) return add(mul(Fh.M[0], -1), [0, -.25, 0]); return [-1, -.3, 0]; };
-  const fur = { len: (o.fl || .035) * .95, layers: 6, gravity: .003, comb: .85, lenAt, flow, under: .7, thin: .7, tint: o.furTint || [.74, .76, .86] };
+  const fur = { len: (o.fl || .035) * .95, layers: o.shag ? 8 : 6, gravity: o.shag ? .02 : .003, comb: o.shag ? .6 : .85, lenAt, flow, under: .7, thin: .7, tint: o.furTint || [.74, .76, .86] };
   /* ---- 色：黒い 毛に 青みの つや。せなかは 光を うけて 少し 明るく、おなか・足の 内がわも 少し 明るい。はな・耳の 中・口もと ---- */
   const paint = [...(o.paint || [])];
   paint.push({ c: o.moon || '#4e5160', top: 1, n0: .05, n1: .85, k: .62 });
-  paint.push({ c: mixc(col, '#7a7486', .28), p: toW(Fh, [.95, -.36, 0]), r: R * .6, f: .7, k: .6 });                       // 口もと
-  paint.push({ c: '#3a2a2e', p: noseW, r: R * .2, f: .4, k: .9 });                                                          // はな
-  for (const sg of [1, -1]) paint.push({ c: '#4a3a40', p: toW(Fh, [H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .26, f: .6, k: .7 }); // 耳の 中
-  for (const sg of [1, -1]) paint.push({ c: '#050506', p: eyeW(sg), r: R * .42, f: .5, k: .9 });                            // 目の ふち
+  paint.push({ c: o.mouthC || mixc(col, '#7a7486', .28), p: toW(Fh, [.95, -.36, 0]), r: R * .6, f: .7, k: .6 });
+  if (H.inMouth) paint.push({ c: '#5a1418', fn: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return vlen(hl) < 2.2 ? sstep(1.0, .86, H.inMouth(hl)) * sstep(H.nose[0], H.nose[0] - .14, hl[0]) : 0; }, k: 1 });                       // 口もと
+  paint.push({ c: o.noseC || '#3a2a2e', p: noseW, r: R * .2, f: .4, k: .9 });                                                          // はな
+  for (const sg of [1, -1]) paint.push({ c: o.earC || '#4a3a40', p: toW(Fh, [H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .26, f: .6, k: .7 }); // 耳の 中
+  for (const sg of [1, -1]) paint.push({ c: o.rimC || '#050506', p: eyeW(sg), r: R * (o.rimR || .42), f: o.rimF ?? .5, k: o.rimF != null ? 1 : .9 });                            // 目の ふち
+  /* トラの 顔の もよう（ひたいの 3本・ほおの 2本ずつ）と、体の しま（せなかから おなかへ） */
+  if (o.faceStripes) { const fs = o.faceStripes; for (const [p, sx, sy] of [[[.42, .66, 0], .5, 1.5], [[.38, .62, .26], .45, 1.3], [[.38, .62, -.26], .45, 1.3]]) paint.push({ c: fs, p: toW(Fh, p), r: R * .2, sx, sy, f: .3, k: 1 }); for (const sg of [1, -1]) for (const [p, r2] of [[[.12, -.02, .84], .2], [[.06, -.3, .82], .18], [[-.2, .3, .8], .18]]) paint.push({ c: fs, p: toW(Fh, [p[0], p[1], p[2] * sg]), r: R * r2 * 1.2, sx: 1.6, sy: .42, f: .3, k: 1 });
+    paint.push({ c: fs, fn: (x, y, z, nx, ny) => { if (vlen(toL(Fh, [x, y, z])) < 1.5) return 0; const w = Math.sin(x * 19 + Math.sin(y * 7 + z * 3) * .9 + Math.abs(z) * 3); return sstep(.55, .8, w) * sstep(-.55, -.1, ny) * (y > .12 ? 1 : .6); }, k: .95 }); }
   const g = [{ hq: 1, prims: B, zones, furZones, furRes: .9, mat: { kind: 'fur', col, belly: bel, b0: .05, b1: .45, pat: o.pat, pc: o.pc, ps: o.ps, pk: o.pk, paint }, fur }];
   /* ---- 目：黄緑に 光る 目。目じりを 上げて りりしく ---- */
   const er = H.eyeR * R * .97;
-  for (const sg of [1, -1]) eyes.push({ hq: 1, p: eyeW(sg), r: er, dir: dirW(Fh, [1, .04, sg * .27]), iris: o.eye || '#b8e04a', ir: 64, pr: .4, pupil: 'oval', sclera: '#e8efc0', rim: '#1a2206', glow: o.eyeGlow ?? .3, lid: '#0b0b0d', openU: .58, openL: .46, tilt: -sg * .24, blink: sg > 0 ? 0 : .03 });
+  for (const sg of [1, -1]) eyes.push({ hq: 1, p: eyeW(sg), r: er, dir: dirW(Fh, [1, .04, sg * .27]), iris: o.eye || '#b8e04a', ir: 64, pr: .4, pupil: 'oval', sclera: o.sclera || '#e8efc0', rim: o.eyeRim || '#1a2206', glow: o.eyeGlow ?? .3, lid: o.lidC || '#0b0b0d', openU: .58, openL: .46, tilt: -sg * .24, blink: sg > 0 ? 0 : .03 });
   /* ---- つめ（少しだけ 見える）・ひげ ---- */
   for (const q of paws) for (const t of pw.tips) ex.push({ t: 'claw', p: toW(q.F, [t.p[0], t.p[1], t.p[2] * q.mir]), d: dirW(q.F, [t.d[0], t.d[1], t.d[2] * q.mir]), c: dirW(q.F, [0, -1, 0]), len: PS * .16, r: t.r * PS, curve: .5, col: '#d8d2c8' });
-  for (const sg of [1, -1]) for (let i = 0; i < 3; i++) ex.push({ t: 'claw', p: toW(Fh, [H.pad[0] - i * .05, H.pad[1] + (i - 1) * .07, sg * H.pad[2]]), d: dirW(Fh, [.2 - i * .14, .14 - i * .12, sg]), c: [0, -1, 0], len: R * (1.15 - i * .1), r: .0042, curve: .16, tip: .25, col: '#f4f0e8', rough: .6 });
+  if (o.fangs2) for (const sg of [1, -1]) ex.push({ t: 'claw', p: toW(Fh, H.fang ? [H.fang[0], H.fang[1], H.fang[2] * sg] : [1.02, -.42, sg * .2]), d: dirW(Fh, [.1, -1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * o.fangs2, r: R * .06, curve: .3, tip: .25, col: '#fffaf0', rough: .35 });
+  if (H.teeth) for (const t of H.teeth) ex.push({ t: 'claw', p: toW(Fh, t.p), d: dirW(Fh, t.d), c: dirW(Fh, [-1, 0, 0]), len: R * t.l, r: R * t.r, curve: .2, tip: .3, col: '#fffaf0', rough: .35 });
+  if (H.tongue) g.push({ hq: 1, resK: .5, prims: place(H.tongue, Fh), mat: { kind: 'skin', col: '#c8485c', belly: '#c8485c', bump: .1 } });
+  if (WF) { for (const [W, sg] of [[wrR, 1], [wrL, -1]]) { ex.push({ t: 'mesh', g: 'torus', p: add(W, [0, -.06, 0]), s: [.085, .022], col: '#9aa0a8', mat: 'metal', r: [1.57, 0, 0] }); for (let i = 0; i < 3; i++) ex.push({ t: 'mesh', g: 'torus', p: add(W, [.1 + i * .07, -.14 - i * .04, sg * (.06 + i * .03)]), s: [.04, .013], col: '#9aa0a8', mat: 'metal', r: [i % 2 ? 1.57 : 0, .5 + i, 0] }); }
+    ex.push({ t: 'ring', p: toW(Fh, [-1.25, -.5, 0]), r: R * 1.05, tube: .016, col: '#ffe9a0', rz: .5, glow: 1 }); }
+  if (!WF) for (const sg of [1, -1]) for (let i = 0; i < 3; i++) ex.push({ t: 'claw', p: toW(Fh, [H.pad[0] - i * .05, H.pad[1] + (i - 1) * .07, sg * H.pad[2]]), d: dirW(Fh, [.2 - i * .14, .14 - i * .12, sg]), c: [0, -1, 0], len: R * (1.15 - i * .1), r: .0042, curve: .16, tip: .25, col: '#f4f0e8', rough: .6 });
   const top = toW(Fh, H.top), tEnd = tail[5];
   return {
     groups: g, eyes, extras: ex, lid: col, scale: s, anim: { sway: .02, core: 1.3, breathe: .015, rim: o.rim || '#8fa2d2', rimS: .14 },
-    anchors: { top, topR: R * .95, neck: [.74, .87, .02], neckR: .2, neckAxis: [1, .02, .1], scarfTail: [.72, .66, .2], cape: { flat: 1, p: [.5, 1.1, 0], w: 1.0, h: 1.05, r: .27, dy: -.07, sag: -.03, flare: .12, clasp: [.62, .98, 0], claspR: .045 }, back: [-.1, .98, 0], h: Math.max(top[1], 1.08) + .1, snout: toW(Fh, H.snout), tail: tEnd, hp: hc, hs: o.hs || 1, R, foot: toW(FpR, [.2, .2, 0]) },
+    anchors: { top, topR: R * .95, neck: PR ? [.7, .99, .02] : [.74, .87, .02], neckR: WF ? .24 : .2, neckAxis: PR ? [.85, .5, .1] : [1, .02, .1], scarfTail: PR ? [.7, .78, .2] : [.72, .66, .2], cape: { flat: 1, p: [.5, 1.1, 0], w: 1.0, h: 1.05, r: .27, dy: -.07, sag: -.03, flare: .12, clasp: [.62, .98, 0], claspR: .045 }, back: [-.1, .98, 0], h: Math.max(top[1], 1.08) + .1, snout: toW(Fh, H.snout), tail: tEnd, hp: hc, hs: o.hs || 1, R, foot: toW(FpR, [.2, .2, 0]) },
   };
+}
+
+/* =====================================================================
+   シーサー：むねを はって すわる 守り神。
+   特徴 ①大きく あけた 口と きば（よい ことを よびこむ 口） ②うずまきの たてがみ・まゆ・しっぽ ③前足で おさえた 玉
+   ===================================================================== */
+/* 面の 向き n を Z に した わく（うずまきを 表面に はる） */
+function frameN(o, n, up = [0, 1, 0], s = 1) { const Z = norm(n); let X = cross(up, Z); if (vlen(X) < 1e-4) X = cross([1, 0, 0], Z); X = norm(X); return { o, M: [X, cross(Z, X), Z], s }; }
+/* うずまき 1つ：外から 中へ まきこみ、中心が 少し もり上がる。r＝大きさ、th＝毛の たばの 太さ */
+function curlPrims(F, r, th, turns = 1.3, a0 = 0, dir = 1, rise = .45) {
+  const N = Math.max(5, Math.round(turns * 5.5)), pts = [], rad = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, a = a0 + dir * t * turns * Math.PI * 2, rr = r * (1 - .82 * t); pts.push([Math.cos(a) * rr, Math.sin(a) * rr, rise * r * t * t]); rad.push(th * (1 - .3 * t)); }
+  return place(chain(pts, rad, .014), F);
+}
+/* 頭（シーサー）：広い ひたい・丸い まゆの 山・大きな 目・平たい はな・ぶあつい くちびる・あけた 口と 下あご。頭の 半径＝1 */
+function headShisa(o = {}) {
+  const P = [], er = o.eyeR ?? .27, jaw = o.jaw ?? .26;
+  P.push(e([-.1, .1, 0], [.95, .86, 1.0], { k: .2 }));                                      // 頭の はち
+  P.push(e([.3, .46, 0], [.6, .36, .72], { k: .2 }));                                       // ひたい
+  P.push(e([.56, .56, .43], [.36, .17, .34], { m: 1, k: .08, rot: [-.35, 0, -.3] }));       // まゆの 山（内がわが 下がる）
+  P.push(e([.16, -.26, .72], [.44, .4, .32], { m: 1, k: .16 }));                            // ほお
+  P.push(e([.72, -.14, 0], [.54, .33, .62], { k: .18 }));                                   // 上あご（マズル）
+  P.push(e([.92, .08, 0], [.3, .17, .3], { k: .1 }));                                       // はなすじ
+  P.push(e([1.2, .02, 0], [.15, .13, .28], { k: .05 }));                                    // はな（平たく 広い）
+  P.push(e([1.3, -.02, .14], [.06, .05, .075], { m: 1, sub: 1, k: .03 }));                  // はなの あな
+  P.push(e([1.0, -.26, .27], [.3, .2, .31], { m: 1, k: .07 }));                             // くちびるの ふくらみ（左右）
+  P.push(c([1.3, -.12, 0], [1.24, -.4, 0], .03, .03, { sub: 1, k: .03 }));                  // はなの 下の みぞ
+  /* 下あご：前を 下げて 口を あける */
+  P.push(e([.62, -.62 - jaw * .9, 0], [.5, .15, .47], { k: .08, rot: [0, -jaw, 0] }));
+  P.push(e([1.02, -.7 - jaw * 1.25, 0], [.2, .11, .28], { k: .06, rot: [0, -jaw, 0] }));      // あご先
+  /* 口の 中（くりぬく）と、上がった 口角 */
+  P.push(e([.8, -.5 - jaw * .5, 0], [.5, .1 + jaw * .42, .5], { sub: 1, k: .05 }));
+  P.push(c([.44, -.5 - jaw * .3, .47], [.3, -.3, .56], .075, .05, { m: 1, sub: 1, k: .05 }));
+  const ey = [.6, .2, .46];
+  P.push(e([ey[0] + .08, ey[1], ey[2] + .03], [er, er * .96, er], { m: 1, sub: 1, k: .06 }));  // 目の くぼみ
+  P.push(e([.2, .74, .86], [.2, .32, .13], { m: 1, k: .06, rot: [.75, 0, .7] }));              // 耳（たてがみの 前に 出す）
+  P.push(e([.27, .7, .9], [.13, .22, .08], { m: 1, sub: 1, k: .04, rot: [.75, 0, .7] }));      // 耳の 内がわ
+  return { prims: P, eye: ey, eyeR: er, jaw, top: [-.25, 1.2, 0], snout: [1.32, -.1, 0], nose: [1.26, .02, 0], mouth: [.8, -.5 - jaw * .5, 0], ear: [.28, .7, .92] };
+}
+export function shisaH(o) {
+  const s = (o.k || .85) * .92, col = o.c || '#c8402a', bel = o.l || '#e8a060', mc = o.mane || '#e8c040', mcL = mixc(mc, '#fff6c8', .55), mcD = shade(mc, .62);
+  const B = [], M = [], ex = [], eyes = [];
+  /* ---- ほね組み：おしりを 地めんに つけ、前足は まっすぐ。右(+z・手前)の 前足は 玉の 上 ---- */
+  const Bc = [.66, .215, .36], rb = .2;                                                       // 玉
+  const shL = [.3, .96, -.25], elL = [.23, .6, -.27], wrL = [.33, .2, -.27], pwL = [.36, 0, -.27];
+  const th = .06, Pc = add(Bc, mul([Math.sin(th), Math.cos(th), 0], rb * .93)), PS = .3;
+  const FpR = FR(add(Pc, mul(mapply(rot(.05, -th - .16, 0), [-.1, 0, 0]), PS)), rot(.05, -th - .16, 0), PS), shR = [.3, .96, .25], wrR = toW(FpR, [-.3, .56, 0]), elR = [.33, .7, .3];
+  const hpS = [-.4, .36, .25], knS = [-.04, .4, .37], hkS = [-.3, .12, .38], phS = [-.06, 0, .39];
+  const tail = [[-.58, .42, 0], [-.82, .58, 0], [-.93, .84, 0], [-.86, 1.1, 0], [-.68, 1.3, 0]];
+  /* ---- どう体：こしから むねへ ななめに 立ち上がる。むねは 前へ はり出す ---- */
+  B.push(...place([
+    e([-.42, .37, 0], [.37, .33, .36], { k: .2 }),                                           // こし
+    ...chain([[-.36, .44, 0], [-.1, .64, 0], [.14, .88, 0]], [.35, .35, .36], .2),            // せなか〜むね（ろっ骨）
+    e([.36, .86, 0], [.22, .28, .27], { k: .16 }),                                           // むねの はり
+    e([.2, .56, 0], [.22, .24, .26], { k: .16 }),                                            // おなか
+    e([.22, 1.02, .2], [.2, .22, .13], { m: 1, k: .1, rot: [0, -.5, .1] }),                   // 肩
+    ...chain([[.18, 1.0, 0], [.4, 1.2, .02]], [.31, .29], .14),                               // 首（太い）
+    e([-.22, .36, .31], [.3, .3, .16], { m: 1, k: .12 }),                                    // 太もも（すわって たたんだ 足）
+  ], W0));
+  const fore = (S, El, Wr) => [...chain([S, lerp(S, El, .5), El], [.16, .145, .12], .09), e(add(El, [-.05, .01, 0]), [.1, .1, .09], { k: .04 }), ...chain([El, lerp(El, Wr, .4), Wr], [.115, .11, .1], .05), e(Wr, [.1, .095, .1], { k: .03 })];
+  B.push(...place([...fore(shL, elL, wrL), ...chain([wrL, add(pwL, [-.02, .12, 0])], [.1, .1], .04), ...fore(shR, elR, wrR), ...chain([wrR, toW(FpR, [-.1, .34, 0])], [.1, .1], .04)], W0));
+  for (const sg of [1, -1]) { const f = p => [p[0], p[1], p[2] * sg]; B.push(...place([...chain([f(hpS), f(knS)], [.2, .13], .1), e(add(f(knS), [.02, 0, 0]), [.115, .12, .1], { k: .04 }), ...chain([f(knS), f(hkS)], [.12, .085], .06), e(f(hkS), [.075, .075, .07], { k: .03 }), ...chain([f(hkS), add(f(phS), [-.06, .09, 0])], [.075, .085], .04)], W0)); }
+  /* ---- 足先：指を 分けた 大きな 足 ---- */
+  const pw = pawCat(), FpL = FR(pwL, rot(-.1, 0, 0), PS), FqR = FR(phS, rot(.3, 0, 0), PS * .95), FqL = FR([phS[0], 0, -phS[2]], rot(-.3, 0, 0), PS * .95);
+  const paws = [FpR, FpL, FqR, FqL].map(F => ({ F, W: place(pw.prims, F) }));
+  for (const q of paws) B.push(...q.W);
+  /* ---- 頭：大きく、あごを 上げて こちらを 見る ---- */
+  const R = .36 * (o.hs2 || 1), hc = [.54, 1.44, .05], Fh = FR(hc, rot(o.turn ?? .46, .1, .07), R), H = headShisa({ jaw: o.jaw });
+  const headW = place(H.prims, Fh); B.push(...headW);
+  const zones = [zoneOf(headW, .0185, .035), ...paws.map(q => zoneOf(q.W, .0195, .045))], furZones = [zoneOf(headW, .034, .05)];
+  const hw = p => toW(Fh, p), eyeW = sg => hw([H.eye[0], H.eye[1], H.eye[2] * sg]), noseW = hw(H.nose);
+  /* ---- たてがみ：土台の かたまりの 上に うずまきを ならべる（M＝たてがみの グループ） ---- */
+  const cz = [];                                                                             // うずまきを 細かく する はこ
+    const colX = -.45, colR = [.8, 1.25, 1.4], colAt = (x, ph) => { const f = Math.sqrt(Math.max(.05, 1 - ((x - colX) / colR[0]) ** 2)), cy = Math.cos(ph), sz = Math.sin(ph), rho = 1 / Math.hypot(cy / (colR[1] * f), sz / (colR[2] * f)); return [x, .02 + cy * rho, sz * rho]; };
+  const headM = [];
+  headM.push(...place([e([colX, .02, 0], colR, { k: .1 }), e([-.95, -.5, 0], [.6, .8, 1.0], { k: .16 })], Fh));                 // えりの 土台
+  const ring = (x, n, ph0, ph1, r, nx, tw) => { for (let i = 0; i < n; i++) { const ph = ph0 + (ph1 - ph0) * (n === 1 ? .5 : i / (n - 1)), q = colAt(x, ph); headM.push(...curlPrims(frameN(hw(add(q, [0, Math.cos(ph) * .03, Math.sin(ph) * .03])), dirW(Fh, [nx, Math.cos(ph), Math.sin(ph)]), dirW(Fh, [1, 0, 0])), r * R, r * R * .33, 1.3, i * 2.1 + tw, i % 2 ? 1 : -1)); } };
+  ring(-.02, 11, -2.75, 2.75, .31, .55, 0);                                                  // 顔の まわり
+  ring(-.62, 8, -2.5, 2.5, .34, -.1, 1);                                                    // その 後ろ
+  ring(-1.08, 4, -1.2, 1.2, .3, -.9, 2);                                                    // 後ろ頭
+  M.push(...headM); cz.push(zoneOf(headM, .0265, .02));
+  /* まゆ（うずまき）と あごひげ */
+  const browM = []; for (const sg of [1, -1]) browM.push(...curlPrims(frameN(hw([.74, .66, sg * .5]), dirW(Fh, [.75, .5, sg * .35]), dirW(Fh, [0, 0, sg])), R * .21, R * .075, 1.25, 2.6, sg));
+  browM.push(...curlPrims(frameN(hw([.98, -.82 - H.jaw * 1.3, 0]), dirW(Fh, [.8, -.55, 0]), dirW(Fh, [0, 0, 1])), R * .2, R * .07, 1.2, 1.5, 1), ...place([e([.9, -.8 - H.jaw * 1.2, 0], [.16, .12, .2], { k: .05 })], Fh));
+  M.push(...browM); cz.push(zoneOf(browM, .017, .015));
+  /* むねの うずまき（よだれかけの ように 3だん） */
+  const chestM = [...place([e([.44, .92, 0], [.2, .3, .3], { k: .12 })], W0)];
+  for (const [p, n, r, a] of [[[.62, 1.0, .16], [1, .1, .45], .095, 0], [[.62, 1.0, -.16], [1, .1, -.45], .095, 2], [[.66, .82, 0], [1, -.15, 0], .1, 1], [[.6, .66, .14], [1, -.45, .4], .085, 3], [[.6, .66, -.14], [1, -.45, -.4], .085, 4]]) chestM.push(...curlPrims(frameN(p, n), r, r * .33, 1.3, a, a % 2 ? 1 : -1));
+  M.push(...chestM); cz.push(zoneOf(chestM, .025, .02));
+  /* せなかの うずまき・ひじと かかとの かざり毛 */
+  const backM = [];
+  for (const [p, n, r] of [[[-.05, 1.02, .12], [-.45, .6, .65], .085], [[-.05, 1.02, -.12], [-.45, .6, -.65], .085], [[-.3, .78, .1], [-.5, .6, .6], .075], [[-.3, .78, -.1], [-.5, .6, -.6], .075],
+    [add(elL, [-.14, .02, -.02]), [-.4, 0, -1], .075], [add(elR, [-.15, .02, .02]), [-.4, 0, 1], .075], [[-.37, .16, .43], [-.5, .1, 1], .07], [[-.37, .16, -.43], [-.5, .1, -1], .07]]) backM.push(...curlPrims(frameN(p, n), r, r * .31, 1.25, p[0] * 9, p[2] > 0 ? 1 : -1), ...place([e(add(p, mul(norm(n), -.03)), [r * .8, r * .8, r * .8], { k: .05 })], W0));
+  M.push(...backM); cz.push(zoneOf(backM.filter((_, i) => i < backM.length / 2), .024, .02), zoneOf(backM.filter((_, i) => i >= backM.length / 2), .024, .02));
+  /* しっぽ：ほのおの ように 立ち上がる ふさ。左右と 先に うずまき */
+  const tailM = [...place([...chain(tail, [.12, .16, .17, .15, .1], .1), e([-1.0, .7, 0], [.1, .12, .1], { k: .08 }), e([-1.0, .98, 0], [.1, .12, .1], { k: .08 }), ...chain([[-.68, 1.3, 0], [-.52, 1.44, 0], [-.38, 1.4, 0]], [.1, .075, .035], .06)], W0)];
+  for (const [p, r, a] of [[[-.8, .6, 0], .12, 0], [[-.92, .84, 0], .13, 2], [[-.86, 1.08, 0], .12, 4], [[-.68, 1.28, 0], .1, 1]]) for (const sg of [1, -1]) tailM.push(...curlPrims(frameN([p[0], p[1], sg * (r + .05)], [-.15, .1, sg]), r, r * .3, 1.35, a + (sg > 0 ? 0 : 1.7), sg));
+  M.push(...tailM); cz.push(zoneOf(tailM, .0235, .02));
+  /* ---- 毛：短い。顔・足先は ごく 短く、はな・くちびる・口の 中・目の ふち・肉きゅうは なし ---- */
+  const inMouth = hl => Math.hypot((hl[0] - .8) / .56, (hl[1] + .5 + H.jaw * .55) / (.16 + H.jaw * .5), hl[2] / .56);
+  const lenAt = (x, y, z, nx, ny, nz) => {
+    const p = [x, y, z], hl = toL(Fh, p); let m = 1;
+    if (vlen(hl) < 1.9) { m = .4;
+      m *= sstep(.16, .3, Math.hypot(hl[0] - 1.22, hl[1] - .0, hl[2] * .6));                 // はな
+      m *= sstep(.85, 1.15, inMouth(hl));                                                    // 口の 中・くちびるの ふち
+      for (const sg of [1, -1]) m *= sstep(.27, .38, Math.hypot(hl[0] - H.eye[0] - .12, hl[1] - H.eye[1], hl[2] - sg * H.eye[2])); }
+    for (const q of paws) { const l = toL(q.F, p); if (Math.abs(l[0]) < 1 && Math.abs(l[2]) < .8 && l[1] < .9 && l[1] > -.2) m *= Math.max(.3, sstep(.1, .5, l[1])) * sstep(-.02, .08, l[1]); }
+    return m;
+  };
+  const flow = (x, y, z) => { const hl = toL(Fh, [x, y, z]); if (vlen(hl) < 1.7) return add(mul(Fh.M[0], -1), [0, -.25, 0]); return [-.45, -1, 0]; };
+  const fur = { len: (o.fl || .026), layers: 4, gravity: .004, comb: .5, lenAt, flow, under: .93, tint: [.99, .96, .93] };
+  /* ---- 色 ---- */
+  const swirl = (C, n, Rm, pitch, w) => { const N0 = norm(n), U = norm(cross([0, 1, 0], N0)), V = cross(N0, U); return (x, y, z, nx, ny, nz) => { const d = [x - C[0], y - C[1], z - C[2]], dn = dot(d, N0); if (Math.abs(dn) > .2 || nx * N0[0] + ny * N0[1] + nz * N0[2] < .25) return 0; const q = sub(d, mul(N0, dn)), rho = vlen(q); if (rho > Rm) return 0; const u = rho / pitch - Math.atan2(dot(q, V), dot(q, U)) / (2 * Math.PI), f = u - Math.floor(u); return (1 - sstep(w * .5, w * .5 + .1, Math.abs(f - .5))) * sstep(Rm, Rm * .8, rho); }; };
+  const paint = [];
+  paint.push({ c: shade(col, .8), top: 1, n0: .1, n1: .9, k: .5 });                                                          // せなかは こく
+  paint.push({ c: mixc(col, bel, .75), p: [.46, .8, 0], r: .42, f: .7, k: .8 });                                              // むね
+  paint.push({ c: mixc(col, bel, .8), p: hw([.92, -.3, 0]), r: R * .78, sy: .62, f: .6, k: .85 });                            // 口の まわり
+  paint.push({ c: mixc(col, '#ff9a8a', .5), p: hw([.3, -.22, .78]), r: R * .34, f: .8, k: .5, m: 1 });                       // ほお
+  for (const sg of [1, -1]) { paint.push({ c: mixc(mc, '#fff2b0', .35), fn: swirl([.22, .9, sg * .36], [.25, .15, sg], .2, .085, .42), k: 1 }); paint.push({ c: mixc(mc, '#fff2b0', .35), fn: swirl([-.24, .42, sg * .46], [-.1, .1, sg], .25, .095, .42), k: 1 }); }   // 肩と ももの うずまき もよう
+  paint.push({ c: mc, fn: (x, y, z) => { let m = 0; for (const q of paws) { const l = toL(q.F, [x, y, z]); if (Math.abs(l[0]) < .95 && Math.abs(l[2]) < .62 && l[1] > -.2) m = Math.max(m, sstep(.82, .58, l[1]) * sstep(.95, .75, Math.abs(l[0])) * sstep(.62, .5, Math.abs(l[2]))); } return m; }, k: 1 });   // 足先（金色の くつ下）
+  paint.push({ c: '#5a1418', fn: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return vlen(hl) < 1.9 ? sstep(1.0, .86, inMouth(hl)) * sstep(1.3, 1.16, hl[0]) : 0; }, k: 1 });   // 口の 中
+  paint.push({ c: '#2a1414', p: noseW, r: R * .3, sx: .62, sy: .55, f: .35, k: .95 });                                         // はな
+  for (const sg of [1, -1]) for (let i = 0; i < 3; i++) paint.push({ c: '#5a1f1a', p: hw([1.16 - i * .1, -.2 - (i % 2) * .09, sg * (.3 + i * .09)]), r: R * .04, f: .5, k: .9 });   // ひげの 点
+  for (const sg of [1, -1]) { paint.push({ c: shade(col, .42), p: eyeW(sg), r: R * .4, f: .5, k: .85 }); paint.push({ c: '#6a2a2a', p: hw([H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .2, f: .6, k: .7 }); }
+  const g = [{ hq: 1, prims: B, zones, furZones, furRes: .8, mat: { kind: 'fur', col, belly: mixc(col, bel, .6), b0: .0, b1: .5, paint }, fur }];
+  g.push({ hq: 1, prims: M, zones: cz, mat: { kind: 'fur', col: shade(mc, .88), belly: shade(mc, .68), b0: -.2, b1: .6, paint: [{ c: mcL, top: 1, n0: .2, n1: .95, k: .4 }] } });
+  /* した・玉 */
+  g.push({ hq: 1, prims: place([e([.72, -.56 - H.jaw * 1.02, 0], [.36, .07, .27], { k: .05, rot: [0, -H.jaw * .9, 0] }), e([1.0, -.62 - H.jaw * 1.3, 0], [.16, .06, .2], { k: .05, rot: [0, -H.jaw * 1.1, 0] }), c([.6, -.5 - H.jaw * .95, 0], [1.1, -.56 - H.jaw * 1.34, 0], .03, .03, { sub: 1, k: .03 })], Fh), resK: .7, mat: { kind: 'skin', col: '#c8485c', belly: '#c8485c', bump: .1 } });
+  const ax = norm([.35, .8, .4]), bu = norm(cross(ax, [1, 0, 0])), bv = cross(ax, bu), bU = (x, y, z) => ((x - Bc[0]) * ax[0] + (y - Bc[1]) * ax[1] + (z - Bc[2]) * ax[2]) / rb, bL = (x, y, z) => Math.atan2((x - Bc[0]) * bv[0] + (y - Bc[1]) * bv[1] + (z - Bc[2]) * bv[2], (x - Bc[0]) * bu[0] + (y - Bc[1]) * bu[1] + (z - Bc[2]) * bu[2]);
+  g.push({ hq: 1, resK: .6, prims: [e(Bc, rb)], mat: { kind: 'skin', col: '#d8d2c0', belly: '#d8d2c0', bump: .06, paint: [
+    { c: '#2a8a8a', fn: (x, y, z) => { const u = Math.abs(bU(x, y, z)); return sstep(.3, .34, u) * sstep(.74, .7, u) * sstep(.5, .62, Math.abs(Math.sin(bL(x, y, z) * 4))); } },
+    { c: '#c83a34', fn: (x, y, z) => { const u = Math.abs(bU(x, y, z)); return sstep(.13, .16, u) * sstep(.27, .24, u); } },
+    { c: shade(mc, .8), fn: (x, y, z) => sstep(.11, .08, Math.abs(bU(x, y, z))) },
+    { c: '#c83a34', fn: (x, y, z) => sstep(.78, .82, Math.abs(bU(x, y, z))) }] } });
+  /* ---- 目：金色の 大きな 目。目じりを 少し 上げる ---- */
+  const er = H.eyeR * R * .98;
+  for (const sg of [1, -1]) eyes.push({ hq: 1, p: eyeW(sg), r: er, dir: dirW(Fh, [1, .02, sg * .2]), iris: o.eye || '#ffd23a', ir: 72, pr: .43, sclera: '#fff6dc', rim: '#5a2a08', lid: shade(col, .7), openU: .8, openL: .56, tilt: -sg * .16, blink: sg > 0 ? 0 : .03 });
+  /* ---- 歯：上は きば 2本と 小さな 歯、下も きば 2本。つめ ---- */
+  const tooth = (a, up, len, r) => { const lp = up ? [.8 + .44 * Math.cos(a), -.4 - .02 * Math.cos(a), .5 * Math.sin(a)] : [.74 + .46 * Math.cos(a), -.6 - H.jaw * (1.0 + .5 * Math.cos(a)), .44 * Math.sin(a)]; ex.push({ t: 'claw', p: hw(lp), d: dirW(Fh, up ? [.08, -1, 0] : [.1, 1, 0]), c: dirW(Fh, [-1, 0, 0]), len: len * R, r: r * R, curve: len > .2 ? .25 : .05, tip: .3, col: '#fffaf0', rough: .35 }); };
+  for (const a of [-.36, -.12, .12, .36]) tooth(a, 1, .085, .058); for (const a of [-.74, .74]) tooth(a, 1, .25, .075);
+  for (const a of [-.2, .2]) tooth(a, 0, .07, .05); for (const a of [-.55, .55]) tooth(a, 0, .18, .065);
+  for (const q of paws) for (const t of pw.tips) ex.push({ t: 'claw', p: toW(q.F, t.p), d: dirW(q.F, t.d), c: dirW(q.F, [0, -1, 0]), len: PS * .17, r: t.r * PS, curve: .5, col: '#f4ead2' });
+  ex.push({ t: 'nose', p: hw([1.27, .05, 0]), r: R * .115, wide: 1, ry: o.turn ?? .46, col: '#1c0f0f' });
+  const top = hw(H.top);
+  return {
+    groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .018, core: 1.5, breathe: .014 },
+    anchors: { top, topR: R * .9, neck: [.26, .96, 0], neckR: .31, neckAxis: [.42, .9, 0], scarfTail: [.52, .8, .24], cape: { p: [-.02, 1.22, 0], w: .95, h: .78, tilt: -.7, wrap: .36, top: .72, clasp: [.6, 1.06, 0], claspR: .045 }, back: [-.2, .86, 0], h: top[1] + .1, snout: hw(H.snout), tail: tail[4], hp: hc, hs: o.hs || 1, R, foot: toW(FpL, [.2, .2, 0]) },
+  };
+}
+
+/* =====================================================================
+   おさんぽドラゴン：金色の うろこの 大きな ドラゴンが、玉を もって おさんぽ。
+   特徴 ①1まい 1まい 光る 金の うろこ（おなかの 板・せなかの とげ・うろこもよう）
+        ②世界中の ドラゴンが まざった すがた（東の りゅうの つの・ひげ・たてがみ・玉 ＋ 西の ドラゴンの つばさと 4本足）
+        ③にじ（つばさの 羽の 先が にじ色）
+   ===================================================================== */
+/* なめらかな 線（キャットマル・ロム）。pts＝[x,y,z,r]、1区間を n こに 分ける */
+function crLine(pts, n = 4) {
+  const out = [], P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < n; j++) { const t = j / n, p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2); out.push(p1.map((_, k) => .5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t * t * t))); }
+  out.push(pts[pts.length - 1].slice()); return out;
+}
+/* おなかの 板（体の 下がわに ならぶ 横長の うろこ）と、せなかの とげ。path＝[x,y,z,r] の 線（頭→しっぽ） */
+function bellyPlates(path, q = {}) {
+  const plates = [], ex = q.ex; let acc = 0, nextAt = q.start ?? .12, idx = 0;
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1], b = path[i], T2 = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); acc += vlen(sub(b.slice(0, 3), a.slice(0, 3)));
+    let V = norm([-T2[1], T2[0], 0]); if (q.down) V = norm(sub([0, -1, 0], mul(T2, -T2[1]))); const r = b[3], sp = Math.max(q.minSp || .07, r * (q.sp || .34)), Z = cross(T2, V);
+    if (acc >= nextAt) { nextAt = acc + sp; idx++;
+      if (idx > 1 && r > (q.minR || .1) && !q.noPlates) plates.push(...place([e([0, 0, 0], [sp * .72, r * (q.thick || .24), r * (q.wide || .66)], { k: .015 })], { o: add(b.slice(0, 3), mul(V, r * (q.off || 1.0))), M: [T2, V, Z], s: 1 }));
+      if (ex && i > (q.spikeFrom || 0) && i < (q.spikeTo || 1e9) && idx % (q.every || 3) === 0 && r > .05) { const D = mul(V, -1), p = add(b.slice(0, 3), mul(D, r * .9)), L = Math.min(q.spikeMax || .2, (.07 + r * .42) * (q.spikeK || 1)); ex.push({ t: 'claw', p, d: norm(add(D, mul(T2, .7))), c: T2, len: L, r: L * .34, curve: .2, tip: .2, col: q.spikeCol || '#ffcf4a', rough: .3 }); } }
+  }
+  return plates;
+}
+function headRyu(o = {}) {
+  const P = [], er = o.eyeR ?? .28, jaw = o.jaw ?? .13;
+  P.push(e([-.15, .12, 0], [.85, .72, .8], { k: .2 }));                                     // 頭の はち
+  P.push(e([.2, .42, 0], [.6, .3, .6], { k: .18 }));                                        // ひたい
+  P.push(e([.75, -.02, 0], [.72, .36, .5], { k: .2 }));                                     // 長い 口先
+  P.push(e([1.0, .16, 0], [.42, .14, .3], { k: .1 }));                                      // はなすじ
+  P.push(e([1.38, -.0, 0], [.2, .22, .38], { k: .08 }));                                    // はな先
+  P.push(e([1.44, .15, .2], [.11, .1, .11], { m: 1, k: .04 }));                             // はなの あなの 山
+  P.push(e([1.53, .16, .22], [.05, .045, .05], { m: 1, sub: 1, k: .02 }));
+  P.push(e([.4, .55, .42], [.38, .14, .3], { m: 1, k: .07, rot: [-.3, 0, -.1] }));          // まゆの 山
+  P.push(e([.1, -.2, .6], [.42, .34, .26], { m: 1, k: .14 }));                              // ほお
+  P.push(e([.62, -.4 - jaw * .8, 0], [.74, .14, .42], { k: .08, rot: [0, -jaw, 0] }));      // 下あご
+  P.push(e([1.2, -.44 - jaw * 1.4, 0], [.2, .1, .3], { k: .06, rot: [0, -jaw, 0] }));       // あご先
+  P.push(e([.85, -.3 - jaw * .45, 0], [.62, .05 + jaw * .4, .44], { sub: 1, k: .04 }));     // 口の 中
+  P.push(c([.34, -.3 - jaw * .2, .44], [.14, -.1, .53], .06, .04, { m: 1, sub: 1, k: .04 }));  // 上がった 口角
+  const ey = [.42, .24, .5];
+  P.push(e([ey[0] + .07, ey[1], ey[2] + .03], [er, er * .96, er], { m: 1, sub: 1, k: .06 }));
+  P.push(e([-.52, .3, .74], [.36, .2, .1], { m: 1, k: .05, rot: [.9, .4, 0] }));            // ひれの ような 耳
+  P.push(e([-.5, .3, .8], [.26, .13, .06], { m: 1, sub: 1, k: .03, rot: [.9, .4, 0] }));
+  return { prims: P, eye: ey, eyeR: er, jaw, top: [-.2, .86, 0], snout: [1.56, 0, 0], nose: [1.5, .12, 0], horn: [-.42, .62, .36], lip: [1.22, -.14, .4], ear: [-.5, .3, .84] };
+}
+function dragonHQ(o, st) {
+  const s = (o.k || 1.15) * (st.size || 1.18), col = st.col || '#d9981c', colD = st.colD || '#a8640e', bel = o.l || '#fff4c2', mnA = st.mnA || '#ff9a3c', mnB = st.mnB || '#ff5f8f', stand = !!st.stand;
+  const B = [], ex = [], eyes = [];
+  /* ---- ほね組み：首を 高く 上げ、右(手前)の 前足で 玉を かかげて 歩く ---- */
+  const N = st.N || [[1.04, 2.56, 0, .2], [.86, 2.2, 0, .22], [.9, 1.72, 0, .27], [.62, 1.3, 0, .35]];
+  const TQ = [[-.85, 1.02, 0, .3], [-1.35, .86, .04, .24], [-1.85, .62, .14, .18], [-2.3, .62, .3, .13], [-2.6, .9, .42, .09], [-2.62, 1.25, .44, .06], [-2.45, 1.5, .4, .04]];
+  const shL = [.5, 1.0, -.3], elL = [.38, .58, -.36], wrL = [.46, .22, -.36], gFL = [.5, 0, -.36];
+  const shR = [.5, 1.0, .3], elR = stand ? [.62, .58, .36] : [.8, .76, .4], wrR = stand ? [.68, .22, .36] : [1.04, .98, .42], gFR = [.74, 0, .36];
+  const hipR = [-.55, 1.0, .3], knR = [-.45, .56, .38], hkR = [-.86, .34, .38], gHR = [-.8, 0, .38];
+  const hipL = [-.55, 1.0, -.3], knL = [-.2, .58, -.38], hkL = [-.44, .3, -.38], gHL = [-.3, 0, -.38];
+  /* ---- どう体・首・しっぽ ---- */
+  const neckL = crLine(N, 3), tailL = crLine(TQ, 3), core = [], tailP = [];
+  core.push(...place([
+    e([.42, 1.05, 0], [.5, .46, .4], { k: .2 }), e([-.08, .98, 0], [.5, .38, .36], { k: .2 }), e([-.55, 1.0, 0], [.42, .4, .36], { k: .2 }),
+    e([.62, 1.02, 0], [.26, .34, .3], { k: .16 }),                                           // むねの はり
+    e([.44, 1.18, .24], [.26, .28, .16], { m: 1, k: .12, rot: [0, -.4, .1] }),               // 肩
+    e([-.52, 1.06, .24], [.3, .32, .17], { m: 1, k: .12, rot: [0, .3, 0] }),                 // もも
+    ...chain(neckL.map(p => p.slice(0, 3)), neckL.map(p => p[3]), .14),
+    c([.62, 1.3, 0], [.5, 1.12, 0], .34, .4, { k: .16 }),
+  ], W0));
+  tailP.push(...place([c([-.6, 1.0, 0], [-.85, 1.02, 0], .34, .3, { k: .16 }), ...chain(tailL.map(p => p.slice(0, 3)), tailL.map(p => p[3]), .1)], W0));
+  const fore = (S, El, Wr) => [...chain([S, lerp(S, El, .5), El], [.24, .21, .16], .1), e(add(El, [-.05, .01, 0]), [.14, .15, .135], { k: .05 }), ...chain([El, lerp(El, Wr, .4), Wr], [.155, .15, .125], .06), e(Wr, [.125, .125, .125], { k: .04 })];
+  const hind = (Hp, Kn, Hk, G) => [...chain([Hp, lerp(Hp, Kn, .5), Kn], [.28, .24, .16], .12), e(add(Kn, [.04, 0, 0]), [.15, .155, .14], { k: .05 }), ...chain([Kn, lerp(Kn, Hk, .4), Hk], [.155, .13, .1], .06), c(add(Kn, [-.06, -.05, 0]), add(lerp(Kn, Hk, .55), [-.04, 0, 0]), .12, .075, { k: .06 }), e(add(Hk, [-.02, .01, 0]), [.105, .11, .105], { k: .04 }), ...chain([Hk, add(G, [-.06, .14, 0])], [.1, .11], .05)];
+  core.push(...place([...fore(shL, elL, wrL), ...chain([wrL, add(gFL, [-.04, .14, 0])], [.125, .125], .05), ...fore(shR, elR, wrR), ...(stand ? chain([wrR, add(gFR, [-.04, .14, 0])], [.125, .125], .05) : []), ...hind(hipR, knR, hkR, gHR), ...hind(hipL, knL, hkL, gHL)], W0));
+  /* ---- 足先（3本指と けづめ）・玉を のせた 手 ---- */
+  const FS = .62, ft = footClaw(.34), feet = [[gFL, -.12], [gHR, .16], [gHL, -.16], ...(stand ? [[gFR, .12]] : [])].map(([G, yw]) => { const F = FR([G[0] - FS * .1, 0, G[2]], rot(yw, 0, 0), FS); return { F, W: place(ft.prims, F) }; });
+  const HS = .54, hd = handClaw(.62, .3), Fhd = frameDir(wrR, [.82, .5, .05], [0, -1, 0], HS), handW = place(hd.prims, Fhd), orbC = toW(Fhd, [.46, -.38, 0]), orbR = .19;
+  B.push(...core, ...tailP); for (const q of feet) B.push(...q.W); if (!stand) B.push(...handW);
+  if (st.spade) tailP.push(...place([e([-2.4, 1.62, .4], [.2, .26, .05], { k: .05, rot: [0, .5, 0] }), e([-2.52, 1.5, .4], [.26, .12, .05], { k: .05, rot: [0, .5, 0] })], W0)), B.push(...tailP.slice(-2));
+  /* ---- 頭 ---- */
+  const R = (st.R || .42) * (o.hs2 || 1), hc = st.hc || [1.34, 2.78, .04], Fh = FR(hc, rot(o.turn ?? st.turn ?? .5, st.hpitch ?? -.06, .05), R), H = headRyu({ jaw: st.jaw ?? o.jaw }), headW = place(H.prims, Fh);
+  B.push(...headW);
+  const hw = p => toW(Fh, p), eyeW = sg => hw([H.eye[0], H.eye[1], H.eye[2] * sg]);
+  const zones = [zoneOf(core, .047, .05), zoneOf(tailP, .04, .04), zoneOf(headW, .021, .04), ...(stand ? [] : [zoneOf(handW, .024, .03)]), ...feet.map(q => zoneOf(q.W, .028, .04))];
+  /* ---- おなかの 板（のど〜むね〜おなか〜しっぽの 下に ならぶ）・せなかの とげ ---- */
+  const path = crLine([...N, [.42, 1.05, 0, .5], [-.08, .98, 0, .4], [-.55, 1.0, 0, .4], ...TQ.slice(0, 5)], 12);
+  const plates = bellyPlates(path, { ex, spikeFrom: st.spikeFrom ?? 44, spikeCol: st.spikeCol || '#ffcf4a', spikeK: st.spikeK, spikeMax: st.spikeMax, every: st.every });
+  /* ---- 色：こい 金色の うろこ。せなかは こく、顔の 先は 明るく。口の 中・はな・目の ふち・ほお ---- */
+  const inMouth = hl => Math.hypot((hl[0] - .85) / .66, (hl[1] + .3 + H.jaw * .5) / (.1 + H.jaw * .48), hl[2] / .5);
+  const paint = [];
+  paint.push({ c: shade(col, .78), top: 1, n0: .2, n1: .95, k: .45 });
+  paint.push({ c: mixc(col, bel, .5), p: hw([1.15, -.1, 0]), r: R * .75, f: .7, k: .6 });
+  paint.push({ c: mixc(col, '#ff8f8f', .55), p: hw([.2, -.12, .7]), r: R * .3, f: .8, k: .55 }); paint.push({ c: mixc(col, '#ff8f8f', .55), p: hw([.2, -.12, -.7]), r: R * .3, f: .8, k: .55 });
+  paint.push({ c: '#6a1a22', fn: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return vlen(hl) < 2.2 ? sstep(1.0, .84, inMouth(hl)) * sstep(1.5, 1.36, hl[0]) : 0; }, k: 1 });
+  for (const sg of [1, -1]) { paint.push({ c: shade(col, .5), p: eyeW(sg), r: R * .38, f: .5, k: .8 }); paint.push({ c: '#5a2a10', p: hw([1.53, .16, sg * .22]), r: R * .09, f: .5, k: .9 }); paint.push({ c: mixc(col, '#ff7a9a', .6), p: hw([H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .3, f: .7, k: .7 }); }
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'scale', col, belly: mixc(col, bel, .45), b0: .25, b1: .8, pat: 'scutes', pc: colD, ps: 1.1, pk: st.pk ?? .32, paint, bump: .3, uvS: .95, metal: st.metal ?? .5, rough: .3, coat: .8 } }];
+  g.push({ hq: 1, prims: plates, zones: [zoneOf(plates.filter((_, i) => i < plates.length * .6), .034, .03), zoneOf(plates.filter((_, i) => i >= plates.length * .6), .03, .03)], mat: { kind: 'skin', col: shade(bel, .8), belly: shade(bel, .68), b0: -.2, b1: .7, bump: .1, rough: .3, coat: .6 } });
+  /* ---- たてがみ・しっぽの ふさ・あごひげ（オレンジ〜ピンク） ---- */
+  const dors = i => { const a = neckL[Math.max(0, i - 1)], b = neckL[i], T2 = norm([b[0] - a[0], b[1] - a[1], 0]); return add(b.slice(0, 3), mul([T2[1], -T2[0], 0], b[3] * .9)); };
+  const maneN = place(chain([hw([-.7, .45, 0]), dors(1), dors(3), dors(5), dors(7), dors(9)], [.08, .095, .1, .1, .09, .055], .05), W0), tuftP = place([e([-2.45, 1.52, .4], [.11, .18, .1], { k: .06 }), e([-2.36, 1.74, .38], [.08, .15, .07], { k: .05 })], W0);
+  const beardP = place([e([.62, -.66 - H.jaw, 0], [.15, .2, .13], { k: .05 })], Fh);
+  const tailTip = [-2.45, 1.5, .4];
+  const mz = st.noMane ? [zoneOf(beardP, .022, .02)] : [zoneOf(maneN, .034, .03), zoneOf(tuftP, .03, .03), zoneOf(beardP, .022, .02)];
+  g.push({ hq: 1, zones: mz, furZones: mz, prims: st.noMane ? beardP : [...maneN, ...tuftP, ...beardP], mat: { kind: 'fur', col: st.noMane ? (st.beard || mnA) : mnA, belly: st.noMane ? (st.beard || mnB) : mnB, b0: -.4, b1: .5, paint: [{ c: mnB, p: tailTip, r: .5, f: .8, k: .8 }] }, fur: { len: .18, layers: 6, gravity: .05, comb: .45, under: .6, flow: (x, y, z) => vlen(sub([x, y, z], tailTip)) < .5 ? [-.3, 1, 0] : [-.8, -.6, 0] } });
+  const ivory = '#f8eed6';
+  ryuFace(ex, eyes, Fh, H, R, Object.assign({ eye: o.eye || '#ff4d6d', sclera: '#fff4f4', rim: '#7a1030', lid: shade(col, .7), whiskC: bel, glow: .32 }, st.face || {}));
+  for (const q of feet) for (const t of ft.tips) ex.push({ t: 'claw', p: toW(q.F, t.p), d: dirW(q.F, t.d), c: dirW(q.F, [0, -1, 0]), len: FS * .3, r: t.r * FS * 1.1, curve: .5, col: ivory });
+  if (!stand) for (const t of hd.tips) ex.push({ t: 'claw', p: toW(Fhd, t.p), d: dirW(Fhd, t.d), c: dirW(Fhd, [0, -1, 0]), len: HS * .22, r: t.r * HS, curve: .5, col: ivory });
+  /* ---- 玉（光る）・にじ色の つばさ ---- */
+  if (!stand) ex.push({ t: 'lamp', p: orbC, col: o.orb || '#ff6ab0', r: orbR });
+  ex.push(Object.assign({ t: 'wing', kind: 'feather', root: [.0, 1.36, .27], span: 2.0, col: o.wc || '#ffd45a', col2: o.wc2 || '#ff9a2a', m: 1, dih: .7, rz: -.85, rainbow: 1 }, st.wing || {}));
+  if (st.flame) ex.push({ t: 'flame', p: add(hw(H.snout), mul(dirW(Fh, [1, -.1, 0]), R * .9)), s: st.flame, col: st.flameC || '#ff8a2a' });
+  const top = hw(H.top);
+  return {
+    groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .02, core: 1.6, breathe: .012 },
+    anchors: { top, topR: R * .8, neck: [.88, 1.95, 0], neckR: .27, neckAxis: [.0, 1, 0], scarfTail: [1.05, 1.8, .2], cape: { flat: 1, p: [.42, 1.5, 0], w: 1.5, h: .95, r: .4, dy: -.06, sag: -.02, flare: .1, clasp: [.66, 1.36, 0], claspR: .06 }, back: [-.1, 1.38, 0], h: top[1] + .5, snout: hw(H.snout), tail: TQ[5].slice(0, 3), hp: hc, hs: 1, R, foot: toW(feet[0].F, [.3, .2, 0]), hand: orbC },
+  };
+}
+
+export const ryuohH = o => dragonHQ(o, {});
+/* バハムート：せかいを ささえる ほど 大きい、こい あい色の ドラゴン。4本足で ふんばり、首を のばして ほえる。大きな こうもりの つばさ・長い つの・せなかの とげ・青い ほのお */
+export const bahamutH = o => dragonHQ(o, { size: 1.34, col: o.c || '#3a3a52', colD: o.pc || '#22223a', stand: 1, noMane: 1, spade: 1, beard: o.beard || '#22223a', metal: .42, pk: .5,
+  N: [[1.52, 2.02, 0, .23], [1.22, 1.98, 0, .26], [.94, 1.68, 0, .31], [.62, 1.3, 0, .38]], hc: [1.9, 2.06, .05], R: .44, hpitch: -.16, turn: .38, jaw: .3,
+  spikeFrom: 6, spikeCol: o.acc || '#e8e8ff', spikeK: 1.5, spikeMax: .3, every: 2,
+  face: { eye: o.eye || '#7af0ff', sclera: '#eaffff', rim: '#0a3048', glow: .6, whisk: 0, plainHorn: 1, hornL: 1.4, horn: o.acc || '#e8e8ff', tilt: .24, openU: .72, fang: 1.6 },
+  wing: { kind: 'bat', span: 2.5, col: o.wc || '#5a4a8a', col2: o.wc2, dih: .55, rz: -.6, root: [.1, 1.38, .28], rainbow: 0 }, flame: .6, flameC: '#8fdcff' });
+/* 線に そった 体（りゅう・うみへび）の わく：T＝頭から しっぽへ 進む 向き、V＝おなかの 向き、Z＝右 */
+function pathFrames(pts) { return pts.map((b, i) => { const a = pts[Math.max(0, i - 1)], n = pts[Math.min(pts.length - 1, i + 1)], T = norm(sub(n.slice(0, 3), a.slice(0, 3))); let V = sub([0, -1, 0], mul(T, -T[1])); V = vlen(V) < 1e-3 ? [1, 0, 0] : norm(V); return { p: b.slice(0, 3), r: b[3], T, V, Z: cross(T, V) }; }); }
+/* りゅうの 顔まわりの かざり（えだ分かれの つの・長い ひげ・きば）と 目 */
+function ryuFace(ex, eyes, Fh, H, R, q = {}) {
+  const hw = p => toW(Fh, p), ivory = q.horn || '#f8eed6';
+  for (const sg of [1, -1]) {
+    const hb = hw([H.horn[0], H.horn[1], H.horn[2] * sg]), hdD = dirW(Fh, [-.55, .8, sg * .22]), L = R * 2.1 * (q.hornL || 1);
+    ex.push({ t: 'claw', p: hb, d: hdD, c: dirW(Fh, [-1, -.2, 0]), len: L, r: R * .14, curve: .3, tip: .12, col: ivory, rough: .45 });
+    if (!q.plainHorn) { ex.push({ t: 'claw', p: add(hb, mul(hdD, L * .34)), d: dirW(Fh, [.35, .93, sg * .1]), c: dirW(Fh, [1, 0, 0]), len: R * .85, r: R * .085, curve: .2, tip: .15, col: ivory, rough: .45 });
+      ex.push({ t: 'claw', p: add(add(hb, mul(hdD, L * .62)), mul(dirW(Fh, [-1, -.2, 0]), L * .06)), d: dirW(Fh, [-.95, .25, sg * .3]), c: dirW(Fh, [0, 1, 0]), len: R * .7, r: R * .07, curve: .2, tip: .15, col: ivory, rough: .45 }); }
+    if (q.whisk !== 0) ex.push({ t: 'claw', p: hw([H.lip[0], H.lip[1], H.lip[2] * sg]), d: dirW(Fh, [.25, -.15, sg]), c: dirW(Fh, [-1, -.35, 0]), len: R * 3.0 * (q.whisk || 1), r: R * .05, curve: 1.0, tip: .08, col: q.whiskC || '#fff4c2', rough: .5 });
+    ex.push({ t: 'claw', p: hw([1.12, -.26, sg * .36]), d: dirW(Fh, [.05, -1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * .22 * (q.fang || 1), r: R * .06, curve: .2, tip: .3, col: '#fffaf0', rough: .35 });
+    eyes.push({ hq: 1, p: hw([H.eye[0], H.eye[1], H.eye[2] * sg]), r: H.eyeR * R * .98, dir: dirW(Fh, [1, .04, sg * .5]), iris: q.eye || '#ffe14d', ir: 68, pr: .4, pupil: q.pupil || 'oval', sclera: q.sclera || '#fffbe8', rim: q.rim || '#4a3008', glow: q.glow ?? .32, halo: 2.4, lid: q.lid, openU: q.openU ?? .82, openL: .54, tilt: -sg * (q.tilt ?? .1), blink: sg > 0 ? 0 : .03 });
+  }
+}
+/* 顔の 色ぬり（口の 中・はなの あな・目の ふち・ほお・耳の 中） */
+function ryuFacePaint(paint, Fh, H, R, col, bel) {
+  const hw = p => toW(Fh, p), inMouth = hl => Math.hypot((hl[0] - .85) / .66, (hl[1] + .3 + H.jaw * .5) / (.1 + H.jaw * .48), hl[2] / .5);
+  paint.push({ c: mixc(col, bel, .5), p: hw([1.15, -.1, 0]), r: R * .75, f: .7, k: .6 });
+  paint.push({ c: '#6a1a22', fn: (x, y, z) => { const hl = toL(Fh, [x, y, z]); return vlen(hl) < 2.2 ? sstep(1.0, .84, inMouth(hl)) * sstep(1.5, 1.36, hl[0]) : 0; }, k: 1 });
+  for (const sg of [1, -1]) { paint.push({ c: mixc(col, '#ff8f8f', .5), p: hw([.2, -.12, sg * .7]), r: R * .3, f: .8, k: .5 }); paint.push({ c: shade(col, .5), p: hw([H.eye[0], H.eye[1], H.eye[2] * sg]), r: R * .38, f: .5, k: .8 }); paint.push({ c: shade(col, .35), p: hw([1.53, .16, sg * .22]), r: R * .09, f: .5, k: .9 }); paint.push({ c: mixc(col, '#ff7a9a', .5), p: hw([H.ear[0], H.ear[1], H.ear[2] * sg]), r: R * .3, f: .7, k: .6 }); }
+}
+/* =====================================================================
+   セイリュウ：ひがしを まもる 青い りゅう。雲の 上を うねって とぶ。
+   特徴 ①長い 体が 上下左右に うねる ②白い たてがみが 頭から しっぽまで ながれる ③つの・長い ひげ・光る 玉
+   ===================================================================== */
+export function seiryuH(o) {
+  const s = (o.k || 1.15) * 1.02, col = o.c || '#2a7ad8', colD = o.pc || '#14408a', bel = o.l || '#bfe0ff', mn = o.mane || '#e8f4ff';
+  const B = [], ex = [], eyes = [];
+  const PT = [[1.2, 2.3, .05, .21], [.95, 1.92, .12, .25], [.55, 1.55, .3, .28], [.0, 1.55, .42, .29], [-.5, 1.88, .2, .28], [-1.0, 1.85, -.2, .26], [-1.45, 1.42, -.4, .23], [-1.9, 1.15, -.2, .19], [-2.35, 1.35, .15, .14], [-2.7, 1.75, .3, .09], [-2.85, 2.1, .25, .045]];
+  const L = crLine(PT, 5), FM = pathFrames(L), tube = place(chain(L.map(p => p.slice(0, 3)), L.map(p => p[3]), .1), W0);
+  const R = .37, hc = [1.5, 2.52, .07], Fh = FR(hc, rot(o.turn ?? .45, -.12, .05), R), H = headRyu({}), headW = place([...H.prims], Fh), hw = p => toW(Fh, p);
+  B.push(...tube, ...place([c(PT[0].slice(0, 3), toW(Fh, [-.5, -.1, 0]), .21, .24, { k: .12 })], W0), ...headW);
+  /* 足：前後 2つい。右前足は 玉を もつ */
+  const zones = [zoneOf(tube, .04, .04), zoneOf(headW, .0175, .04)], FS = .38, ft = footClaw(.36), hd = handClaw(.62, .3), ivory = '#f8eed6';
+  let orbC = null;
+  for (const [fi, fw] of [[11, 1], [31, -1]]) for (const sg of [1, -1]) {
+    const f = FM[fi], S0 = add(add(f.p, mul(f.V, f.r * .4)), mul(f.Z, sg * f.r * .78)), hold = fw > 0 && sg > 0;
+    const el = add(S0, hold ? [.2, -.1, .12] : [fw * .14, -.22, sg * .1]), wr = add(el, hold ? [.24, .1, .03] : [.07, -.2, 0]), lp = place([...chain([S0, el, wr], [.15, .11, .08], .08), e(el, [.105, .105, .105], { k: .04 })], W0);
+    const F = hold ? frameDir(wr, [.85, .32, .1], [0, -1, 0], FS * 1.1) : FR(add(wr, [-.02, -.1, 0]), rot(sg * .25, -.6, 0), FS), part = hold ? hd : ft, W = place(part.prims, F);
+    B.push(...lp, ...W); zones.push(zoneOf([...lp, ...W], .022, .03));
+    for (const t of part.tips) ex.push({ t: 'claw', p: toW(F, t.p), d: dirW(F, t.d), c: dirW(F, [0, -1, 0]), len: FS * (hold ? .24 : .3), r: t.r * FS * 1.1, curve: .5, col: ivory });
+    if (hold) orbC = toW(F, [.46, -.38, 0]);
+  }
+  const paint = [{ c: shade(col, .72), top: 1, n0: .2, n1: .95, k: .5 }]; ryuFacePaint(paint, Fh, H, R, col, bel);
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'scale', col, belly: mixc(col, bel, .5), b0: .25, b1: .8, pat: 'scutes', pc: colD, ps: 1.1, pk: .4, paint, bump: .32, uvS: 1.0, metal: .3, rough: .32, coat: .75 } }];
+  const plates = bellyPlates(L, { down: 1, off: 1.0, minR: .08 }), half = Math.floor(plates.length / 2);
+  g.push({ hq: 1, prims: plates, zones: [zoneOf(plates.slice(0, half), .028, .03), zoneOf(plates.slice(half), .026, .03)], mat: { kind: 'skin', col: shade(bel, .86), belly: shade(bel, .7), b0: -.2, b1: .7, bump: .1, rough: .3, coat: .6 } });
+  /* 白い たてがみ（頭から しっぽの 先まで）・しっぽの ふさ・あごひげ */
+  const dp = [hw([-.7, .45, 0])], dr = [.085]; for (let i = 2; i < FM.length - 2; i += 3) { const f = FM[i]; dp.push(add(f.p, mul(f.V, -f.r * .92))); dr.push(Math.max(.03, .1 - i * .0013)); }
+  const mane = place(chain(dp, dr, .05), W0), n3 = Math.ceil(mane.length / 3), tip = PT[10].slice(0, 3), tuft = place([e(add(tip, [-.02, .1, 0]), [.1, .2, .09], { k: .06 }), e(add(tip, [.06, .34, 0]), [.07, .15, .06], { k: .05 })], W0), beard = place([e([.62, -.66 - H.jaw, 0], [.15, .22, .13], { k: .05 })], Fh);
+  const mz = [zoneOf(mane.slice(0, n3), .034, .03), zoneOf(mane.slice(n3, 2 * n3), .034, .03), zoneOf(mane.slice(2 * n3), .032, .03), zoneOf(tuft, .03, .03), zoneOf(beard, .022, .02)];
+  g.push({ hq: 1, zones: mz.map(z => ({ ...z, h: z.h * 1.25 })), furZones: mz.map(z => ({ ...z, h: z.h * 1.6 })), prims: [...mane, ...tuft, ...beard], mat: { kind: 'fur', col: mn, belly: mixc(mn, col, .35), b0: -.4, b1: .5 }, fur: { len: .19, layers: 6, gravity: .03, comb: .45, under: .62, flow: () => [-.85, .35, 0] } });
+  ryuFace(ex, eyes, Fh, H, R, { eye: o.eye || '#ffe14d', lid: shade(col, .7), whiskC: mn, glow: .35 });
+  if (orbC) ex.push({ t: 'lamp', p: orbC, col: o.orb || '#7af0ff', r: .15 });
+  ex.push({ t: 'cloud', p: [-.5, .42, 0], s: 2.0 }, { t: 'cloud', p: [.9, .3, .3], s: 1.0 });
+  const top = hw(H.top);
+  return { groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .025, core: 1.2, breathe: .01, bob: .05 },
+    anchors: { top, topR: R * .8, neck: [1.0, 1.98, .1], neckR: .27, neckAxis: [.5, .8, 0], scarfTail: [1.1, 1.8, .3], cape: { flat: 1, p: [.3, 1.86, .4], w: 1.1, h: .7, r: .29, dy: .2, sag: -.02, flare: .1, clasp: [.52, 1.8, .34], claspR: .05 }, back: [-.2, 1.9, .3], h: top[1] + .45, snout: hw(H.snout), tail: tip, hp: hc, hs: 1, R, hand: orbC || hc } };
+}
+
+/* =====================================================================
+   リヴァイアサン：海で いちばん 大きな かいぶつ。水から 出たり 入ったり する 太い 体。
+   特徴 ①たての ように かたい うろこ（せなかに ならぶ 大きな 板） ②大きく あけた 口と 歯 ③水色の ひれ・しおふき
+   ===================================================================== */
+export function leviathanH(o) {
+  const s = (o.k || 1.2) * 1.0, col = o.c || '#2a5a9a', colD = o.pc || '#0e2248', bel = o.l || '#c8ecff', fin = o.fin || '#3ac8e8';
+  const B = [], ex = [], eyes = [];
+  /* 水めん＝y 0。首を 高く 出し、体は 3つの 山に なって 水から 出る */
+  const PT = [[1.3, 1.25, .0, .3], [1.08, .62, .06, .37], [.72, -.25, .12, .42], [.12, .52, .2, .44], [-.5, -.32, .1, .43], [-1.12, .46, -.12, .39], [-1.72, -.3, -.2, .3], [-2.2, .3, -.1, .2], [-2.52, .82, .02, .11]];
+  const L = crLine(PT, 6), FM = pathFrames(L), tube = place(chain(L.map(p => p.slice(0, 3)), L.map(p => p[3]), .12), W0);
+  const R = .47, hc = [1.62, 1.52, .04], Fh = FR(hc, rot(o.turn ?? .42, -.06, .04), R), H = headRyu({ jaw: .24, eyeR: .24 }), headW = place(H.prims, Fh), hw = p => toW(Fh, p);
+  B.push(...tube, ...place([c(PT[0].slice(0, 3), toW(Fh, [-.5, -.1, 0]), .3, .34, { k: .14 }), e([-.62, .0, .86], [.4, .34, .1], { m: 1, k: .05, rot: [.8, .2, 0] })], W0).slice(0, 1), ...headW, ...place([e([-.6, .1, .9], [.44, .36, .12], { m: 1, k: .05, rot: [1.0, .3, 0] })], Fh));
+  const zones = [zoneOf(tube, .044, .04), zoneOf(headW, .02, .06)];
+  const paint = [{ c: shade(col, .7), top: 1, n0: .2, n1: .95, k: .5 }]; ryuFacePaint(paint, Fh, H, R, col, bel);
+  for (const sg of [1, -1]) paint.push({ c: fin, p: hw([-.6, .1, sg * 1.0]), r: R * .5, f: .6, k: .8 });
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'scale', col, belly: mixc(col, bel, .55), b0: .2, b1: .8, pat: 'scutes', pc: colD, ps: .9, pk: .45, paint, bump: .34, uvS: .8, metal: .25, rough: .3, coat: .8 } }];
+  /* おなかの 板（うすい 水色）と、せなかの たての ような うろこ（こい 青） */
+  const plates = bellyPlates(L, { down: 1, off: 1.0, minR: .1 }), h1 = Math.floor(plates.length / 2);
+  g.push({ hq: 1, prims: plates, zones: [zoneOf(plates.slice(0, h1), .032, .03), zoneOf(plates.slice(h1), .03, .03)], mat: { kind: 'skin', col: shade(bel, .84), belly: shade(bel, .68), b0: -.2, b1: .7, bump: .1, rough: .28, coat: .7 } });
+  const sh = []; let acc = 0, nx = .2;
+  for (let i = 4; i < FM.length - 6; i++) { const f = FM[i]; acc += vlen(sub(f.p, FM[i - 1].p)); if (acc < nx) continue; nx = acc + f.r * .62; const D = mul(f.V, -1); for (const zs of [-.5, 0, .5]) { const n = norm(add(D, mul(f.Z, zs * 1.1))), q = add(f.p, mul(n, f.r * .97)); sh.push(...place([e([0, 0, 0], [f.r * .42, f.r * .13, f.r * .3], { k: .012 })], { o: add(q, mul(f.T, -f.r * .12)), M: [norm(add(f.T, mul(n, -.28))), norm(add(n, mul(f.T, .28))), cross(f.T, n)], s: 1 })); } }
+  const s1 = Math.floor(sh.length / 3);
+  g.push({ hq: 1, prims: sh, zones: [zoneOf(sh.slice(0, s1), .03, .03), zoneOf(sh.slice(s1, 2 * s1), .03, .03), zoneOf(sh.slice(2 * s1), .028, .03)], mat: { kind: 'scale', col: shade(col, .8), belly: mixc(col, fin, .5), b0: -.5, b1: .3, bump: .2, uvS: 1.2, metal: .35, rough: .28, coat: .9, paint: [{ c: mixc(col, fin, .6), top: 1, n0: .55, n1: 1, k: .45 }] } });
+  /* せなかの ひれ（水色の とげ）・しっぽの ひれ・歯 */
+  for (let i = 6; i < FM.length - 3; i += 4) { const f = FM[i], D = mul(f.V, -1), Ln = Math.min(.42, .12 + f.r * .7); ex.push({ t: 'claw', p: add(f.p, mul(D, f.r * .95)), d: norm(add(D, mul(f.T, .55))), c: f.T, len: Ln, r: Ln * .3, curve: .25, tip: .15, col: fin, rough: .3 }); }
+  ex.push({ t: 'fluke', p: PT[8].slice(0, 3), s: .8, col: fin, up: 1 });
+  for (let i = 0; i < 6; i++) for (const sg of [1, -1]) { const a = .25 + i * .2, up = hw([.85 + .5 * Math.cos(a), -.3, sg * .44 * Math.sin(a)]), lo = hw([.8 + .5 * Math.cos(a), -.44 - H.jaw * (1.0 + .5 * Math.cos(a)), sg * .4 * Math.sin(a)]); ex.push({ t: 'claw', p: up, d: dirW(Fh, [.05, -1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * (i === 1 ? .26 : .14), r: R * .055, curve: .15, tip: .3, col: '#fffaf0', rough: .35 }); if (i % 2) ex.push({ t: 'claw', p: lo, d: dirW(Fh, [.05, 1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * .14, r: R * .05, curve: .1, tip: .3, col: '#fffaf0', rough: .35 }); }
+  g.push({ hq: 1, resK: .5, prims: place([e([.8, -.5 - H.jaw * 1.0, 0], [.42, .07, .28], { k: .05, rot: [0, -H.jaw * .9, 0] })], Fh), mat: { kind: 'skin', col: '#c8485c', belly: '#c8485c', bump: .1 } });
+  ryuFace(ex, eyes, Fh, H, R, { eye: o.eye || '#ffe14d', lid: shade(col, .7), whiskC: bel, whisk: .7, glow: .4, plainHorn: 1, hornL: 1.15, horn: o.hornCol || '#e8f4ff', fang: 0.01, tilt: .22, openU: .74 });
+  const top = hw(H.top);
+  return { groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .02, core: 1.4, breathe: .01, wave: .02 }, water: true, waterY: 0,
+    anchors: { top, topR: R * .8, neck: [1.14, .8, .05], neckR: .4, neckAxis: [.3, .95, 0], scarfTail: [1.3, .7, .3], back: [.12, .98, .2], h: top[1] + .5, snout: hw(H.snout), tail: PT[8].slice(0, 3), hp: hc, hs: 1, R } };
+}
+
+/* =====================================================================
+   ヤマタノオロチ：8つの 頭と 8つの おを もつ 大ヘビ。
+   特徴 ①高さの ちがう 8本の 首が おうぎの ように 広がる ②赤い おなか・赤く 光る 目 ③せなかの こけと 木、おの 先から のぞく つるぎ
+   ===================================================================== */
+export function orochiH(o) {
+  const s = (o.k || 1.1) * 1.0, col = o.c || '#2a6a4a', colD = o.pc || '#143a26', bel = o.l || '#c8402a', NH = 8;
+  const B = [], ex = [], eyes = [], zones = [], plates = [], pz = [], paint = [{ c: shade(col, .7), top: 1, n0: .3, n1: .95, k: .45 }, { c: '#3a8a4a', top: 1, n0: .75, n1: 1, k: .5, noise: 5 }, { c: shade(bel, .8), under: 1, n0: .15, n1: .7, k: .9 }];
+  const body = place([e([-.3, .62, 0], [1.25, .6, 1.0], { k: .3 }), e([.4, .7, 0], [.7, .52, .92], { k: .3 }), e([-.2, .3, 0], [1.2, .34, .95], { k: .2 })], W0);
+  B.push(...body); const necks = [], tails = [...body];
+  let topA = [0, 0, 0], hp0 = null;
+  for (let i = 0; i < NH; i++) {
+    const t = i / (NH - 1) - .5, z = t * 2.4, hi = (i % 2 ? 2.85 : 2.05) + (1 - Math.abs(t) * 2) * .4, fx = (i % 2 ? 1.0 : 1.7) - Math.abs(t) * .5;
+    const L = crLine([[fx + .22, hi, z * 1.05, .15], [fx * .78, hi * .93, z, .17], [.78, hi * .56, z * .76, .22], [.5, .8, z * .42, .28]], 4), tube = place(chain(L.map(p => p.slice(0, 3)), L.map(p => p[3]), .1), W0);
+    const R = .25 * (i % 2 ? 1.06 : 1), hc = add(L[0].slice(0, 3), [.2, .05, 0]), Fh = FR(hc, rot(t * 1.0 + .12, i % 2 ? -.02 : -.26, 0), R), H = headRyu({ jaw: i % 3 === 0 ? .3 : i % 3 === 1 ? .1 : .2, eyeR: .27 }), headW = place(H.prims, Fh);
+    B.push(...tube, ...place([c(L[0].slice(0, 3), toW(Fh, [-.5, -.1, 0]), .15, .17, { k: .1 })], W0), ...headW);
+    necks.push(...tube); zones.push(zoneOf(headW, .03, .03));
+    ryuFacePaint(paint, Fh, H, R, col, mixc(col, '#d8e8a0', .6));
+    ryuFace(ex, eyes, Fh, H, R, { eye: o.eye || '#ff3a2a', sclera: '#ffe9d8', rim: '#5a0a08', glow: .55, lid: shade(col, .6), whisk: 0, plainHorn: 1, hornL: .62, horn: '#e8d8a0', tilt: .26, openU: .72, fang: 1.5 });
+    const pl = bellyPlates(L, { off: 1.0, minR: .1, sp: .5, thick: .26, ex, spikeFrom: 2, spikeCol: '#c8d878', every: 2, spikeK: .9 }); plates.push(...pl);
+    const top = toW(Fh, H.top); if (top[1] > topA[1]) { topA = top; hp0 = { hc, R, sn: toW(Fh, H.snout) }; }
+  }
+  /* 8本の お：後ろへ 広がり、先が はね上がる。まん中の おの 先に つるぎ */
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7 - .5, z = t * 2.0, L = crLine([[-1.2, .6, z * .5, .26], [-1.9, .42, z, .2], [-2.5, .5 + .25 * Math.cos(i * 2), z * 1.28, .13], [-3.0, .95 + .22 * Math.sin(i * 3), z * 1.34, .05]], 3), tube = place(chain(L.map(p => p.slice(0, 3)), L.map(p => p[3]), .1), W0);
+    B.push(...tube); tails.push(...tube);
+    if (i === 4) { const e0 = L[L.length - 1].slice(0, 3), d = norm([-.5, .85, .1]); ex.push({ t: 'claw', p: add(e0, mul(d, -.05)), d, c: [0, 0, 1], len: .62, r: .05, curve: 0, tip: .08, col: '#e8f0f6', rough: .15 }, { t: 'ball', p: add(e0, mul(d, .02)), r: .07, col: '#ffd34d', mat: 'metal' }); }
+  }
+  zones.unshift(zoneOf(tails, .075, .04), zoneOf(necks, .058, .04));
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'scale', col, belly: mixc(col, bel, .5), b0: -.3, b1: .1, pat: 'mottle', pc: colD, ps: .7, pk: .5, paint, bump: .32, uvS: 1.0, metal: .15, rough: .4, coat: .5 } }];
+  g.push({ hq: 1, prims: plates, zones: [zoneOf(plates, .05, .03)], mat: { kind: 'skin', col: shade(bel, .8), belly: shade(bel, .62), b0: -.2, b1: .7, bump: .1, rough: .32, coat: .6 } });
+  for (const [p, n] of [[[-.5, 1.22, .3], 4], [[-.9, 1.1, -.4], 3], [[-.1, 1.26, -.2], 3], [[-.6, 1.18, 0], 2]]) ex.push({ t: 'tuft', p, col: '#4a8a3a', n });
+  return { groups: g, eyes, extras: ex, lid: shade(col, .6), scale: s, anim: { sway: .028, core: 1.5, breathe: .01 },
+    anchors: { top: topA, topR: .2, neck: [.8, 1.5, 0], neckR: .3, back: [-.4, 1.25, 0], h: topA[1] + .35, snout: hp0.sn, hp: hp0.hc, hs: 1, R: hp0.R } };
+}
+
+/* =====================================================================
+   ゲンブ：北を まもる、ヘビが まきついた 大きな カメ。
+   特徴 ①山の ような こうら（1まい 1まいの 板と とげ） ②こうらに まきついて 首を 上げる ヘビ ③どっしりした 足と かしこい 顔
+   ===================================================================== */
+export function genbuH(o) {
+  const s = (o.k || 1.1) * (o.sz || 1.2) * .82, col = o.c || '#2a3a34', bel = o.l || '#6a8a7a', shC = o.d || '#1e2a2e', scC = o.sc || '#3a7a8a', snC = o.snake || '#3a8a5a';
+  const B = [], ex = [], eyes = [], C0 = [0, .78, 0], SR = [1.15, .66, .98];
+  const onShell = (th, ph, k = 1) => [C0[0] + SR[0] * Math.cos(ph) * Math.cos(th) * k, C0[1] + SR[1] * Math.sin(ph) * k, C0[2] + SR[2] * Math.cos(ph) * Math.sin(th) * k], nrm = (th, ph) => norm([Math.cos(ph) * Math.cos(th) / SR[0], Math.sin(ph) / SR[1], Math.cos(ph) * Math.sin(th) / SR[2]]);
+  /* 体（こうらの 下）・首・足・しっぽ */
+  const neck = crLine([[1.86, 1.0, 0, .2], [1.5, .84, 0, .24], [1.05, .62, 0, .3]], 3), body = place([e([0, .5, 0], [1.05, .34, .86], { k: .15 }), ...chain(neck.map(p => p.slice(0, 3)), neck.map(p => p[3]), .12), ...chain([[-1.0, .5, 0], [-1.45, .36, .06], [-1.72, .3, .14]], [.2, .12, .05], .1)], W0);
+  const R = .3, hc = [2.08, 1.1, .03], Fh = FR(hc, rot(o.turn ?? .4, .05, .04), R), HP = [];
+  HP.push(e([-.1, .1, 0], [.9, .74, .82], { k: .2 }), e([.5, .0, 0], [.6, .46, .6], { k: .18 }), e([.98, -.06, 0], [.26, .26, .34], { k: .08 }), c([1.1, -.06, 0], [1.26, -.3, 0], .16, .06, { k: .06 }),      // くちばし（先が 下へ まがる）
+    e([.5, -.52, 0], [.56, .13, .46], { k: .08, rot: [0, -.08, 0] }), e([.4, .46, .44], [.36, .14, .28], { m: 1, k: .07, rot: [-.3, 0, -.1] }), e([1.16, .1, .12], [.04, .035, .04], { m: 1, sub: 1, k: .02 }),
+    e([.72, -.36, 0], [.56, .035, .5], { sub: 1, k: .03 }), c([.2, -.36, .44], [.04, -.2, .5], .05, .035, { m: 1, sub: 1, k: .03 }), e([.5, .2, .52], [.25, .24, .25], { m: 1, sub: 1, k: .06 }));
+  const headW = place(HP, Fh), hw = p => toW(Fh, p), legs = [], zones = [];
+  for (const [x, z, yw] of [[.78, .78, .5], [.78, -.78, -.5], [-.72, .78, 2.5], [-.72, -.78, -2.5]]) { const sg = Math.sign(z), G = [x + Math.cos(yw) * .32, 0, z + Math.sin(yw) * .2], K = [x + Math.cos(yw) * .2, .3, z + sg * .12];
+    const lp = place([...chain([[x * .86, .5, z * .8], K, add(G, [-Math.cos(yw) * .06, .14, 0])], [.27, .23, .2], .1), e(add(G, [0, .1, 0]), [.24, .12, .23], { k: .06 })], W0); legs.push(...lp); zones.push(zoneOf(lp, .036, .03));
+    for (const a of [-.6, -.2, .2, .6]) ex.push({ t: 'claw', p: [G[0] + Math.cos(yw + a) * .2, .07, G[2] + Math.sin(yw + a) * .2], d: norm([Math.cos(yw + a), -.25, Math.sin(yw + a)]), c: [0, -1, 0], len: .13, r: .045, curve: .3, tip: .4, col: '#d8d2c0' }); }
+  B.push(...body, ...legs, ...headW); zones.push(zoneOf(body, .05, .04), zoneOf(headW, .0165, .04));
+  const paint = [{ c: shade(col, .7), top: 1, n0: .2, n1: .95, k: .4 }, { c: mixc(col, bel, .8), p: hw([.9, -.4, 0]), r: R * .9, f: .7, k: .7 }, { c: '#4a2a2a', fn: (x, y, z) => { const l = toL(Fh, [x, y, z]); return vlen(l) < 1.8 ? sstep(1, .8, Math.hypot((l[0] - .72) / .56, (l[1] + .36) / .05, l[2] / .5)) : 0; }, k: 1 }];
+  for (const sg of [1, -1]) paint.push({ c: shade(col, .5), p: hw([.5, .2, sg * .5]), r: R * .36, f: .5, k: .8 }, { c: mixc(col, '#ff9a9a', .4), p: hw([.1, -.2, sg * .66]), r: R * .3, f: .8, k: .45 });
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'scale', col, belly: mixc(col, bel, .6), b0: -.3, b1: .1, pat: 'scutes', pc: shade(col, .6), ps: 1.2, pk: .4, paint: [...paint, { c: mixc(col, bel, .7), under: 1, n0: .2, n1: .7, k: .7 }], bump: .4, uvS: 1.0, rough: .5 } }];
+  /* こうら：ドームの 上に 六角の 板（まん中 1・内がわ 6・外がわ 10）、ふちの 板、とげ */
+  const SH = place([e(C0, SR, { k: .1 }), e([0, .56, 0], [1.24, .2, 1.06], { k: .08 })], W0), sc = [];
+  const scute = (th, ph, r, h) => { const p = onShell(th, ph, 1.0), n = nrm(th, ph), F = frameN(p, n, [1, 0, 0]); sc.push({ p, n, r }); SH.push(...place([e([0, 0, 0], [r, r * .95, h], { k: .03 })], F)); };
+  scute(0, Math.PI / 2, .3, .12); for (let i = 0; i < 6; i++) scute(i / 6 * Math.PI * 2 + .2, .98, .29, .11); for (let i = 0; i < 10; i++) scute(i / 10 * Math.PI * 2, .42, .27, .1);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; SH.push(...place([e([Math.cos(a) * 1.2, .56, Math.sin(a) * 1.02], [.17, .09, .14], { k: .04, rot: [-a, 0, 0] })], W0)); }
+  for (const q of sc.slice(0, 7)) ex.push({ t: 'claw', p: add(q.p, mul(q.n, .08)), d: norm(add(q.n, [-.25, 0, 0])), c: [-1, 0, 0], len: .22, r: .075, curve: .15, tip: .2, col: o.spikes || '#4a6a7a', rough: .4 });
+  g.push({ hq: 1, prims: SH, zones: [zoneOf(SH, .034, .03)], mat: { kind: 'shell', col: shC, belly: shade(shC, .8), b0: -.3, b1: .1, bump: .5, uvS: 1.4, rough: .42, coat: .5, paint: [{ c: scC, fn: (x, y, z, nx, ny, nz) => { let m = 9; for (const q of sc) m = Math.min(m, Math.abs(Math.hypot(x - q.p[0], y - q.p[1], z - q.p[2]) / q.r - .93)); return sstep(.2, .04, m); }, k: .75 }, { c: mixc(shC, scC, .5), top: 1, n0: .6, n1: 1, k: .35 }] } });
+  /* ヘビ：しっぽの ほうから こうらを ななめに こえ、前で 首を 上げて カメの 顔を 見る */
+  const SP = [[-1.5, .42, -.5, .05], onShell(3.6, .25, 1.12).concat(.1), onShell(2.6, .75, 1.16).concat(.13), onShell(1.5, 1.2, 1.2).concat(.14), onShell(.5, .85, 1.17).concat(.14), onShell(-.4, .3, 1.14).concat(.14), [1.18, .9, -.86, .13], [1.3, 1.5, -.7, .12], [1.5, 1.92, -.42, .11]].reverse();
+  const SL = crLine(SP, 5), st = place(chain(SL.map(p => p.slice(0, 3)), SL.map(p => p[3]), .08), W0), R2 = .2, sh0 = SL[0].slice(0, 3), Fs = FR(add(sh0, [.2, .04, .1]), rot(.5, -.5, .1), R2), H2 = headRyu({ jaw: .12, eyeR: .27 }), sW = place(H2.prims, Fs);
+  const sPaint = [{ c: shade(snC, .7), top: 1, n0: .3, n1: .95, k: .4 }]; ryuFacePaint(sPaint, Fs, H2, R2, snC, mixc(snC, '#e8f0c0', .6));
+  g.push({ hq: 1, prims: [...st, ...place([c(sh0, toW(Fs, [-.5, -.1, 0]), .11, .13, { k: .08 })], W0), ...sW], zones: [zoneOf(st, .034, .03), zoneOf(sW, .0165, .03)], mat: { kind: 'scale', col: snC, belly: mixc(snC, '#e8f0c0', .6), b0: -.3, b1: .1, pat: 'bands', pc: shade(snC, .55), ps: 1.6, pk: .5, paint: [...sPaint, { c: mixc(snC, '#e8f0c0', .7), under: 1, n0: .2, n1: .7, k: .8 }], bump: .3, uvS: 1.3, rough: .35, coat: .6 } });
+  ryuFace(ex, eyes, Fs, H2, R2, { eye: '#ffd23a', lid: shade(snC, .7), whisk: 0, plainHorn: 1, hornL: .01, glow: .3, fang: 1.4, tilt: .2 });
+  ex.push({ t: 'tongue', p: toW(Fs, H2.snout), len: .16 });
+  for (const sg of [1, -1]) eyes.push({ hq: 1, p: hw([.5, .2, sg * .52]), r: R * .245, dir: dirW(Fh, [1, .05, sg * .45]), iris: o.eye || '#8fe8ff', ir: 66, pr: .42, sclera: '#f2ffff', rim: '#0a3a4a', glow: .4, halo: 2.2, lid: shade(col, .7), openU: .68, openL: .5, tilt: sg * .12, blink: sg > 0 ? 0 : .03 });
+  const top = [0, C0[1] + SR[1] + .12, 0];
+  return { groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .012, core: 1.8, breathe: .012 },
+    anchors: { top: hw([-.1, .86, 0]), topR: R * .8, neck: [1.5, .86, 0], neckR: .27, neckAxis: [.9, .35, 0], scarfTail: [1.5, .6, .2], back: top, h: 2.2, snout: hw([1.26, -.2, 0]), hp: hc, hs: 1, R } };
+}
+
+/* 羽の かさなり（うろこ形の 羽を 輪に ならべる）：線 pts（[x,y,z,r]）に そって、首や むねを 羽で おおう */
+function featherRings(pts, q = {}) {
+  const out = [], n = q.n || 6; let acc = 0, nextAt = 0, row = 0;
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], T = norm(sub(b.slice(0, 3), a.slice(0, 3))); acc += vlen(sub(b.slice(0, 3), a.slice(0, 3))); if (acc < nextAt) continue; const r = b[3]; nextAt = acc + r * (q.gap || .62); row++;
+    let U = cross(T, [0, 0, 1]); if (vlen(U) < 1e-3) U = [1, 0, 0]; U = norm(U); const V = cross(T, U);
+    for (let k = 0; k < n; k++) { const an = (k + (row % 2) * .5) / n * Math.PI * 2, N0 = add(mul(U, Math.cos(an)), mul(V, Math.sin(an))), p = add(b.slice(0, 3), mul(N0, r * .86)); out.push(...place([e([0, 0, 0], [r * .62, r * .2, r * (q.w || .5)], { k: .015 })], { o: add(p, mul(T, r * .1)), M: [norm(add(T, mul(N0, .3))), norm(add(N0, mul(T, -.3))), cross(T, N0)], s: 1 })); } }
+  return out;
+}
+/* =====================================================================
+   スザク：南を まもる 赤い 鳥。ほのおを まとって とぶ。
+   特徴 ①大きく 広げた ほのお色の つばさ ②目玉もようの 長い お（クジャクの ように 広がる） ③金色の かんむり羽と かぎ形の くちばし
+   ===================================================================== */
+export function suzakuH(o) {
+  const S = (o.sz || 1.2), s = (o.k || 1) * S * .95, col = o.c || '#e8283a', bel = o.l || '#ffb020', gold = o.crest || '#ffd45a';
+  const B = [], ex = [], eyes = [];
+  const NK = crLine([[.86, 2.3, 0, .1], [.66, 2.08, 0, .11], [.64, 1.78, 0, .13], [.42, 1.5, 0, .17]], 4), body = place([e([0, 1.4, 0], [.56, .36, .34], { k: .16, rot: [0, .12, 0] }), e([.3, 1.36, 0], [.3, .3, .28], { k: .14 }), e([-.42, 1.38, 0], [.3, .22, .22], { k: .12 }), ...chain(NK.map(p => p.slice(0, 3)), NK.map(p => p[3]), .1)], W0);
+  const R = .2, hc = [.98, 2.36, .03], Fh = FR(hc, rot(o.turn ?? .45, -.02, .04), R), HP = [e([-.1, .08, 0], [.95, .88, .86], { k: .2 }), e([.3, .4, 0], [.56, .3, .56], { k: .16 }), e([.5, -.1, 0], [.5, .4, .5], { k: .16 }), e([.42, .46, .4], [.34, .12, .26], { m: 1, k: .07, rot: [-.35, 0, -.22] }), e([.1, -.26, .56], [.4, .36, .26], { m: 1, k: .14 }), e([.52, .2, .5], [.26, .25, .26], { m: 1, sub: 1, k: .06 })];
+  const headW = place(HP, Fh), hw = p => toW(Fh, p), fr = featherRings(NK.slice(2), { n: 7 }), ch = featherRings([[.62, 1.42, 0, .3], [.48, 1.3, 0, .34], [.3, 1.2, 0, .36], [.1, 1.16, 0, .36]], { n: 9, gap: .5 });
+  B.push(...body, ...headW, ...fr, ...ch);
+  const zones = [zoneOf(body, .034, .04), zoneOf([...fr, ...ch], .0215, .03), zoneOf(headW, .0125, .03)];
+  const paint = [{ c: shade(col, .72), top: 1, n0: .3, n1: .95, k: .4 }, { c: bel, under: 1, n0: .1, n1: .7, k: .85 }, { c: mixc(col, bel, .6), p: [.5, 1.3, 0], r: .4, f: .7, k: .6 }, { c: gold, p: hw([.5, -.05, 0]), r: R * .6, f: .6, k: .6 }];
+  for (const sg of [1, -1]) paint.push({ c: '#ffffff', p: hw([.52, .2, sg * .5]), r: R * .46, f: .5, k: .5 }, { c: shade(col, .5), p: hw([.52, .2, sg * .5]), r: R * .34, f: .4, k: .8 });
+  const g = [{ hq: 1, prims: B, zones, mat: { kind: 'feather', col, belly: mixc(col, bel, .4), b0: -.3, b1: .1, paint }, fur: { len: .03, layers: 4, gravity: .004, comb: .7, under: .85, flow: () => [-.8, -.5, 0] }, furZones: [zoneOf(body, .05, .04)] }];
+  /* くちばし（金色・先が かぎ形）と かんむり羽・長い お */
+  const bk = place([c([.62, -.02, 0], [1.34, -.1, 0], .34, .13, { k: .05 }), c([1.34, -.1, 0], [1.5, -.42, 0], .13, .03, { k: .04 }), c([.62, -.34, 0], [1.2, -.36, 0], .22, .08, { k: .04 }), e([.95, -.22, 0], [.5, .03, .3], { sub: 1, k: .02 }), e([.98, .08, .16], [.05, .04, .05], { m: 1, sub: 1, k: .02 })], Fh);
+  g.push({ hq: 1, prims: bk, zones: [zoneOf(bk, .011, .02)], mat: { kind: 'skin', col: shade(o.billC || gold, .85), belly: shade(o.billC || gold, .6), b0: -.2, b1: .7, bump: .05, rough: .25, coat: .9 } });
+  for (let i = 0; i < 5; i++) { const a = (i / 4 - .5) * 1.3, p0 = hw([-.2, .86, Math.sin(a) * .3]), p1 = hw([-.5, 2.0, Math.sin(a) * 1.3]), p2 = hw([-1.0 + Math.abs(a) * .3, 2.9 - Math.abs(a) * .5, Math.sin(a) * 2.0]); ex.push({ t: 'horn', pts: [p0, p1, p2], r0: .026, r1: .01, col: gold }, { t: 'ball', p: p2, r: .035, col: col }); }
+  ex.push({ t: 'fan', p: [-.62, 1.42, 0], s: 1.7 * S, col: o.tailC || '#ff7a1a', n: 11, eye: o.fanEye || '#ffe14d', up: 1 });
+  for (const [z, len] of [[0, 2.5], [.36, 2.1], [-.36, 2.1]]) { const pts = [[-.6, 1.36, z * .3], [-1.2, 1.2, z], [-1.2 - len * .5, 1.0 + Math.abs(z) * .3, z * 1.6], [-1.2 - len, 1.26, z * 2.0]]; ex.push({ t: 'horn', pts, r0: .04, r1: .012, col: bel }, { t: 'ball', p: pts[3], r: .07, col: gold }, { t: 'ball', p: add(pts[3], [.01, 0, 0]), r: .04, col: '#2a6ad8' }); }
+  for (const sg of [1, -1]) eyes.push({ hq: 1, p: hw([.52, .2, sg * .5]), r: R * .25, dir: dirW(Fh, [1, .04, sg * .5]), iris: o.eye || '#ffe14d', ir: 66, pr: .42, sclera: '#fff6dc', rim: '#5a1a08', glow: .35, halo: 2.2, lid: shade(col, .7), openU: .74, openL: .52, tilt: -sg * .2, blink: sg > 0 ? 0 : .03 });
+  ex.push({ t: 'wing', kind: 'feather', root: [-.02, 1.6, .22], span: (o.span || 1.3) * 1.55, col: o.wc || col, col2: o.wc2 || gold, m: 1, dih: o.dih ?? .5, hue: [.0, .14] });
+  if (o.flame) ex.push({ t: 'flame', p: [-.1, 1.5, 0], s: 1.2 * S, col: '#ff8a2a', body: 1 });
+  const top = hw([-.1, .98, 0]);
+  return { groups: g, eyes, extras: ex, lid: shade(col, .7), scale: s, anim: { sway: .02, core: 2, bob: .1, breathe: .01, flap: 1 },
+    anchors: { top, topR: R * .9, neck: [.65, 1.9, 0], neckR: .15, neckAxis: [.0, 1, 0], scarfTail: [.72, 1.72, .12], back: [-.2, 1.76, 0], h: top[1] + .7, snout: hw([1.5, -.3, 0]), hp: hc, hs: 1, R } };
+}
+
+/* =====================================================================
+   ガルーダ：金色に かがやく 鳥の 王。人の 体に ワシの 顔と つばさ。
+   特徴 ①空を おおう ほどの 大きな つばさ（赤から 金へ） ②かんむり・首かざり・うでわ（王さまの かざり） ③むねを おおう 羽の かさなりと 広がる お
+   もとの 2本足の 体（関節の ある うで・足・手・かぎづめ）に、羽・つばさ・かざりを 足す
+   ===================================================================== */
+export function garudaH(o) {
+  const sp = biped(Object.assign({}, o, { span: 0, wings: null, face: undefined })), an = sp.anchors, shY = an.shY, hipY = an.hipY, sz = an.sz || .26, gold = '#ffd34d', red = o.wc2 || '#e8283a';
+  const G0 = sp.groups[0], fr = featherRings([[.03, shY + .02, 0, sz * .86], [.05, shY - .16, 0, sz * .98], [.05, shY - .34, 0, sz * .94], [.04, shY - .5, 0, sz * .84]], { n: 10, gap: .42, w: .42 });
+  G0.prims.push(...fr); G0.zones = [...(G0.zones || []), zoneOf(fr, .022, .03)];
+  G0.mat.paint = [...(G0.mat.paint || []), { c: o.chestC || '#ffb020', fn: (x, y, z, nx) => sstep(.1, .5, nx) * sstep(shY - .62, shY - .5, y) * sstep(shY + .1, shY - .02, y) * sstep(sz * 1.05, sz * .7, Math.abs(z)), k: .8 }];
+  /* 金色の かぎ形の くちばし（顔の 向きは 目の 位置から もとめる） */
+  { const E2 = sp.eyes.filter(q => q.p), e1 = E2[0].p, e2 = E2.length > 1 ? E2[1].p : [e1[0], e1[1], -e1[2]], hp = an.hp, mid = lerp(e1, e2, .5); let side = norm(sub(e1, e2)); if (side[2] < 0) side = mul(side, -1);
+    let fw = sub(mid, hp); fw = norm(sub(fw, mul(side, dot(fw, side)))); fw = norm([fw[0], fw[1] * .3, fw[2]]); const up = cross(side, fw), R = vlen(sub(e1, hp)) * 1.12, Fb = { o: hp, M: [fw, up, side], s: R };
+    const bk = place([c([.74, -.16, 0], [1.42, -.24, 0], .36, .13, { k: .05 }), c([1.42, -.24, 0], [1.56, -.56, 0], .13, .03, { k: .04 }), c([.74, -.46, 0], [1.26, -.5, 0], .22, .08, { k: .04 }), e([1.02, -.36, 0], [.5, .028, .3], { sub: 1, k: .02 }), e([1.04, -.06, .17], [.05, .04, .05], { m: 1, sub: 1, k: .02 })], Fb);
+    sp.groups.push({ hq: 1, prims: bk, zones: [zoneOf(bk, .012, .02)], mat: { kind: 'skin', col: shade(o.beak || gold, .85), belly: shade(o.beak || gold, .6), b0: -.2, b1: .7, bump: .05, rough: .25, coat: .9 } }); an.snout = toW(Fb, [1.56, -.4, 0]); }
+  sp.extras = sp.extras.filter(x => x.t !== 'wing' && x.t !== 'beak');
+  sp.extras.push({ t: 'wing', kind: 'feather', root: [-.16, shY - .02, .12], span: 1.75, col: o.wc || '#ffb020', col2: red, m: 1, dih: o.dih ?? .8, rz: -.25, hue: [.13, .0] });
+  sp.extras.push({ t: 'fan', p: [-.2, hipY + .02, 0], s: 1.15, col: red, n: 9, eye: gold, up: 1 });
+  /* 王さまの かざり：首かざり・むねの ほうせき・うでわ・光の 輪 */
+  sp.extras.push({ t: 'ring', p: [.02, shY + .03, 0], r: sz * .62, tube: .022, col: gold, flat: 1, mat: 'metal' }, { t: 'ball', p: [sz * .78, shY - .1, 0], r: .05, col: '#3ac8ff' }, { t: 'ring', p: [sz * .76, shY - .1, 0], r: .062, tube: .012, col: gold, mat: 'metal' });
+  for (const sg of [1, -1]) sp.extras.push({ t: 'ring', p: [.0, shY - .2, sg * (sz + .12)], r: .095, tube: .02, col: gold, flat: 1, mat: 'metal' });
+  sp.extras.push({ t: 'ring', p: [-.12, an.top[1] + .12, 0], r: .34, tube: .014, col: '#ffe9a0', glow: 1 }, { t: 'sparks', p: [0, shY, 0], col: '#ffe9a0', n: 14, spread: 1.3 });
+  an.h = Math.max(an.h, an.top[1] + .55);
+  return sp;
 }
