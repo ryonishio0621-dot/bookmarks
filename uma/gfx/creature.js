@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=73d0f6c7';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=73d0f6c7';
-import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=73d0f6c7';
-import { REG, regReset, shade, sstep } from './creutil.js?v=73d0f6c7';
-import { quad, biped, ape } from './crea.js?v=73d0f6c7';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=73d0f6c7';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=73d0f6c7';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=73d0f6c7';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=5bcd6656';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=5bcd6656';
+import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=5bcd6656';
+import { LG } from './crel.js?v=5bcd6656';
+import { REG, regReset, shade, sstep } from './creutil.js?v=5bcd6656';
+import { quad, biped, ape } from './crea.js?v=5bcd6656';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=5bcd6656';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=5bcd6656';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=5bcd6656';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
@@ -101,7 +102,7 @@ function mergeClaws(list){let nv=0,ni=0;for(const g of list){nv+=g.attributes.po
   if(g.index){const a=g.index.array;for(let k=0;k<a.length;k++)I[io+k]=a[k]+vo;io+=a.length}else{for(let k=0;k<p.count;k++)I[io+k]=vo+k;io+=p.count}vo+=p.count;g.dispose()}
  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setIndex(new THREE.BufferAttribute(I,1));return out}
 export function buildCreature(uma,opt={}){
- const build=(uma.tp==='ape'&&apeH)||(uma.o&&uma.o.hq&&AH[uma.tp])||A[uma.tp]||A.quad;let hsh=0;for(const ch of String(uma.id||''))hsh=(hsh*31+ch.charCodeAt(0))>>>0;const rnd=(i)=>{let x=(hsh^(i*0x9e3779b9))>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};const o=Object.assign({rnd},uma.o||{});regReset();const spec=build(o);const AZ=spec.noZones?[]:REG.zones.slice(),AHD=REG.heads.slice(),AJ=REG.joints.slice(),APT=REG.paints.slice();
+ const build=(uma.tp==='ape'&&apeH)||(uma.o&&uma.o.hq&&(LG[uma.o.model]||AH[uma.tp]))||A[uma.tp]||A.quad;let hsh=0;for(const ch of String(uma.id||''))hsh=(hsh*31+ch.charCodeAt(0))>>>0;const rnd=(i)=>{let x=(hsh^(i*0x9e3779b9))>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};const o=Object.assign({rnd},uma.o||{});regReset();const spec=build(o);const AZ=spec.noZones?[]:REG.zones.slice(),AHD=REG.heads.slice(),AJ=REG.joints.slice(),APT=REG.paints.slice();
  /* 頭の 登ろくが ない 形（魚・鳥・ようかい など）は、目の まわりを 自動で 細かく する */
  if(!spec.noZones&&!AZ.some(z=>z.head)&&!spec.groups.some(G=>G.hq)){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];let rs=0,n=0;for(const e of spec.eyes){if(e.hq||e.old)continue;for(const sg of(e.m?[1,-1]:[1])){const q=[e.p[0],e.p[1],e.p[2]*sg],pad=e.r*3.4;for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],q[k]-pad);mx[k]=Math.max(mx[k],q[k]+pad)}rs+=e.r;n++}}
   if(n){const r=rs/n,h=Math.max(.0125,Math.min(.024,r*.32));if((mx[0]-mn[0])*(mx[1]-mn[1])*(mx[2]-mn[2])/h**3<8e5)AZ.push({min:mn,max:mx,h,head:1})}}
@@ -271,7 +272,7 @@ export function buildCreature(uma,opt={}){
     const mk=(c,w,h,op)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.flame(),color:c,transparent:true,opacity:op,depthWrite:false}));sp.center.set(.5,.16);sp.scale.set(S*w,S*h,1);sp.userData.w=S*w;sp.userData.h=S*h;return sp};
     if(x.body){G2.add(mk(fc,2.6,3.0,.3))}else{G2.add(mk(fc,.8,1.25,.9),mk(hot,.52,.86,.92),mk(core,.27,.46,.95));G2.children[1].position.y=S*.02;G2.children[2].position.y=S*.04}
     G2.position.set(p[0],p[1],p[2]);root.add(G2);const ph=p[0]*3+p[1]*5+p[2]*7;upd.push(t=>{G2.children.forEach((m,i)=>{const k=1+.14*Math.sin(t*9+i*2+ph);m.scale.set(m.userData.w*(1+.07*Math.sin(t*7+i+ph)),m.userData.h*k,1)})})}
-   else if(x.t==='cloud'){const S=x.s||1;const cm=new THREE.MeshStandardMaterial({color:'#f6f8fc',roughness:1,transparent:true,opacity:.92});for(const[dx,dy,dz,r]of[[0,0,0,.42],[.45,.05,.1,.34],[-.45,.02,-.1,.36],[.15,.12,-.35,.3],[-.15,.1,.36,.3],[.8,-.02,-.05,.24],[-.82,-.02,.05,.24]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r*S,12,10),cm);m.scale.y=.6;m.position.set(x.p[0]+dx*S,x.p[1]+dy*S,x.p[2]+dz*S);root.add(m)}}
+   else if(x.t==='cloud'){const S=x.s||1;const cm=new THREE.MeshStandardMaterial({color:x.col||'#f6f8fc',roughness:1,transparent:true,opacity:.92});for(const[dx,dy,dz,r]of[[0,0,0,.42],[.45,.05,.1,.34],[-.45,.02,-.1,.36],[.15,.12,-.35,.3],[-.15,.1,.36,.3],[.8,-.02,-.05,.24],[-.82,-.02,.05,.24]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r*S,12,10),cm);m.scale.y=.6;m.position.set(x.p[0]+dx*S,x.p[1]+dy*S,x.p[2]+dz*S);root.add(m)}}
    else if(x.t==='spout'){const G2=new THREE.Group();for(let i=0;i<6;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.glow(),color:'#e8f6ff',transparent:true,opacity:.6,depthWrite:false}));sp.scale.setScalar(.3);G2.add(sp)}G2.position.set(...x.p);root.add(G2);upd.push(t=>{G2.children.forEach((s,i)=>{const u=((t*.9+i/6)%1);s.position.set((i%2?1:-1)*u*u*.25,u*.9,(i%3-1)*u*.12);s.material.opacity=.7*(1-u);s.scale.setScalar(.18+u*.3)})});upd[upd.length-1](1.3)}
    else if(x.t==='sparks'){const N=x.n||10,sp=x.spread||.6;const r=mulberry(hsh+7);const pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=x.p[0]+(r()-.5)*sp*2;pos[i*3+1]=x.p[1]+(r()-.5)*sp*1.6;pos[i*3+2]=x.p[2]+(r()-.5)*sp*2}const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));const pm=new THREE.PointsMaterial({size:.13,map:TEX.spark(),transparent:true,depthWrite:false,color:xc||'#fff6b0',blending:THREE.AdditiveBlending,sizeAttenuation:true});root.add(new THREE.Points(pg,pm));upd.push(t=>{pm.size=.1+.05*Math.sin(t*6)})}
    else if(x.t==='moss'){for(const p of x.pts){const m=add(new THREE.Mesh(new THREE.SphereGeometry(x.snow?.2:.17,12,8),x.snow?new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.6}):mkMat('fur',xc)));m.material.vertexColors=false;m.scale.set(1.25,.45,1.25);m.position.set(p[0],p[1],p[2])}}

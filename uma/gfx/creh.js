@@ -3,8 +3,8 @@
    顔・手・足は「部品の 中の ざひょう」で 作ってから 向きを つけて 体に つなぐ（place）。
    顔・手・足の まわりだけ 目を 細かく する はこ（zones）を 出す → sdfGeometryHQ。
    使うのは LOOK に hq:1 が ついた UMAだけ（ほかの UMAは 今までの crea.js）。 */
-import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=73d0f6c7';
-import { biped, quad } from './crea.js?v=73d0f6c7';
+import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=5bcd6656';
+import { biped, quad } from './crea.js?v=5bcd6656';
 
 /* ---------- ベクトル ---------- */
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -250,7 +250,7 @@ export function apeH(o) {
   const footRW = place(fR.prims, FfR, -1), footLW = place(fL.prims, FfL, 1);
   B.push(...footRW, ...footLW);
   /* ---- 頭：首の 上。こちらを 見る ---- */
-  const R = .295 * (o.hs || 1), hc = RG.hc, Fh = FR(hc, rot(RG.turn, RG.hpitch, RG.hroll), R), H = headApe({ cone: o.cone ?? (RG.pose ? 0 : .5), smile: o.smile ?? .55, mz: o.mz || 1, hw: o.hw || 1, brow: o.brow, earS: o.earS, eyeR: o.eyeR ? .158 * (1 + o.eyeR * 12) : undefined });
+  const R = .295 * (o.hs || 1), hc = RG.hc, Fh = FR(hc, rot(RG.turn, RG.hpitch, RG.hroll), R), H = o.headFn ? o.headFn() : headApe({ cone: o.cone ?? (RG.pose ? 0 : .5), smile: o.smile ?? .55, mz: o.mz || 1, hw: o.hw || 1, brow: o.brow, earS: o.earS, eyeR: o.eyeR ? .158 * (1 + o.eyeR * 12) : undefined });
   const headW = place(H.prims, Fh);
   B.push(...headW);
   if (o.crest) B.push(...place([e([-.2, 1.12 + .3 * (o.cone || 0), 0], [.72, .32, .16], { k: .1 })], Fh));
@@ -328,6 +328,8 @@ export function apeH(o) {
   if (o.cape) ex.push({ t: 'cape', col: o.cape, top: tw([0, .96, 0])[1], len: 1.1 * (o.ht || 1), r0: .42 * bl });
   if (RG.pose === 'hang') { const hy = Math.max(wrR[1], wrL[1]) + .2, x0 = RG.FT.o[0]; ex.push({ t: 'limb', pts: [[x0 - .2, hy - .04, -1.25], [x0, hy, 0], [x0 + .1, hy - .06, 1.3]], r0: .1, r1: .07, col: '#6b4a2e', mat: 'wood' }, { t: 'tuft', p: [x0, hy + .04, 1.1], col: '#3f8a3a', n: 4 }, { t: 'tuft', p: [x0 - .1, hy + .06, -1.0], col: '#4a9a44', n: 4 }); }
   const handTip = toW(FhR, [1, -.2, 0]), nk = tw([.16, .86, 0]);
+  /* こしぬの（前と 後ろの たれ）と 金の おび */
+  if (o.loin) { for (const fx of [.3, -.3]) ex.push({ t: 'poly', pts: [tw([fx, .08, .22]), tw([fx * 1.12, -.5, .18]), tw([fx * 1.18, -.6, 0]), tw([fx * 1.12, -.5, -.18]), tw([fx, .08, -.22])], col: o.loin }); ex.push({ t: 'mesh', g: 'torus', p: tw([0, .1, 0]), s: [.37 * bl, .04], col: o.loinPc || '#e8c040', mat: 'metal', r: [1.57, 0, 0] }); }
   return {
     groups: g, eyes, extras: ex, lid: face, scale: s, anim: { sway: .02, core: 1.4, breathe: .02 },
     anchors: { top: [topW[0], topW[1] - .04, topW[2]], topR: R * .95, neck: nk, neckR: .4, scarfTail: tw([.56, .6, .16]), cape: { p: tw([-.52, 1.0, 0]), w: 1.5, h: Math.min(1.32, tw([-.52, 1.0, 0])[1] - .25 - (RG.g0 || 0)), tilt: -.12 - RG.lean * .8, wrap: .42, clasp: tw([.52, .84, 0]), claspR: .06 }, back: tw([-.36, .6, 0]), h: Math.max(topW[1], wrR[1], wrL[1]) + .08, hand: handTip, hp: hc, hs: o.hs || 1, R, foot: toW(FfR, [.3, -.1, 0]) },
@@ -913,7 +915,7 @@ function bellyPlates(path, q = {}) {
   const plates = [], ex = q.ex; let acc = 0, nextAt = q.start ?? .12, idx = 0;
   for (let i = 1; i < path.length - 1; i++) {
     const a = path[i - 1], b = path[i], T2 = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); acc += vlen(sub(b.slice(0, 3), a.slice(0, 3)));
-    let V = norm([-T2[1], T2[0], 0]); if (q.down) V = norm(sub([0, -1, 0], mul(T2, -T2[1]))); const r = b[3], sp = Math.max(q.minSp || .07, r * (q.sp || .34)), Z = cross(T2, V);
+    let V = norm([-T2[1], T2[0], 0]); if (q.down) { const d = sub([0, -1, 0], mul(T2, -T2[1])); if (vlen(d) > .05) V = norm(d); } if (q.hint) { const h = q.hint(i, b), d = sub(h, mul(T2, dot(h, T2))); if (vlen(d) > .05) V = norm(d); } const r = b[3], sp = Math.max(q.minSp || .07, r * (q.sp || .34)), Z = cross(T2, V);
     if (acc >= nextAt) { nextAt = acc + sp; idx++;
       if (idx > 1 && r > (q.minR || .1) && !q.noPlates) plates.push(...place([e([0, 0, 0], [sp * .72, r * (q.thick || .24), r * (q.wide || .66)], { k: .015 })], { o: add(b.slice(0, 3), mul(V, r * (q.off || 1.0))), M: [T2, V, Z], s: 1 }));
       if (ex && i > (q.spikeFrom || 0) && i < (q.spikeTo || 1e9) && idx % (q.every || 3) === 0 && r > .05) { const D = mul(V, -1), p = add(b.slice(0, 3), mul(D, r * .9)), L = Math.min(q.spikeMax || .2, (.07 + r * .42) * (q.spikeK || 1)); ex.push({ t: 'claw', p, d: norm(add(D, mul(T2, .7))), c: T2, len: L, r: L * .34, curve: .2, tip: .2, col: q.spikeCol || '#ffcf4a', rough: .3 }); } }
@@ -946,7 +948,7 @@ function dragonHQ(o, st) {
   const B = [], ex = [], eyes = [];
   /* ---- ほね組み：首を 高く 上げ、右(手前)の 前足で 玉を かかげて 歩く ---- */
   const N = st.N || [[1.04, 2.56, 0, .2], [.86, 2.2, 0, .22], [.9, 1.72, 0, .27], [.62, 1.3, 0, .35]];
-  const TQ = [[-.85, 1.02, 0, .3], [-1.35, .86, .04, .24], [-1.85, .62, .14, .18], [-2.3, .62, .3, .13], [-2.6, .9, .42, .09], [-2.62, 1.25, .44, .06], [-2.45, 1.5, .4, .04]];
+  const TQ = st.TQ || [[-.85, 1.02, 0, .3], [-1.35, .86, .04, .24], [-1.85, .62, .14, .18], [-2.3, .62, .3, .13], [-2.6, .9, .42, .09], [-2.62, 1.25, .44, .06], [-2.45, 1.5, .4, .04]];
   const shL = [.5, 1.0, -.3], elL = [.38, .58, -.36], wrL = [.46, .22, -.36], gFL = [.5, 0, -.36];
   const shR = [.5, 1.0, .3], elR = stand ? [.62, .58, .36] : [.8, .76, .4], wrR = stand ? [.68, .22, .36] : [1.04, .98, .42], gFR = [.74, 0, .36];
   const hipR = [-.55, 1.0, .3], knR = [-.45, .56, .38], hkR = [-.86, .34, .38], gHR = [-.8, 0, .38];
@@ -1251,3 +1253,6 @@ export function garudaH(o) {
   an.h = Math.max(an.h, an.top[1] + .55);
   return sp;
 }
+
+/* でんせつの UMA（crel.js）で 使う 部品 */
+export const KIT = { add, sub, mul, dot, cross, vlen, norm, lerp, shade, sstep, rot, FR, frameDir, frameN, toW, dirW, toL, e, c, place, chain, zoneOf, W0, crLine, bellyPlates, headRyu, ryuFace, ryuFacePaint, pathFrames, featherRings, footClaw, handClaw, pawCat, headCat, headWolf, headApe, curlPrims, dragonHQ, headShisa, handApe, footApe };

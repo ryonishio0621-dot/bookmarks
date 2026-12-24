@@ -5,29 +5,32 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=73d0f6c7';
-import { buildCreature } from './creature.js?v=73d0f6c7';
-import { buildEnv } from './env.js?v=73d0f6c7';
-import { buildHide } from './hide.js?v=73d0f6c7';
-import { buildElem } from './elem.js?v=73d0f6c7';
+import { CLOCK, TEX, disposeAll, mkMat } from './core.js?v=5bcd6656';
+import { buildCreature } from './creature.js?v=5bcd6656';
+import { buildEnv } from './env.js?v=5bcd6656';
+import { buildHide } from './hide.js?v=5bcd6656';
+import { buildElem } from './elem.js?v=5bcd6656';
 
 const GFX={ok:false,busy:false};
 let R=null,PM=null,envTex=null;const DPR=Math.min(window.devicePixelRatio||1,2);
+let glDownUntil=0,glLostAt=[];/* WebGL が 消えた 時こく（つづけて 何回も 消える ときは 30秒 休む） */
 /* 画面ごとの 重さの せってい：strip（もんだい中）と home は かるく、encounter（出会い）と viewer（図かん）は きれいに */
 const Q={pr:DPR,shadow:1024,bloom:true,res:48,thumbRes:30,prOf:{strip:Math.min(DPR,1.25),home:Math.min(DPR,1.5),encounter:DPR,viewer:DPR,elem:DPR},shellOf:{strip:.5,home:.6,encounter:.8,viewer:.8},resOf:{strip:36,home:40,encounter:48,viewer:48}};
 /* iPadの Safariは コアが 8こ 未満だと いつも「4」と 答える（6コアの iPad mini なども 4）。iPadは コア数では きめず、おそい ときだけ 下の しくみ（コマ落ちで 画質を 下げる）に まかせる */
 const isPad=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const lowEnd=window.__lowEnd!=null?!!window.__lowEnd:(/iPhone|iPod/.test(navigator.userAgent)||(!isPad&&navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4));
+/* iPad（Retina）は もんだい中・ホームも 画面の こまかさ いっぱいで えがく（前は 1.25〜1.5倍で 少し ぼやけて いた）。おそい 機種では 下の しくみが 自どうで 下げる */
+if(isPad&&!lowEnd){Q.prOf.strip=DPR;Q.prOf.home=DPR}
 if(lowEnd){Q.shadow=768;Q.bloom=false;Q.prOf={strip:1,home:1,encounter:Math.min(DPR,1.5),viewer:Math.min(DPR,1.5),elem:Math.min(DPR,1.5)};Q.shellOf={strip:.4,home:.5,encounter:.6,viewer:.6};Q.resOf={strip:32,home:36,encounter:40,viewer:40}}
-function renderer(){if(R)return R;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Q.pr);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
- R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();GFX.ok=false;window.dispatchEvent(new Event('gfx-lost'))});
+function renderer(){if(R)return R;if(performance.now()<glDownUntil)return null;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setPixelRatio(Q.pr);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+ R.debug.checkShaderErrors=!!window.__glcheck;const cvs=R.domElement;cvs.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R&&R.domElement===cvs)glLost()});
  PM=new THREE.PMREMGenerator(R);envTex=PM.fromScene(new RoomEnvironment(),.04).texture;GFX.ok=true}catch(e){GFX.ok=false;R=null}return R}
 
 /* ===== サムネイル（図かん・カード用） ===== */
 const TH={},thQ=[],PEND={};let thBusy=false,R2=null,thScene=null,thCam=null;
 /* その場で 作る サムネイルは 重い（1まい ごとに 少し 画面が 止まる）。もんだい中・ペンで 書いて いる 間・さわって いる 間は 作らず、手が 止まって から 少しずつ 作る */
-let quietMode=false,lastIn=-1e9,pumpT=null;for(const t of['pointerdown','pointermove','touchmove','wheel','scroll'])addEventListener(t,()=>{lastIn=performance.now()},{passive:true,capture:true});
-function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.setPixelRatio(1);R2.setSize(window.__thsize||256,window.__thsize||256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
+let quietMode=false,lastIn=-1e9,actAt=performance.now(),pumpT=null;for(const t of['pointerdown','pointermove','touchmove','wheel','scroll','keydown'])addEventListener(t,()=>{lastIn=actAt=performance.now()},{passive:true,capture:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)actAt=performance.now()});
+function thumbRenderer(){if(R2)return R2;R2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R2.debug.checkShaderErrors=!!window.__glcheck;{const c2=R2.domElement;c2.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R2&&R2.domElement===c2){R2=null;thScene=null;thCam=null}})}R2.setPixelRatio(1);R2.setSize(window.__thsize||256,window.__thsize||256);R2.toneMapping=THREE.ACESFilmicToneMapping;R2.toneMappingExposure=1.05;R2.outputColorSpace=THREE.SRGBColorSpace;R2.shadowMap.enabled=true;R2.shadowMap.type=THREE.PCFSoftShadowMap;
  thScene=new THREE.Scene();const pm=new THREE.PMREMGenerator(R2);thScene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;thScene.environmentIntensity=.75;
  const key=new THREE.DirectionalLight('#fff4e0',2.4);key.position.set(3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;key.shadow.bias=-.001;thScene.add(key);
  const fill=new THREE.DirectionalLight('#cfe3ff',.9);fill.position.set(-4,2,2);thScene.add(fill);const rim=new THREE.DirectionalLight('#ffd9b0',1.2);rim.position.set(-2,4,-5);thScene.add(rim);
@@ -97,23 +100,48 @@ function room(kind){ /* おへや */
 
 function mount(kind,el,p={}){unmount();const r=renderer();if(!r)return null;
  r.setPixelRatio(Q.prOf[kind]||Q.pr);el.appendChild(r.domElement);const cam=new THREE.PerspectiveCamera(36,1,.05,600);
- const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'?24:(kind==='home'?30:60),last:0,alive:true,p,upd:[],visible:true};if(IO){IO.disconnect();IO.observe(el)}
+ const v=V={kind,el,cam,t0:performance.now(),objs:[],ctl:null,composer:null,fps:kind==='strip'||kind==='home'?30:60,last:0,alive:true,p,upd:[],visible:true};if(IO){IO.disconnect();IO.observe(el)}
  const size=()=>{const w=el.clientWidth||300,h=el.clientHeight||200;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(v.composer)v.composer.setSize(w,h);v.w=w;v.h=h};
  v.size=size;v.ro=new ResizeObserver(()=>{size();if(v.frame)v.frame()});v.ro.observe(el);size();
  if(kind==='strip')setupStrip(v);else if(kind==='encounter')setupEncounter(v);else if(kind==='viewer')setupViewer(v);else if(kind==='home')setupHome(v);else if(kind==='elem')setupElem(v);
  if(Q.bloom&&(kind==='encounter'||kind==='viewer'||(kind==='elem'&&p.dark))){const c=new EffectComposer(r);c.addPass(new RenderPass(v.scene,cam));const b=new UnrealBloomPass(new THREE.Vector2(v.w,v.h),.45,.55,.88);b.resolution.set(Math.floor(v.w/2),Math.floor(v.h/2));c.addPass(b);c.addPass(new OutputPass());v.composer=c;c.setSize(v.w,v.h)}
- loop();return v}
+ actAt=performance.now();kick();return v}
 /* 画面を 作りなおした あと、同じ 3Dを 新しい 入れものに つけなおす */
 function attach(el){if(!V||!R)return false;const v=V;if(v.el===el&&R.domElement.parentNode===el)return true;v.el=el;el.appendChild(R.domElement);if(v.ro){v.ro.disconnect();v.ro.observe(el)}if(IO){IO.disconnect();v.visible=true;IO.observe(el)}if(v.size)v.size();return true}
 function unmount(){if(!V)return;const v=V;V=null;v.alive=false;if(v.ro)v.ro.disconnect();if(v.ctl)v.ctl.dispose();if(v.composer)v.composer.dispose();for(const o of v.objs){if(o.parent)o.parent.remove(o);if(!(o.userData&&o.userData.cached))disposeAll(o)}if(v.ownScene)v.ownScene.dispose();if(v.env&&v.env.scene){v.env.scene.fog=v.env.fog0||v.env.scene.fog}if(R&&R.domElement.parentNode)R.domElement.parentNode.removeChild(R.domElement)}
 let paused=false,slowMode=false,inkHold=false;/* inkHold：ペンで 書いて いる 間は 3Dを 止める（ペンの 線を おくらせない） */
 /* 画めんの 外に ある ときは えがかない */
 const IO=('IntersectionObserver'in window)?new IntersectionObserver(es=>{for(const e of es){if(V&&e.target===V.el)V.visible=e.isIntersecting}},{threshold:0}):null;
-function loop(){if(!V||!V.alive)return;const v=V;requestAnimationFrame(loop);if(paused||inkHold||document.hidden||v.visible===false)return;const now=performance.now();const fps=slowMode?Math.min(v.fps,8):v.fps;if(now-v.last<1000/fps)return;const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
+/* えがく ループは 1本だけ（前は 3Dを 出しなおす たびに 1本ずつ ふえて いた） */
+let loopOn=false,capIv=0,capFast=0;const DBG={ticks:0,renders:0,lower:0,probe:0};
+const IDLE_SLOW=90000,IDLE_STOP=300000;/* 90秒 さわらないと ゆっくり、5分で 止める（さわれば すぐ もどる） */
+function kick(){if(!loopOn){loopOn=true;requestAnimationFrame(loop)}}
+/* おもい とき：その 画面の こまかさを 1だん 下げる */
+function lowerQ(v){const k=v.kind;if((Q.prOf[k]||1)<=1)return;Q.prOf[k]=Math.max(1,Q.prOf[k]-.5);R.setPixelRatio(Q.prOf[k]);if(v.composer)v.composer.setPixelRatio(Q.prOf[k]);DBG.lower++;if(Q.prOf[k]<=1&&v.composer){Q.bloom=false;try{v.composer.dispose()}catch(e){}v.composer=null}}
+function loop(ts){if(!V||!V.alive){loopOn=false;return}const v=V;requestAnimationFrame(loop);DBG.ticks++;
+ /* 時こくは 画面の 書きかえに 合った もの（ts）を つかう。前は「今の 時こく」で くらべて いたので、わずかな ずれで 1回 とばして しまい、30回/秒の つもりが 20回/秒・60回/秒の つもりが とびとびに なって いた */
+ const now=ts||performance.now();const iv=v.lt?Math.min(100,now-v.lt):0;v.lt=now;
+ if(paused||inkHold||document.hidden||v.visible===false){v.wasR=false;return}
+ /* しらべ中：えがかずに 6回 待って、画面の 書きかえの 間かくを はかる。えがいて いなくても 30回/秒なら、おそいのでは なく「おさえられて いる」（省電力モード など）ので 画質は 下げない */
+ if(v.probe){if(iv>1)v.probe.push(iv);if(v.probe.length>=6){const a=v.probe.slice(1).sort((x,y)=>x-y),med=a[a.length>>1];v.probe=null;v.nf=0;v.acc=0;if(med>25){capIv=med;capFast=0}else lowerQ(v)}v.wasR=false;return}
+ if(capIv&&iv>1){if(iv<22){if(++capFast>40)capIv=0}else capFast=0}
+ const idle=now-actAt;if(idle>IDLE_STOP){v.wasR=false;return}
+ const calm=slowMode||idle>IDLE_SLOW;const fps=slowMode?Math.min(v.fps,8):calm?Math.min(v.fps,12):v.fps;
+ /* えがいた 次の 回が おくれたか（＝えがくのが 間に合って いないか）を ならして 見る。つづく ときは 画質を 下げる */
+ if(v.wasR&&iv>1&&!calm){v.acc=(v.acc||0)*.92+iv*.08;v.nf=(v.nf||0)+1;
+  if(v.nf>120&&v.acc>(capIv?capIv*1.7:30)&&(Q.prOf[v.kind]||1)>1){if(capIv){lowerQ(v);v.nf=0;v.acc=0}else{v.probe=[];DBG.probe++;v.wasR=false;return}}}
+ if(now-v.last<1000/fps-3){v.wasR=false;return}
+ const dt=Math.min(.05,(now-v.last)/1000||.016);v.last=now;const t=(now-v.t0)/1000;CLOCK.value=t;
  if(v.env)v.env.update(t,dt);for(const f of v.upd)f(t,dt);if(v.ctl)v.ctl.update();
- if(v.composer)v.composer.render();else R.render(v.scene,v.cam);
- /* おもい ときは 自どうで かるく する */
- if(v.fps>=60){const iv=Math.min(100,now-(v.prev||now));v.prev=now;v.acc=(v.acc||0)*.92+iv*.08;v.nf=(v.nf||0)+1;if(v.nf>120&&v.acc>30&&(Q.prOf[v.kind]||1)>1){Q.prOf[v.kind]=Math.max(1,Q.prOf[v.kind]-.5);R.setPixelRatio(Q.prOf[v.kind]);if(v.composer)v.composer.setPixelRatio(Q.prOf[v.kind]);v.nf=0;v.acc=0;if(Q.prOf[v.kind]<=1&&v.composer){Q.bloom=false;v.composer=null}}}}
+ if(v.composer)v.composer.render();else R.render(v.scene,v.cam);v.wasR=true;DBG.renders++}
+/* 3Dの えがき先（WebGL）が 消えた とき（iPadで ほかの アプリに 切りかえた あと など）：ぜんぶ 作りなおす。前は 3Dの せっていを「オフ」に して しまい、おうちの人の ページで もどす まで 3Dが 出なく なって いた */
+function glLost(){GFX.ok=false;const now=performance.now();glLostAt=glLostAt.filter(t=>now-t<30000);glLostAt.push(now);if(glLostAt.length>=3)glDownUntil=now+30000;
+ try{unmount()}catch(e){}
+ for(const k of Object.keys(envCache)){try{envCache[k].dispose()}catch(e){}delete envCache[k]}
+ CC.forEach(cr=>{try{cr.group.userData.cached=false;disposeAll(cr.group)}catch(e){}});CC.clear();
+ const old=R;R=null;try{if(PM)PM.dispose()}catch(e){}PM=null;envTex=null;try{if(old)old.dispose()}catch(e){}
+ window.dispatchEvent(new Event('gfx-lost'));let tries=0;
+ const again=()=>{if(document.hidden){document.addEventListener('visibilitychange',again,{once:true});return}if(R)return;if(renderer())window.dispatchEvent(new Event('gfx-ready'));else if(++tries<12)setTimeout(again,Math.max(1500,glDownUntil-performance.now()+200))};setTimeout(again,500)}
 /* 作った UMAは しばらく とっておく（同じ パートナーを 何回も 作らない） */
 const CC=new Map();const CCMAX=6;
 function cachedCreature(u,o){const key=u.id+'|'+(o.look||0)+'|'+o.res+'|'+(o.shellMul||1);let cr=CC.get(key);if(cr){CC.delete(key);CC.set(key,cr);const g=cr.group;g.scale.copy(cr.baseScale);g.position.set(0,0,0);cr._silv=undefined;setSil(cr,0);g.traverse(n=>{if(n.material&&n.material.userData&&n.material.userData.fade){n.material.opacity=1;n.material.transparent=n.material.userData.fade0}});const fd=cr.faceDir;const yaw=Math.atan2(fd[0],fd[2]);const def=yawOf(u,.9);g.rotation.y=(o.yaw??def)-yaw+Math.PI/2;return cr}
@@ -129,7 +157,11 @@ function setupStrip(v){const env=v.env=getEnv(v.p.area);v.scene=env.scene;envSha
  if(env.night){const sp=new THREE.SpotLight('#ffe4b8',22,18,Math.PI*.3,.6,1.4);sp.position.set(-2.5,4.5,4);sp.target.position.set(0,.8,0);v.scene.add(sp,sp.target);v.objs.push(sp,sp.target)}
  if(v.p.uma){const cr=placeCreature(v,v.p.uma,{res:Q.resOf.strip,z:-1.1,x:-.2,yaw:-.6});/* 大きな UMAでも かくれられる ように、かくれ場所を UMAの 大きさに 合わせる */{const sz=new THREE.Box3().setFromObject(cr.group).getSize(new THREE.Vector3());bush.scale.setScalar(THREE.MathUtils.clamp(Math.max(sz.y*.62,Math.max(sz.x,sz.z)*.42),1,1.55))}setTimeout(()=>setSil(cr,1-(v.p.progress||0)),0);v.cre=cr;v.upd.push(()=>{const want=1-Math.min(1,v.progress??v.p.progress??0);cr._s=(cr._s??want)+(want-(cr._s??want))*.05;setSil(cr,cr._s)})}
  if(v.p.partner){const pr=placeCreature(v,v.p.partner,{look:v.p.look||0,res:Q.resOf.strip,x:1.0,z:1.9,yaw:1.1,scale:.7});v.upd.push(t=>pr.update(t))}
- v.cam.position.set(-3.2,1.7,5.2);v.cam.lookAt(-.2,.9,0);v.upd.push(t=>{v.cam.position.x=-3.2+Math.sin(t*.3)*.15;v.cam.position.y=1.7+Math.sin(t*.5)*.05;v.cam.lookAt(-.2,.9,0)});
+ /* カメラ：よこ長の わく（k=0）と、たてに 高い わく（k=1：よこ向きの 左の れつ）で 位置を かえる。高い わくでは 少し 近づいて、しげみと パートナーが 大きく うつる ように する */
+ const C={k:0};const cp=()=>[-3.2+.9*C.k,1.7+.05*C.k,5.2-.2*C.k],lk=()=>[-.2+.35*C.k,.9-.05*C.k,.5*C.k];
+ v.cam.position.set(...cp());v.cam.lookAt(...lk());v.upd.push(t=>{const p=cp();v.cam.position.x=p[0]+Math.sin(t*.3)*.15;v.cam.position.y=p[1]+Math.sin(t*.5)*.05;v.cam.position.z=p[2];v.cam.lookAt(...lk())});
+ /* わくが たてに 高い とき（よこ向きの 左の れつ など）は、見える よこはばが せまく ならない ように 画角を 広げる（パートナーが 切れない ように） */
+ const fit=()=>{const asp=v.w/v.h;C.k=THREE.MathUtils.clamp((2.6-asp)/1.6,0,1);const ht=.845-.275*C.k;/* 見える よこはばの 半分（tan） */const f=THREE.MathUtils.clamp(2*Math.atan(ht/asp)*180/Math.PI,36,60);if(Math.abs(v.cam.fov-f)>.1){v.cam.fov=f;v.cam.updateProjectionMatrix()}};fit();v.frame=fit;
  v.setLevel=lv=>{bush.userData.level=lv};v.setProgress=p=>{v.progress=p};v.setLevel(v.p.level||0)}
 
 /* --- 出会い：しげみから UMAが とび出す --- */
@@ -183,6 +215,6 @@ async function areaThumb(area,o={}){const ak=area+(o.hide?':'+o.hide:'');if(AT[a
 
 /* さきに 作っておく（ホーム画面で えらんだ エリアと パートナー） */
 let warmT=null;function warm(o={}){clearTimeout(warmT);warmT=setTimeout(()=>{try{if(!renderer())return;if(o.area&&!envCache[o.area]&&!V)getEnv(o.area);if(o.partner)cachedCreature(o.partner,{look:o.look||0,res:Q.resOf.strip,shells:true,shellMul:Q.shellOf.strip})}catch(e){}},o.delay??600)}
-Object.assign(GFX,{init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},slow:(on)=>{slowMode=!!on},hold:(on)=>{inkHold=!!on},quiet:(on)=>{quietMode=!!on;if(!on&&thQ.length){clearTimeout(pumpT);pumpT=setTimeout(pump,60)}},Q});
+Object.assign(GFX,{dbg:DBG,cap:()=>capIv,init:()=>!!renderer(),thumb,areaThumb,mount,unmount,attach,warm,current:()=>V,pause:()=>{paused=true},resume:()=>{paused=false},slow:(on)=>{slowMode=!!on},hold:(on)=>{inkHold=!!on},quiet:(on)=>{quietMode=!!on;if(!on&&thQ.length){clearTimeout(pumpT);pumpT=setTimeout(pump,60)}},Q});
 window.GFX=GFX;window.dispatchEvent(new Event('gfx-ready'));
 export default GFX;

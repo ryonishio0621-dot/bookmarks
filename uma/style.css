@@ -1,7 +1,7 @@
-@font-face{font-family:"M PLUS Rounded 1c";font-weight:500;src:url(fonts/mplus-500.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"M PLUS Rounded 1c";font-weight:800;src:url(fonts/mplus-800.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Mochiy Pop One";font-weight:400;src:url(fonts/mochiy.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Klee One";font-weight:600;src:url(fonts/klee-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"M PLUS Rounded 1c";font-weight:500;src:url(fonts/mplus-500.woff2?f=1929e472) format("woff2");font-display:swap}
+@font-face{font-family:"M PLUS Rounded 1c";font-weight:800;src:url(fonts/mplus-800.woff2?f=1929e472) format("woff2");font-display:swap}
+@font-face{font-family:"Mochiy Pop One";font-weight:400;src:url(fonts/mochiy.woff2?f=1929e472) format("woff2");font-display:swap}
+@font-face{font-family:"Klee One";font-weight:600;src:url(fonts/klee-600.woff2?f=1929e472) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#4a3442;--mute:#8a6a7e;--paper:#fff4f9;--g:#ff8fc0;--g2:#e0569a;--sun:#ffe08a;--sun2:#d69a1e;--pk:#ff6fae;--pink2:#d6428a;--sky:#9fd8ff;--sky2:#3b9fd8;--red:#ff6f9c;--blue:#6b7fe0;--soft:#ffe4ef;--lime2:#5bb36a;--org2:#e0813a;--gold:#ffd23f;--good:#4fbf7a;--purple:#c9a7ff;--mint:#b6f0dc;--lav:#e9dcff;--shadow:#e4a9c4}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
@@ -632,3 +632,122 @@ html,body{overscroll-behavior-y:none}
 .bL>.kpad .kcv{height:clamp(150px,calc(100vh - 462px),460px)}
 .bL>.kpad .kph span{display:none}.bL>.kpad .kph b{margin-right:auto}
 .nlab{position:absolute;left:8px;top:6px;z-index:1;font-size:12.5px;color:#2f7fd8;background:rgba(255,255,255,.85);border-radius:99px;padding:1px 9px;pointer-events:none}
+
+/* ---------- iPad：見えて いる 高さ（dvh）で はかる。Safariの バーで 画面が ひくく なっても、ひっ算の ます・計算スペース・かん字の わくが 下の ボタンに かくれない ように する */
+@supports (height:100dvh){
+.hs.pen{--cw:clamp(54px,min(calc((100vw - 150px)/(var(--n) + 1)),calc((100dvh - 540px)/4.5)),92px)}
+@media(min-width:860px){.hs.pen{--cw:clamp(54px,min(calc((100vw - 150px)/(var(--n) + 1)),calc((100dvh - 374px)/4.5)),92px)}}
+.bL>.kpad .kcv{height:clamp(150px,calc(100dvh - 462px),460px)}
+@media (orientation:landscape) and (min-width:900px){.wbox{width:min(420px,72vw,50dvh,max(200px,calc(100dvh - 380px)))}.qcard>.clock{width:min(300px,70vw,max(190px,calc(100dvh - 372px)))}}
+}
+/* ピンチ・ダブルタップで 画面が 大きく なって しまうのを ふせぐ（たての スクロールは そのまま）。よこに うごかせる ところは よこも ゆるす */
+html,body{touch-action:pan-y}
+.nav>div,.tabs,.scroll,.elwrap,.over{touch-action:pan-x pan-y}
+/* ホーム画面に 追加した とき（全画面）：上の 時計・電池の 帯（ステータスバー）の 下に、はりつく ものが もぐらない ように する */
+.nav{top:env(safe-area-inset-top,0px)}
+.nav::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top,0px);background:#fff}
+@media (orientation:landscape) and (min-width:900px){.bL{top:calc(12px + env(safe-area-inset-top,0px))}}
+@media (min-width:700px){.bR.kcol .keys{top:calc(72px + env(safe-area-inset-top,0px))}}
+
+/* =====================================================================
+   UI ブラッシュアップ
+   ===================================================================== */
+/* ---------- 色：白い 字を のせる ピンクは 少し こく（前は 明るさの ひが 2.6で 読みにくい → 3.2 いじょう）。小さい 字の 色も こく */
+:root{--mute:#7d5d71;--pkb:#f2529b;--gold2:#9a6200;--sky3:#1b7aa6;--lime3:#2a8540;--org3:#b85f14}
+.keys .ok,.sbtn.go2,.wtools .ok,.tab[aria-pressed=true],.bt,.rvb,.patb,.pkn,.nav .nb,.items button i,.nsec li .xn,.mc,.step h2 i{background:var(--pkb)}
+.got,.escb,.new,.note .pk,.skills>div>b{background:var(--pink2)}
+.go,.nextb{background:linear-gradient(180deg,#fb78b3,#ee4b93)}
+.mc.wk{background:#3f74d8}
+.qcard .say{color:#c93a80;min-height:44px}
+.dcl{color:var(--sky3)}
+.zc .rs,.bd i{color:var(--gold2)}
+.zc .zno,.zc.lock b{color:#7f6c76}
+.bd i.hint{color:#6f6199}
+.big .box{color:#7f8e9b}
+/* ---------- 字の 大きさ：子どもが 読む 字は 13px より 小さく しない（かざりの ハート・ふりがな・げんそ表の 番ごうは のぞく） */
+.zc .zno{font-size:12px}.zc .rs{font-size:13px}
+.bd small{font-size:13.5px}.bd i{font-size:13px}
+.dcl{font-size:13px}
+.opt small.dd{font-size:13.5px}.dchips .dch{font-size:13px}.dtag{font-size:12.5px}.favm,.reqm{font-size:12px}
+.nm small{font-size:13.5px}
+.chip small{font-size:12px}
+.mnote{font-size:13.5px}.nbc .nbt small{font-size:13px}
+.stb small.std{font-size:13px}.sth small{font-size:13px}.mates .mlv{font-size:12px}.dr>i{font-size:12px}.day .c{font-size:12.5px}.album button{font-size:13px}
+small.due{font-size:13.5px}.bt small{font-size:12.5px}
+.kph span{font-size:13.5px}.kph .sbtn{min-height:44px}
+.el-legend .el-lg{font-size:13.5px}.elgrid .el-note{font-size:12.5px}.ec i{font-size:10px}
+.btns2 .sub.small{min-height:44px}
+/* ---------- ホーム（たて向き）：「どこを・何で・むずかしさ」を ミッションの すぐ 下に 出す。前は スタンプ・ミッション・今週・ランク・バッジの 下で、1画面 いじょう おくらないと 見えなかった */
+@media(max-width:979px){
+.homeGrid>.side,.homeGrid>.mainCol{display:contents}
+.homeGrid{gap:14px}
+.homeGrid .hero{order:1}.homeGrid .stc{order:2}.homeGrid .msc{order:3}.homeGrid>.mainCol>*{order:4}.homeGrid .wkc{order:5}.homeGrid .rankc{order:6}.homeGrid .nbc{order:7}
+.homeGrid>.mainCol>.step+.step{margin-top:-4px}
+}
+/* ミッションは 2れつに（たての 長さを 半分に） */
+@media(min-width:640px) and (max-width:979px){.msc .mis,.wkc .mis{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px}.mis .bonus{grid-column:1/-1}}
+/* ---------- そだてる：下の まとまりも カードに。ページの 中を とべる ボタン */
+.cjump{grid-column:1/-1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;touch-action:pan-x pan-y}
+.cjump::-webkit-scrollbar{display:none}
+.jmp{flex:none;min-height:46px;padding:6px 16px;border-radius:99px;background:#fff;border:3px solid #ffcfe3;box-shadow:0 3px 0 var(--shadow);font-weight:800;font-size:15.5px;color:var(--ink);white-space:nowrap}
+.jmp:active{transform:translateY(2px);box-shadow:0 1px 0 var(--shadow)}
+.csec{scroll-margin-top:calc(70px + env(safe-area-inset-top,0px))}.drill{scroll-margin-top:calc(70px + env(safe-area-inset-top,0px))}
+.gR .csec h2{margin:0 0 10px;font-size:20px}
+.gR .csec .note{margin-top:10px}
+/* ---------- もんだい中（たて向きの 高い 画面）：上の 3Dを 大きく して、下に あまって いた 場所を つかう */
+@media (orientation:portrait) and (min-width:700px) and (min-height:1000px){.inb .scene{height:clamp(230px,27dvh,330px)}}
+/* 「おねがい」「すき」の しるしは わくの 上に のせる（長い 名前の きょうかで 字に かぶって いた） */
+.opt.sub .reqm,.opt.sub .favm{top:-11px;left:14px;right:auto;border:2px solid #fff}
+/* よこ向き：左の れつに 計算スペースが ない ときは、3Dを 大きく（前は 小さな 帯で、下が 大きく あいて いた） */
+@supports selector(:has(*)){@media (orientation:landscape) and (min-width:900px){.bL:not(:has(.kpad)) .scene{height:clamp(150px,calc(100dvh - 330px),400px)}}}
+/* 色・大きさの つづき（もとの きまりの 方が 強かった ところ） */
+.zc.lock .zno{color:#7f6c76}
+.nsec li .due{font-size:13.5px}
+.bt.r{background:linear-gradient(180deg,#fb78b3,#ee4b93)}.bt.rv small{font-size:12.5px;opacity:1}
+.opt.sub .reqm,.opt.sub .favm{font-size:12px}.opt.sub .favm{background:var(--pkb)}
+.drills .dr i{font-size:12px;color:#c93a80}
+.items .fav small{font-size:12px}.items .fav i{font-size:12px}
+.mates .mlv{background:#2b86bd;font-size:12px;line-height:18px}
+.dcl{color:#166a91}.dchips .dch.f{color:#8f4d00}
+.story .n{color:#4f62d0;border-bottom-color:#8d9bec}
+.grow b.pop{color:var(--lime3)}
+/* 下の バーの「森・ひっ算・★★」は おすと えらぶ ところへ とぶ ボタンに（前は ただの 表示） */
+.gobar .gsel .gj{background:#fff;border:2px solid #ffd3e6;border-radius:999px;padding:4px 14px;min-height:44px;font-size:15px;font-weight:900;white-space:nowrap;color:var(--ink);box-shadow:0 2px 0 var(--shadow)}
+.gobar .gsel .gj.st{color:#b07a00;letter-spacing:1px}
+.gobar .gsel .gj:active{transform:translateY(2px);box-shadow:none}
+.step{scroll-margin-top:calc(66px + env(safe-area-inset-top,0px))}
+
+/* =====================================================================
+   できた！ノート（べんきょうで できる ように なった ことが たまる）
+   ===================================================================== */
+.dkc .dkm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.dkc .dkm>div{background:#fff8e6;border:2px solid #f3dfa8;border-radius:16px;padding:8px 4px}
+.dkc .dkm b{display:block;font-size:26px;line-height:1.15;color:#b06a00}.dkc .dkm b small{font-size:14px;color:var(--mute)}
+.dkc .dkm span{display:block;font-size:13.5px;font-weight:800;color:var(--mute);line-height:1.3}
+.dkc .dkb2{width:100%;margin-top:10px;min-height:48px;font-size:16px}
+.homeGrid .dkc{order:5}
+.res.dkn{max-width:860px;width:100%;text-align:left}
+.dkn .dkh{color:#b06a00;font-size:26px;text-align:center;margin:0 0 6px}
+.dks{border:3px solid #ffe6b0;background:#fffdf5;border-radius:20px;padding:12px 14px;margin:12px 0 0}
+.dks h3{margin:0 0 8px;font-size:19px}.dks h3 small{font-size:14px;color:var(--mute);font-weight:800;margin-left:6px}
+.dkw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.dkw>div{background:#fff;border:2px solid #ffd6e8;border-radius:16px;padding:8px 4px}.dkw b{display:block;font-size:30px;line-height:1.1;color:var(--pink2)}.dkw span{font-size:14px;font-weight:800;color:var(--mute)}
+.dkup{margin:8px 0 0;font-weight:800;font-size:16px;color:var(--lime3)}
+.dkd{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+@media(max-width:900px){.dkd{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:520px){.dkd{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dkd>div,.dkb>div{background:#fff;border:2.5px dashed #e3d6c2;border-radius:14px;padding:6px 4px;text-align:center;display:grid;gap:1px}
+.dkd b{font-size:26px;line-height:1.1}.dkd span{font-size:13px;font-weight:800;color:var(--mute)}.dkd i,.dkb i{font-style:normal;font-size:13px;font-weight:900;color:var(--mute)}.dkd small{font-size:12.5px;font-weight:800;color:var(--mute)}
+.dkd .l1,.dkb .l1{border-style:solid;border-color:#bfe0f5;background:#f3faff}.dkd .l2,.dkb .l2{border-style:solid;border-color:#ffd27a;background:#fff8e1}
+.dkd .l3,.dkb .l3{border-style:solid;border-color:#f0b400;background:linear-gradient(180deg,#fff3c2,#ffe07a);box-shadow:0 3px 0 #e0b84a}.dkd .l3 i,.dkb .l3 i{color:#8a5a00}.dkd .l2 i,.dkb .l2 i{color:#9a6200}.dkd .l1 i,.dkb .l1 i{color:var(--sky3)}
+.dkb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.dkb span{font-size:14.5px;font-weight:800;line-height:1.3}
+@media(max-width:560px){.dkb{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px;margin-bottom:12px}
+.kzc{aspect-ratio:1;min-height:44px;border-radius:11px;border:2px dashed #dcd3c6;background:#fff;color:#b5a99d;font:600 24px/1 "Klee One","M PLUS Rounded 1c",sans-serif;padding:0}
+.kzc.r{border:2px solid #f0b400;background:#fff3c2;color:var(--ink)}.kzc.w{border:2px solid #ff8fc0;background:#ffe4ef;color:var(--ink)}.kzc.r.w{border:2px solid #e89a00;background:linear-gradient(135deg,#fff3c2 0 50%,#ffd9ea 50%);color:var(--ink)}
+.kzc.sel{outline:3px solid var(--blue);outline-offset:1px}
+.kzd{display:flex;gap:14px;align-items:center;background:#fff;border:3px solid #cfd6ff;border-radius:16px;padding:10px 14px;margin:0 0 8px;position:sticky;bottom:64px;z-index:2;box-shadow:0 4px 0 #cfd6ff}
+.kzd>b{font-size:58px;line-height:1;font-weight:600}.kzs{margin:0 0 4px;display:flex;gap:6px;flex-wrap:wrap}.kzs i{font-style:normal;font-size:13.5px;font-weight:900;border-radius:99px;padding:1px 10px;background:#eee8e1;color:var(--mute)}.kzs i.r{background:#ffe07a;color:#6b4700}.kzs i.w{background:#ffc3dc;color:#8a1f55}
+.kze{margin:2px 0 0;font-size:20px}.kze em{font-style:normal;color:var(--pink2)}.kze small{font-size:14px;color:var(--mute);font-weight:800;margin-left:4px}
+.kzl{display:inline-block;width:16px;height:16px;border-radius:5px;vertical-align:-2px;margin-right:3px;border:2px solid #f0b400;background:#fff3c2}.kzl.w{border-color:#ff8fc0;background:#ffe4ef}.kzl.rw{border-color:#e89a00;background:linear-gradient(135deg,#fff3c2 0 50%,#ffd9ea 50%)}
+.gets .dk{background:#fff8e1;border-color:#f3d27a}.gets .dk b{color:#b06a00}
