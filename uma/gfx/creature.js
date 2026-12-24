@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=aa81bee1';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=aa81bee1';
-import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=aa81bee1';
-import { LG } from './crel.js?v=aa81bee1';
-import { REG, regReset, shade, sstep } from './creutil.js?v=aa81bee1';
-import { quad, biped, ape } from './crea.js?v=aa81bee1';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=aa81bee1';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=aa81bee1';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=aa81bee1';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=63d15bd0';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=63d15bd0';
+import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=63d15bd0';
+import { LG, setOld } from './crel.js?v=63d15bd0';
+import { REG, regReset, shade, sstep } from './creutil.js?v=63d15bd0';
+import { quad, biped, ape } from './crea.js?v=63d15bd0';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=63d15bd0';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=63d15bd0';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=63d15bd0';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
-const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};
+const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};setOld(A);   /* 前の 形を いかして 作り込む ため（crel.js の enh）に わたす */
 /* 作りこんだ 形（HQ）：o.hq が ついた UMAだけ こちらを 使う。tp（ape／biped／quad）は かえない */
 /* 専用の 体（LOOK の model）。AH を 使うのは hq:1 の UMAだけ */
 const AH={ape:apeH,biped:o=>o.model==='garuda'?garudaH(o):bipedH(o),quad:quadH,dragon:o=>o.model==='ryuoh'?ryuohH(o):o.model==='bahamut'?bahamutH(o):dragon(o),ryu:o=>o.model==='seiryu'?seiryuH(o):ryu(o),serp:o=>o.model==='leviathan'?leviathanH(o):serp(o),orochi:o=>o.model==='orochi'?orochiH(o):orochi(o),turtle:o=>o.model==='genbu'?genbuH(o):turtle(o),fly:o=>o.model==='suzaku'?suzakuH(o):fly(o)};

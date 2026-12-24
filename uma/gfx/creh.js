@@ -3,8 +3,8 @@
    顔・手・足は「部品の 中の ざひょう」で 作ってから 向きを つけて 体に つなぐ（place）。
    顔・手・足の まわりだけ 目を 細かく する はこ（zones）を 出す → sdfGeometryHQ。
    使うのは LOOK に hq:1 が ついた UMAだけ（ほかの UMAは 今までの crea.js）。 */
-import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=aa81bee1';
-import { biped, quad } from './crea.js?v=aa81bee1';
+import { dark, light, mixc, regZone, regJoint, horns, unmirrorX, tailOf } from './creutil.js?v=63d15bd0';
+import { biped, quad } from './crea.js?v=63d15bd0';
 
 /* ---------- ベクトル ---------- */
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
