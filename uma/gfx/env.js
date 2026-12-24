@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mkMat, TEX, fbm, noise3, mulberry, disposeAll } from './core.js?v=67625f23';
+import { mkMat, TEX, fbm, noise3, mulberry, disposeAll } from './core.js?v=aa81bee1';
 
 /* ===== 地めん ===== */
 function terrain(o){const S=o.size||140,seg=o.seg||110,g=new THREE.PlaneGeometry(S,S,seg,seg);g.rotateX(-Math.PI/2);const P=g.attributes.position,n=P.count,C=new Float32Array(n*3);const A=new THREE.Color(o.c1),B=new THREE.Color(o.c2),D=new THREE.Color(o.c3||o.c2);

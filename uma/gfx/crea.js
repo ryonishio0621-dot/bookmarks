@@ -1,5 +1,5 @@
-import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, regHead, regZone, regJoint, regPaint, shade, sstep, bendSpec, add as add3 } from './creutil.js?v=67625f23';
-import { quadBody, QPOSE, armHQ, legHQ } from './creh.js?v=67625f23';
+import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, regHead, regZone, regJoint, regPaint, shade, sstep, bendSpec, add as add3 } from './creutil.js?v=aa81bee1';
+import { quadBody, QPOSE, armHQ, legHQ } from './creh.js?v=aa81bee1';
 
 /* ============ 4本足の どうぶつ ============
  体つき（かけ算）：bl=どうの 長さ bg=太さ ll=足の 長さ lt=足の 太さ chest/hip=むね・こし belly=おなかの たるみ
