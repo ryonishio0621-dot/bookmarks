@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TEX, mulberry } from './core.js?v=058ab5dc';
+import { TEX, mulberry } from './core.js?v=67625f23';
 
 /* ===== UMAの かくれ場所 =====
    エリアごとに 3しゅるい。たんけんの たびに どれかが えらばれる（seed）。

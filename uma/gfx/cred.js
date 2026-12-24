@@ -1,7 +1,7 @@
-import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=058ab5dc';
-import { quad, biped, BH, roundHead } from './crea.js?v=058ab5dc';
-import { serp } from './creb.js?v=058ab5dc';
-import { pawAt } from './creh.js?v=058ab5dc';
+import { E, C, Bx, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry } from './creutil.js?v=67625f23';
+import { quad, biped, BH, roundHead } from './crea.js?v=67625f23';
+import { serp } from './creb.js?v=67625f23';
+import { pawAt } from './creh.js?v=67625f23';
 
 const M=(g,p,s,col,o={})=>({t:'mesh',g,p,s,col,...o});
 

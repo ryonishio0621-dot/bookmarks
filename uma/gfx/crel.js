@@ -1,9 +1,9 @@
 /* ===================== でんせつの UMA（レア度 3）の 専用の からだ =====================
    1体ずつ「その UMAらしい 3つの 特徴」を 決めて 作る。部品（わく・頭・足・うろこ）は creh.js の ものを 使う。
    LOOK に hq:1 と model:'<id>' が ついた UMAだけ ここを 通る（LG[model]）。 */
-import { mixc, light, regZone, regJoint } from './creutil.js?v=058ab5dc';
-import { noise3 as nz3 } from './core.js?v=058ab5dc';
-import { KIT, clawLeg, birdLeg, pawAt, apeH } from './creh.js?v=058ab5dc';
+import { mixc, light, regZone, regJoint } from './creutil.js?v=67625f23';
+import { noise3 as nz3 } from './core.js?v=67625f23';
+import { KIT, clawLeg, birdLeg, pawAt, apeH } from './creh.js?v=67625f23';
 const { add, sub, mul, dot, cross, vlen, norm, lerp, shade, sstep, rot, FR, frameDir, frameN, toW, dirW, toL, e, c, place, chain, zoneOf, W0, crLine, bellyPlates, headRyu, ryuFace, ryuFacePaint, pathFrames, featherRings, footClaw, handClaw, pawCat, headCat, headWolf, headApe, curlPrims, dragonHQ } = KIT;
 
 /* ---------- 共通の 小さな 部品 ---------- */
@@ -1261,8 +1261,8 @@ function lakeH(o, q) {
   for (let i = 0; i < n; i++) { const k = 1 - i * (q.taper ?? .13), yc = W + h * k - r * k * .25; PT.push([x - w * .5, yc, 0, r * k], [x - w, W - .32, 0, r * k * .8]); HP.push([x - w * .5, yc + r * k, r * k]); x -= w; }
   if (q.tailPts) PT.push(...q.tailPts(x)); else PT.push([x - .3, W - .14, .04, r * .34], [x - .56, W + (q.tailUp ?? .2), .1, .035]);
   const nk0 = nk[0], d = norm(sub([nk0[0], nk0[1], 0], [nk[1][0], nk[1][1], 0]));
-  return pathDragon(o, Object.assign({ size: 1, R: .24, hc: add([nk0[0], nk0[1], .02], mul(d, .2)), face: 0, noFacePaint: 1, noPlates: 1, water: W, PT, sub: 5, topA: .4, neckI: 3 }, q, {
-    extra: (ctx) => { ctx.HP = HP; ctx.W = W; eyesAt(ctx.eyes, ctx.Fh, ctx.H, ctx.R, Object.assign({ eye: o.eye || '#ffe14d', lid: shade(q.col, .8), glow: .3, side: .9, openU: .82, openL: .58, tilt: -.04, rim: '#141410', sclera: '#fff6d0', pr: .5 }, q.eyeQ || {})); if (q.extra) q.extra(ctx); } }));
+  return pathDragon(o, Object.assign({ size: 1, R: .24, hc: add([nk0[0], nk0[1], .02], mul(d, .2)), face: q.ryu ? {} : 0, noFacePaint: q.ryu ? 0 : 1, noPlates: 1, water: W, PT, sub: 5, topA: .4, neckI: 3 }, q, {
+    extra: (ctx) => { ctx.HP = HP; ctx.W = W; if (!q.ryu) eyesAt(ctx.eyes, ctx.Fh, ctx.H, ctx.R, Object.assign({ eye: o.eye || '#ffe14d', lid: shade(q.col, .8), glow: .3, side: .9, openU: .82, openL: .58, tilt: -.04, rim: '#141410', sclera: '#fff6d0', pr: .5 }, q.eyeQ || {})); if (q.extra) q.extra(ctx); } }));
 }
 const lakeSkin = (pat, pc, q = {}) => Object.assign({ kind: 'skin', pat, pc, ps: 1, pk: .6, b0: .0, b1: .4, bump: .3, metal: 0, rough: .4, coat: .5, uvS: 1.1 }, q);
 const nubHorns = (ctx, col, len = .5, at = [.0, .78, .3]) => { const { ex, hw, Fh, R } = ctx; for (const sg of [1, -1]) ex.push({ t: 'claw', p: hw([at[0], at[1], sg * at[2]]), d: dirW(Fh, [-.2, 1, sg * .2]), c: dirW(Fh, [-1, 0, 0]), len: R * len, r: R * .1, curve: .15, tip: .2, col, rough: .4 }); };
@@ -1350,3 +1350,76 @@ function kabagonH(o) { const col = o.c || '#7a6a6a';
     pre: ({ paint, hw, R }) => paint.push({ c: '#d8a8a0', p: hw([1.5, -.3, 0]), r: R * .9, f: .6, k: .5 }),
     extra: ({ ex, hw, Fh, R, H }) => { for (const sg of [1, -1]) ex.push({ t: 'claw', p: hw([H.tusk[0], H.tusk[1], sg * H.tusk[2]]), d: dirW(Fh, [.1, 1, 0]), c: dirW(Fh, [-1, 0, 0]), len: R * .34, r: R * .08, curve: .2, tip: .2, col: '#f4ecd8', rough: .3 }); } }); }
 Object.assign(LG, { ogopogo: ogopogoH, nessie: nessieH, issie: issieH, kussie: kussieH, tossie: tossieH, bearlake: bearlakeH, champ: champH, caddy: caddyH, morgawr: morgawrH, newnessie: newnessieH, seaape: seaapeH, nahuelito: nahuelitoH, kabagon: kabagonH });
+/* ---------- ヘビ・ワニの なかま ---------- */
+/* シーサーペント（大海へび）：①りゅうの ような 頭 ②赤い せびれ ③波の 上に ならぶ こぶ */
+function serpentH(o) { const col = o.c || '#4a7ab0', fin = o.fin || '#e5484d';
+  return lakeH(o, { col, colD: o.topC || '#2e5a90', bel: o.l || '#c8e0f0', ryu: 1, R: .27, jaw: .16, neck: [[.98, 1.5, .15], [.9, 1.2, .18], [.8, .86, .22], [.62, .5, .26]], hc: [1.2, 1.68, .03], hrot: [.45, -.1, .04], humps: 3, hw: .6, hh: .3, hr: .25, taper: .12,
+    mat: { metal: .2, pk: .45 }, face: { eye: o.eye || '#ffe14d', glow: .5, whisk: 0, plainHorn: 1, hornL: .01, fang: 1.2 },
+    spikes: { spikeFrom: 1, every: 2, spikeCol: fin, spikeK: 1.1, spikeMax: .2 } }); }
+/* ラガーフリョート・ワーム（アイスランドの 湖）：①水面に 高く 出る アーチ ②ウマの ような 頭 ③黒い たてがみ */
+function lagarH(o) { const col = o.c || '#6a7a7a', mn = o.mane || '#2e3a3a';
+  return lakeH(o, { col, colD: shade(col, .6), bel: o.l || '#c8d0d0', head: headHorse, R: .2, neck: [[1.16, 1.1, .12], [1.0, 1.3, .14], [.8, 1.2, .17], [.66, .86, .2], [.56, .5, .22]], hrot: [.42, -.5, .04], humps: 3, hw: .6, hh: .5, hr: .2, taper: .16, W: .4,
+    mat: lakeSkin('scutes', shade(col, .6), { kind: 'scale', bump: .34, rough: .4, coat: .5 }), eyeQ: { side: 1.4, fwd: .6, eye: '#c8e8e8', glow: .5 },
+    mane: { col: mn, from: 0, to: 60, len: .13, r0: .05 } }); }
+/* インカニャンバ（南アフリカの あらしを よぶ 大へび）：①ウマの 頭と 白い たてがみ ②こい あい色の 体 ③かみなり雲（LOOK の 追加パーツ） */
+function inkanyambaH(o) { const col = o.c || '#3a3a6a', mn = o.mane || '#e8e8e0';
+  return lakeH(o, { col, colD: shade(col, .6), bel: o.l || '#b8b8e0', head: headHorse, R: .22, neck: [[.84, 1.62, .13], [.8, 1.3, .16], [.74, .96, .2], [.62, .6, .24], [.5, .4, .26]], hrot: [.45, -.24, .04], humps: 2, hw: .7, hh: .34, hr: .26,
+    mat: lakeSkin('scutes', shade(col, .6), { kind: 'scale', bump: .34, rough: .3, coat: .7, metal: .2 }), eyeQ: { side: 1.4, fwd: .6, eye: '#ffe14d', glow: .9 },
+    mane: { col: mn, from: 0, to: 24, len: .16, r0: .06 } }); }
+/* ジャイアント・アナコンダ：①とぐろを まいた 太い 体 ②黒い まだら ③とぐろに のせた 頭 */
+function anacondaH(o) { const col = o.c || '#5a6a3a', pc = o.pc || '#1e2410';
+  const PT = [[.74, 1.0, .1, .2], [.5, .96, .16, .24], [.3, .9, .2, .28], [.1, .96, .2, .3], ...coil(-.42, 0, .56, .8, .3, 5.4, 6, .3, .31), ...coil(-.42, 0, .92, .3, -.5, 3.9, 7, .32, .24), [-1.62, .2, -.86, .12], [-2.05, .13, -.66, .05]];
+  return pathDragon(o, { size: 1.12, col, colD: pc, bel: o.l || '#d8c878', R: .3, hc: [1.02, 1.04, .1], hrot: [.42, -.1, .04], jaw: .08, sub: 4, zh: .042, PT, noPlates: 1,
+    mat: { kind: 'scale', pat: 'leopard', pc, ps: .7, pk: .9, b0: -.1, b1: .5, bump: .26, metal: .1, rough: .34, coat: .7 }, neckI: 5, backT: .45,
+    face: { eye: o.eye || '#e8c040', glow: .4, whisk: 0, plainHorn: 1, hornL: .01, fang: 1.0, sclera: '#fff6b0', rim: '#1a1a00' } }); }
+/* アペプ（エジプトの やみの 大へび）：①高く 立てた 首と 広げた えり ②黒い 体に 金の しま ③赤く 光る 目 */
+function apepH(o) { const col = o.c || '#2a2a3a', gold = o.pc || '#e8b030';
+  const PT = [[.62, 2.12, 0, .19], [.44, 1.82, 0, .22], [.5, 1.42, 0, .26], [.3, 1.05, .1, .29], ...coil(-.42, 0, .56, .8, .3, 5.4, 6, .3, .31), ...coil(-.42, 0, .92, .3, -.5, 3.9, 7, .32, .24), [-1.62, .2, -.86, .12], [-2.05, .13, -.66, .05]];
+  return pathDragon(o, { size: 1.14, col, colD: '#14141e', bel: o.l || '#4a4658', R: .33, hc: [.9, 2.3, .03], hrot: [.42, -.2, .04], jaw: .26, sub: 4, zh: .042, PT,
+    plates: { hint: i => i < 14 ? [1, -.1, 0] : [0, -1, 0], minR: .1, thick: .16, off: .94 }, plateC: gold,
+    mat: { b0: -.1, b1: .5, pk: .5, metal: .3, rough: .28 }, neckI: 5, backT: .45,
+    face: { eye: o.eye || '#ff3a2a', glow: 1.2, whisk: 0, plainHorn: 1, hornL: .01, fang: 1.9, tilt: .34, openU: .62, sclera: '#ffb090', rim: '#000000' },
+    pre: ({ B, zones, paint }) => { const hood = place([e([.45, 1.7, 0], [.13, .62, .72], { k: .08, rot: [0, -.16, 0] })], W0); B.push(...hood); zones.push(zoneOf(hood, .03, .03));
+      paint.push({ c: gold, fn: (x, y, z) => { const t = Math.sin((x + y * .6 + Math.abs(z) * .4) * 9); return y < 1.2 ? sstep(.72, .9, t) : (y > 1.3 && y < 2.15 && x < .5) ? sstep(.3, .44, Math.abs(z)) * sstep(.66, .52, Math.abs(z)) * .9 : 0; }, k: .9 }); },
+    extra: (ctx) => nubHorns(ctx, o.hornCol || gold, .5, [-.1, .7, .3]) }); }
+/* スカイ・サーペント（空を およぐ 大へび）：①空中で うねる 細長い 体 ②白い たてがみ ③空色の うろこ */
+function skyserpentH(o) { const col = o.c || '#8ac8e8', wh = o.mane || '#ffffff';
+  const PT = [[1.0, 1.72, 0, .13], [.7, 1.6, .12, .16], [.34, 1.76, .22, .18], [-.04, 1.5, .12, .18], [-.4, 1.2, -.1, .17], [-.8, 1.36, -.24, .14], [-1.2, 1.64, -.12, .1], [-1.6, 1.46, .06, .06], [-1.92, 1.24, .14, .03]];
+  return pathDragon(o, { size: 1.0, col, colD: shade(col, .7), bel: o.l || '#f0faff', R: .24, hc: [1.24, 1.8, .02], hrot: [.42, -.06, .04], jaw: .1, sub: 5, PT, noPlates: 1,
+    mat: { pk: .25, metal: .15, rough: .3, coat: .8, b0: 1.0, b1: 1.6 }, neckI: 3, backT: .4,
+    face: { eye: o.eye || '#3a8ae8', glow: .5, whisk: 1, plainHorn: 1, hornL: .01, sclera: '#ffffff' },
+    mane: { col: wh, col2: '#e8f6ff', from: 0, to: 44, len: .15, r0: .06 }, anim: { sway: .04 } }); }
+/* アンフィスバエナ（体の 両はしに 頭が ある ヘビ）：①前と 後ろの 2つの 頭 ②こい 色の わの もよう ③みどりに 光る 目 */
+function amphisbaenaH(o) { const col = o.c || '#c89a4a', pc = o.pc || '#7a3a1a';
+  const PT = [[.86, 1.24, .1, .16], [.74, .94, .14, .19], [.58, .56, .2, .22], [.24, .25, .3, .23], [-.26, .23, .1, .23], [-.68, .25, -.2, .22], [-.98, .56, -.3, .2], [-1.12, .94, -.22, .18], [-1.2, 1.24, -.12, .16]];
+  const fq = { eye: o.eye || '#3ae8a0', glow: 1, whisk: 0, plainHorn: 1, hornL: .01, fang: 1.2, sclera: '#d0ffe8', rim: '#002a1a' };
+  return pathDragon(o, { size: 1.0, col, colD: pc, bel: o.l || '#f0e0b0', R: .26, hc: [1.04, 1.4, .1], hrot: [.42, -.12, .04], jaw: .14, sub: 5, PT, noPlates: 1,
+    mat: { kind: 'scale', pat: 'bands', pc, ps: .9, pk: .7, b0: -.1, b1: .4, bump: .3, metal: .15, rough: .34, coat: .7 }, neckI: 3, backT: .5, face: fq,
+    extra: ({ B, ex, eyes, zones, R, bel, paint }) => { const H2 = headRyu({ jaw: .2 }), hc2 = [-1.38, 1.4, -.1], F2 = FR(hc2, rot(Math.PI - .5, -.12, 0), R), hw2 = place(H2.prims, F2);
+      B.push(...hw2, ...place([c([-1.2, 1.24, -.12], toW(F2, [-.5, -.1, 0]), .16, .18, { k: .12 })], W0)); zones.push(zoneOf(hw2, Math.max(.0125, R * .047), .04));
+      ryuFacePaint(paint, F2, H2, R, col, bel); ryuFace(ex, eyes, F2, H2, R, Object.assign({ lid: shade(col, .7), whiskC: bel }, fq)); } }); }
+/* ワニ・大トカゲの 体（共通）：地面を はう 体・横に はり出した 4本の 足 */
+function crocH(o, q) {
+  const col = q.col, k = q.thick || 1, tl = q.tl || 1;
+  return pathDragon(o, Object.assign({ size: 1.0, colD: shade(col, .55), R: .25, hc: [1.26, .44, 0], hrot: [.4, .1, .03], head: headCroc, face: 0, noFacePaint: 1, noPlates: 1, nkTo: [-.6, 0, 0], nkK: 1.25, topA: .3,
+    PT: [[.98, .4, 0, .2 * k], [.6, .38, .05, .25 * k], [.2, .38, .08, .29 * k], [-.25, .36, .04, .29 * k], [-.7, .32, -.08, .25 * k], [-1.15, .27, -.14, .18 * k], [-1.6, .2, -.04, .12 * k], [-2.0, .15, .12, .07], [-2.35, .12, .3, .03]].map(p => [p[0] < -.7 ? -.7 + (p[0] + .7) * tl : p[0], p[1], p[2], p[3]]),
+    legs: [...[1, -1].map(sg => ({ i: 5, sg, G: [.8, 0, sg * .62], r: .11 * k, sprawl: 1, footS: .36, dv: .1 })), ...[1, -1].map(sg => ({ i: 20, sg, G: [-.84, 0, sg * .62], r: .12 * k, sprawl: 1, hind: 1, footS: .38, dv: .1 }))],
+    mat: { kind: 'scale', pat: 'scutes', pc: shade(col, .55), ps: 1.1, pk: .5, b0: -.1, b1: .25, bump: .5, metal: 0, rough: .5, coat: .3, uvS: 1 }, neckI: 3, backT: .35 }, q, {
+    extra: (ctx) => { const { ex, eyes, hw, Fh, R, H } = ctx; eyesAt(eyes, Fh, H, R, Object.assign({ eye: o.eye || '#e8d040', lid: shade(col, .8), glow: .3, side: .7, openU: .8, tilt: .04, rim: '#000000', sclera: '#fff2a0' }, q.eyeQ || {}));
+      if (H.teeth) for (const t of H.teeth) ex.push({ t: 'claw', p: hw(t.p), d: dirW(Fh, t.d), c: dirW(Fh, [-1, 0, 0]), len: R * t.l, r: R * t.r, curve: .2, tip: .3, col: '#fffaf0', rough: .35 });
+      if (q.extra) q.extra(ctx); } }));
+}
+/* マハンバ（コンゴの 大ワニ）：①とても 長い 口と ならんだ きば ②こい しま ③せなかの とげの れつ */
+function mahambaH(o) { const col = o.c || '#4a5a34';
+  return crocH(o, { col, bel: o.l || '#c8c890', size: 1.14, thick: 1.2, tl: 1.1, R: .29, mat: { kind: 'scale', pat: 'bands', pc: o.pc || '#2a3420', ps: .7, pk: .7, b0: -.1, b1: .25, bump: .5, metal: 0, rough: .5, coat: .3, uvS: 1 },
+    spikes: { spikeFrom: 4, every: 2, spikeCol: shade(col, .5), spikeK: .7, spikeMax: .1 } }); }
+/* ブル（ヒマラヤの ぬまの 大トカゲ）：①丸い 頭 ②青黒い 体 ③せなかの とげ・ふたまたの した */
+function buruH(o) { const col = o.c || '#2a3a5a';
+  return crocH(o, { col, bel: o.l || '#a8b8c8', head: headNewt, R: .27, hc: [1.24, .46, 0], nkTo: [-.5, 0, 0], thick: 1.0, tl: .9, mat: { kind: 'skin', pat: 'mottle', pc: o.pc || '#16203a', ps: 1, pk: .7, b0: -.1, b1: .25, bump: .3, metal: 0, rough: .3, coat: .8, uvS: 1 },
+    spikes: { spikeFrom: 3, every: 2, spikeCol: '#8a9ab8', spikeK: .8, spikeMax: .12 }, eyeQ: { eye: '#e8b040', side: .8 },
+    extra: ({ ex, hw, R }) => { for (const sg of [1, -1]) ex.push({ t: 'horn', pts: [hw([1.2, -.3, 0]), hw([1.7, -.4, sg * .05]), hw([2.1, -.36, sg * .22])], r0: R * .06, r1: R * .02, col: '#e86a8a' }); } }); }
+/* 白い ワニ（下水道の ワニ）：①まっ白な 体 ②ピンクの 目 ③マンホール（LOOK の 追加パーツ） */
+function sewergatorH(o) { const col = o.c || '#f0ece4';
+  return crocH(o, { col, colD: o.pc || '#d8d0c4', bel: o.l || '#ffffff', topK: .9, topA: .2, mat: { kind: 'scale', pat: 'scutes', pc: o.pc || '#d8d0c4', ps: 1.1, pk: .5, b0: -.1, b1: .25, bump: .5, metal: 0, rough: .45, coat: .4, uvS: 1 },
+    spikes: { spikeFrom: 4, every: 2, spikeCol: o.spineCol || '#d0c8bc', spikeK: .7, spikeMax: .09 }, eyeQ: { eye: o.eye || '#ff8aa0', sclera: '#ffe8ec', glow: .5 } }); }
+Object.assign(LG, { serpent: serpentH, lagar: lagarH, inkanyamba: inkanyambaH, anaconda: anacondaH, apep: apepH, skyserpent: skyserpentH, amphisbaena: amphisbaenaH, mahamba: mahambaH, buru: buruH, sewergator: sewergatorH });

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=058ab5dc';
-import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=058ab5dc';
-import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=058ab5dc';
-import { LG } from './crel.js?v=058ab5dc';
-import { REG, regReset, shade, sstep } from './creutil.js?v=058ab5dc';
-import { quad, biped, ape } from './crea.js?v=058ab5dc';
-import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=058ab5dc';
-import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=058ab5dc';
-import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=058ab5dc';
+import { sdfGeometry, sdfGeometryHQ, colorize, shellGeometryMerged, shellGeometryHQ, taperTube } from './sdf.js?v=67625f23';
+import { mkMat, animate, TEX, mulberry, canvasTex, CLOCK } from './core.js?v=67625f23';
+import { apeH, bipedH, quadH, ryuohH, seiryuH, leviathanH, bahamutH, orochiH, genbuH, suzakuH, garudaH } from './creh.js?v=67625f23';
+import { LG } from './crel.js?v=67625f23';
+import { REG, regReset, shade, sstep } from './creutil.js?v=67625f23';
+import { quad, biped, ape } from './crea.js?v=67625f23';
+import { lake, serp, fish, turtle, croc, frog, octopus, blob, mer } from './creb.js?v=67625f23';
+import { fly, dragon, ryu, dino, worm, plant, penguin, iceman, taifu, tsuchi, fluff, legs, jelly } from './crec.js?v=67625f23';
+import { spider, centipede, bug, skeleton, umbrella, lantern, wall, cloth, wheel, flame, orbs, spirit, glider, amabie, sphinx, orochi, naga } from './cred.js?v=67625f23';
 
 /* ============ UMAの 3D：形は crea〜cred.js の 関数が 作り、ここで くみ立てる ============ */
 const A={quad,biped,ape,lake,serp,fish,turtle,croc,frog,octopus,blob,mer,fly,dragon,ryu,dino,worm,plant,penguin,iceman,taifu,tsuchi,fluff,legs,jelly,spider,centipede,bug,skeleton,umbrella,lantern,wall,cloth,wheel,flame,orbs,spirit,glider,amabie,sphinx,orochi,naga};

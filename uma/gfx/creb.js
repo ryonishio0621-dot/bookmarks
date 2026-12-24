@@ -1,5 +1,5 @@
-import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, bendSpec, REG, sstep } from './creutil.js?v=058ab5dc';
-import { clawLeg } from './creh.js?v=058ab5dc';
+import { E, C, dark, light, mixc, tube, smooth, HB, HT, muzzleHead, horns, hornsAt, headAt, tailOf, rotZ, shift, mulberry, bendSpec, REG, sstep } from './creutil.js?v=67625f23';
+import { clawLeg } from './creh.js?v=67625f23';
 
 /* 水の 生きものは 水めんを y=0 に して 作る（waterY:0）。下に ある 部分は 水の 中 */
 const dirOf=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
